@@ -63,7 +63,7 @@ test('the Telegram bot answers a button tap from topics and rejects calls withou
 
 test('the 100+ question bank: unique ids, every question answers itself, common rewordings land on the right answer', async () => {
   const { FAQ } = await load('_wa/faq.mjs'), { menuReply } = await load('_wa/menu.mjs');
-  assert.ok(FAQ.length >= 158, 'at least 158 questions, got ' + FAQ.length);
+  assert.ok(FAQ.length >= 191, 'at least 191 questions, got ' + FAQ.length);
   assert.equal(new Set(FAQ.map((e) => e[0])).size, FAQ.length);
   for (const e of FAQ) { assert.ok(e[3] && e[3].length > 20, e[0] + ' has an answer'); assert.equal(menuReply(e[1]).text, e[3], 'question "' + e[1] + '" answers itself'); assert.equal(menuReply('faq:' + e[0]).text, e[3]); }
   const ans = (id) => FAQ.find((e) => e[0] === id)[3];
@@ -83,9 +83,18 @@ test('fee totals: the two-year private question and its rewordings give the work
     must('what will i pay for a year of private madrasah', /₦420,000/, acct);
     must('cost of academy for one year', /₦120,000[\s\S]*₦123,000/, acct);
   }
-  must('do you have sibling discount', /not on our fee list/);
-  must('can i pay in installments', /month by month/);
-  must('i live in uk can i pay', /abroad/);
+  must('do you have sibling discount', /₦1,000 off/);
+  must('can i pay in installments', /not split into parts/);
+  must('i live in uk can i pay', /dollars or cedis/);
+  must('is there a grace period', /portal closes as soon as a fee falls due/);
+  must('can i pause my classes', /only for private/);
+  must('how long is a class', /about an hour/);
+  must('are your teachers ahlus sunnah', /Ahlus-Sunnah/);
+  must('how much is academy for 18 months', /₦180,000[\s\S]*₦183,000/);
+  must('circle for two years cost', /₦960,000/);
+  must('is this a scam', /Himaayah Ltd, 0127584920/);
+  must('i am a hafiz', /Muraajah/);
+  must('how do i connect telegram', /HaarisHimaayahbot/);
   assert.match(menuReply('what is my fee status', account).text, /Your fees, Amina Yusuf/);   // a signed-in student still gets their own record
 });
 
@@ -101,5 +110,5 @@ test('a signed-in student asking about their own record still gets it before the
   const { menuReply } = await load('_wa/menu.mjs');
   assert.match(menuReply('what is my fee status', account).text, /Your fees, Amina Yusuf/);
   assert.match(menuReply('when is my next class', account).text, /2 January 2099/);
-  assert.match(menuReply('what happens if my fee is overdue').text, /class links stay paused/);
+  assert.match(menuReply('what happens if my fee is overdue').text, /portal closes as soon as a fee falls due/);
 });

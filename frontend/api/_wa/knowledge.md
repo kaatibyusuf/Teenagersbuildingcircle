@@ -908,3 +908,15 @@ When you message, always include your Student ID and your programme so we can he
  Where are my receipts?  Card receipts are emailed. Your dashboard has a Payment history.
  Where do classes happen?  Online. Check your timetable or dashboard for times.
  9  Student Guide · Himaayah Schools · himaayahschools.com
+
+ Confirmed by the founder (these override anything above)
+ - Sibling discount: families with three or more siblings enrolled get ₦1,000 off, once for the family (not monthly, not per child). They message the General line to have it applied.
+ - Instalments: not available. A month's fee is not split into parts. Fees are paid monthly, or ahead for 1, 2, 3, 6 or 12 months.
+ - Teachers: Ahlus-Sunnah, well bred and of good character.
+ - Class length: an average session is about an hour, and it can vary with external factors.
+ - Overdue fees: there is no grace period. The portal closes as soon as a fee falls due, and access returns once payment is applied.
+ - Pausing: private (Personal, one-on-one) students can pause and keep their place. Group students cannot.
+ - Currencies: card payments are accepted in dollars and cedis as well as naira.
+ - Guides: prices are in the store at himaayahschools.com/store.html. The Circle's monthly session guides are ₦4,000 each.
+ - Email: hello@himaayahschools.com is the school email.
+ - Memorisation time: never name a time for memorising the Qur'an. The only exception is the One-Year Hifdh track, which the student completes within the year.
