@@ -178,6 +178,17 @@
         <p class="pf-help">We only use these details to contact you about this class. Joining is free and does not commit you to enrol.</p>
       </form>
 
+      <div class="wl-done" id="wlAnswer" hidden>
+        <div class="pf-done">
+          <span class="pf-tick"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <div><b id="wlAnsTitle"></b><span id="wlAnsText"></span></div>
+        </div>
+        <div class="wl-acts" id="wlAnsActs" hidden>
+          <a class="btn btn-ink" href="https://chat.whatsapp.com/CBadXPIL1oZ726COU4GSlE" target="_blank" rel="noopener">Join the waitlist group</a>
+          <a class="btn btn-line" href="madrasah#plans">See all Madrasah plans</a>
+        </div>
+      </div>
+
       <div class="wl-done" id="wlDone" hidden>
         <div class="pf-done">
           <span class="pf-tick"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
@@ -190,8 +201,10 @@
           <div><span>Next step</span><b>We email you when a place opens</b></div>
         </div>
         <p class="wl-p">Don't want to wait? Private (one-on-one) classes are open now, with a teacher and pace set entirely for the student.</p>
+        <p class="wl-p">Join our waitlist group on WhatsApp to hear about openings first.</p>
         <div class="wl-acts">
-          <a class="btn btn-ink" href="enroll?programme=madrasah&amp;plan=hifdh-personal">Enrol in private Hifdh</a>
+          <a class="btn btn-ink" id="wlGroup" href="https://chat.whatsapp.com/CBadXPIL1oZ726COU4GSlE" target="_blank" rel="noopener">Join the waitlist group</a>
+          <a class="btn btn-line" href="enroll?programme=madrasah&amp;plan=hifdh-personal">Enrol in private Hifdh</a>
           <a class="btn btn-line" href="madrasah#plans">See all Madrasah plans</a>
         </div>
         <button class="pf-link" type="button" id="wlAgain">Add another student</button>
@@ -247,6 +260,23 @@
       err('We could not send this. Check your connection and try again.');
     } finally { clearTimeout(t); btn.disabled = false; btn.textContent = 'Join the waitlist'; }
   });
+  /* A link from the check-in email: ?confirm=REF&e=EMAIL keeps the place, ?leave=REF&e=EMAIL removes it */
+  (async () => {
+    const q = new URLSearchParams(location.search), ref = q.get('confirm') || q.get('leave'), email = q.get('e');
+    if (!ref || !email) return;
+    const leave = !q.get('confirm');
+    form.hidden = true; $('wlAnswer').hidden = false;
+    $('wlAnsTitle').textContent = 'One moment…'; $('wlAnsText').textContent = '';
+    try {
+      const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: leave ? 'waitlist_leave' : 'waitlist_confirm', ref, email }) });
+      const j = await r.json();
+      if (!j.ok) { $('wlAnsTitle').textContent = 'We could not find this entry.'; $('wlAnsText').textContent = j.error || 'Please message us on WhatsApp and we will sort it out.'; return; }
+      if (j.left) { $('wlAnsTitle').textContent = 'You have been removed.'; $('wlAnsText').textContent = (j.student || 'The student') + ' is no longer on the waitlist. You are welcome to join again any time.'; return; }
+      $('wlAnsTitle').textContent = 'Thank you. We are keeping your place.';
+      $('wlAnsText').textContent = (j.student || 'The student') + (j.place ? ' is number ' + j.place + ' in line.' : ' is on our list.') + ' We will email you as soon as a place opens.';
+      $('wlAnsActs').hidden = false;
+    } catch (x) { $('wlAnsTitle').textContent = 'We could not reach the school server.'; $('wlAnsText').textContent = 'Please try the link again in a minute.'; }
+  })();
   $('wlAgain').addEventListener('click', () => {
     ['studentName', 'studentAge', 'note'].forEach((n) => { form.elements[n].value = ''; });
     $('wlDone').hidden = true; form.hidden = false; form.elements.studentName.focus();

@@ -112,3 +112,56 @@ test('a signed-in student asking about their own record still gets it before the
   assert.match(menuReply('when is my next class', account).text, /2 January 2099/);
   assert.match(menuReply('what happens if my fee is overdue').text, /portal closes as soon as a fee falls due/);
 });
+
+test('staff tools: unanswered questions alert the team, a staff reply reaches the person, and only staff can announce', async () => {
+  process.env.TELEGRAM_WEBHOOK_SECRET = 'wh'; process.env.TELEGRAM_BOT_TOKEN = 'TOK'; process.env.TELEGRAM_STAFF_CHATS = '999'; delete process.env.ANTHROPIC_API_KEY;
+  const tgSent = [], calls = [], realFetch = global.fetch;
+  global.fetch = async (url, o) => {
+    const u = String(url), body = o && o.body ? JSON.parse(o.body) : {};
+    if (u.includes('api.telegram.org')) { tgSent.push(body); return { ok: true, text: async () => '' }; }
+    calls.push(body);
+    if (body.action === 'ha_bcprep') return { json: async () => ({ ok: true, count: 4, audience: body.audience }) };
+    if (body.action === 'ha_bcsend') return { json: async () => ({ ok: true, sent: 4, failed: 0 }) };
+    if (body.action === 'ha_tgme') return { json: async () => ({ ok: true, linked: false }) };
+    return { json: async () => ({ ok: true, history: [] }) };
+  };
+  const hdr = { 'x-telegram-bot-api-secret-token': 'wh' };
+  let n = 100;
+  const send = async (chat, text, extra) => { const { POST } = await load('telegram.mjs'); await POST(new Request('https://x/api/telegram', { method: 'POST', headers: hdr, body: JSON.stringify({ update_id: ++n, message: { text, from: { first_name: 'Ali' }, chat: { id: chat, type: 'private' }, ...(extra || {}) } }) })); };
+  try {
+    await send(555, 'do you have a swimming pool');
+    assert.ok(calls.some((c) => c.op === 'unanswered' && c.channel === 'Telegram' && c.text === 'do you have a swimming pool'));
+    const alert = tgSent.find((t) => String(t.chat_id) === '999');
+    assert.match(alert.text, /could not answer/); assert.match(alert.text, /Chat: 555/);
+    tgSent.length = 0;
+    await send(999, 'Yes we do have one', { reply_to_message: { text: alert.text } });
+    assert.equal(String(tgSent[0].chat_id), '555'); assert.match(tgSent[0].text, /Himaayah Schools team:\n\nYes we do have one/);
+    assert.ok(calls.some((c) => c.op === 'reply' && c.phone === 'tg555' && /\[staff\]/.test(c.text)));
+    tgSent.length = 0; calls.length = 0;
+    await send(999, '/announce academy Mock exam tomorrow at 5pm');
+    assert.ok(calls.some((c) => c.action === 'ha_bcprep' && c.staff === '999' && c.audience === 'academy' && c.text === 'Mock exam tomorrow at 5pm'));
+    assert.match(tgSent[0].text, /goes to 4 connected academy students/);
+    await send(999, '/confirm');
+    assert.ok(calls.some((c) => c.action === 'ha_bcsend' && c.staff === '999'));
+    assert.match(tgSent[tgSent.length - 1].text, /Sent to 4 students/);
+    calls.length = 0;
+    await send(555, '/announce all Free school for everyone');                      // not staff: treated as an ordinary message
+    assert.ok(!calls.some((c) => c.action === 'ha_bcprep'));
+    await send(555, '/myid');
+    assert.match(tgSent[tgSent.length - 1].text, /chat ID is 555/);
+  } finally { global.fetch = realFetch; delete process.env.TELEGRAM_STAFF_CHATS; }
+});
+
+test('Academy and Skills students get answers that fit their own portal', async () => {
+  const { menuReply } = await load('_wa/menu.mjs');
+  const ac = { programme: 'Academy', name: 'Zainab Ola', studentId: 'AC-0001', fee: { status: 'Paid', nextDue: '2099-01-01', monthly: 10000 }, nextClass: '2099-01-03T17:00', classLink: 'https://meet.example/ac', assignments: [], assignNote: 'Your daily tasks, CBT practice and mocks are on your dashboard.', results: [{ date: '2099-01-01', subject: 'Maths', type: 'Mock', score: '70/100' }], payments: [], announcements: [] };
+  const sk = { programme: 'Skills School', name: 'Idris Bello', studentId: 'SK-0001', fee: { status: 'Due', nextDue: '2099-01-01', classesLocked: false }, nextClass: '', assignments: [], assignNote: 'Your projects and feedback are on your dashboard.', results: [], resultsNote: 'Your project scores and feedback are on your dashboard.', payments: [], announcements: [] };
+  assert.match(menuReply('topic:myassign', ac).text, /daily tasks, CBT practice/);
+  assert.match(menuReply('topic:myresults', ac).text, /Maths \(Mock\).*70\/100/);
+  assert.match(menuReply('topic:myfees', ac).text, /Monthly fee: ₦10,000/);
+  const fees = menuReply('topic:myfees', sk).text;
+  assert.match(fees, /Status: Due/); assert.ok(!/₦0|Monthly fee/.test(fees));
+  assert.match(menuReply('topic:myresults', sk).text, /project scores and feedback/);
+  assert.match(menuReply('how do i connect telegram').text, /Madrasah, Academy and Skills School/);
+  assert.match(menuReply('how long is the waitlist').text, /chat\.whatsapp\.com\/CBadXPIL1oZ726COU4GSlE/);
+});

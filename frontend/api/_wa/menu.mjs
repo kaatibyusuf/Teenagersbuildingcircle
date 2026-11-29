@@ -15,7 +15,7 @@ const ENROL = 'How to enrol (about two minutes)\n\n1. Choose your programme. Not
 const PAY = 'How to pay\n\nBy card: at the last step of enrolment, or any time at ' + SITE + '/pay.html.\n\nBy bank transfer: Wema Bank, Himaayah Ltd, 0127584920. Then send the receipt on WhatsApp to your programme\'s line (Madrasah, Academy or General), using the message the enrolment page prepares.\n\nOn monthly plans you can pay for 1, 2, 3, 6 or 12 months at once. We usually confirm payments within a few hours.';
 const PLACEMENT = 'Placement tests\n\nTake them at ' + SITE + '/placement.html.\n\nMadrasah: an Arabic placement test for your level. Ibtidā\'iyyah levels need 75% to 90%; entry levels need no minimum score.\n\nAcademy: a free UTME placement test (Science or Arts, 70% cut-off) shows where you stand. You can enrol whatever you score.\n\nTeenagers Building Circle: a diagnostic assessment before the cohort begins.';
 const REFUNDS = 'Refunds\n\n- Before classes start: you may request a refund at any time.\n- In the first two weeks of classes: you may request a refund and we will process it.\n- After two weeks: no refund, unless the error is ours.\n- If we cancel a class or cohort and cannot offer an alternative: you are refunded for that period.\n\nThe ₦3,000 registration fee is not refundable, and payment provider charges are deducted from refunds. Full policy: ' + SITE + '/policies.html';
-const WAITLIST = 'Waitlist\n\nSome plans, such as group classes, close when full. Joining the waitlist is free, does not take a place and does not oblige either side. When a place opens we contact families in the order they joined, and a place is confirmed only when you pay. If we hear nothing within 7 days of offering a place, it may go to the next family. Join at ' + SITE + '.';
+const WAITLIST = 'Waitlist\n\nSome plans, such as group classes, close when full. Joining the waitlist is free, does not take a place and does not oblige either side. When a place opens we contact families in the order they joined, and a place is confirmed only when you pay. If we hear nothing within 7 days of offering a place, it may go to the next family. Join at ' + SITE + ', and join our waitlist group on WhatsApp to hear about openings first: https://chat.whatsapp.com/CBadXPIL1oZ726COU4GSlE';
 const CONTACT = 'Talk to our team\n\n' + line('madrasah') + ' (Madrasah)\n' + line('academy') + ' (Academy)\n' + line('general') + ' (Skills School, Circle, fees and anything else)\n\nCalls and WhatsApp. Email: hello@himaayahschools.com\nWebsite: ' + SITE;
 const LOGIN = 'Student ID and access code\n\nWe email your Student ID and access code once your payment is confirmed. Sign in from the Login menu at ' + SITE + '. If you have lost them or the code does not work, message the line for your programme:\n\n' + line('madrasah') + '\n' + line('academy') + '\n' + line('general');
 
@@ -29,9 +29,9 @@ const naira = (n) => '₦' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\
 
 const ACCOUNT = {
   myfees: (a) => `Your fees, ${a.name}\n\nStatus: ${a.fee.status || 'not available'}${a.fee.nextDue ? '\nNext due: ' + day(a.fee.nextDue) : ''}${a.fee.monthly ? '\nMonthly fee: ' + naira(a.fee.monthly) : ''}${a.fee.classesLocked ? '\n\nYour fee is overdue, so class links are paused until payment is applied.' : ''}\n\nPay at ${SITE}/pay.html with your Student ID ${a.studentId}.${(a.payments || []).length ? '\n\nRecent payments: ' + a.payments.map((p) => `${day(p.date)} ${naira(p.amount)}`).join('; ') : ''}`,
-  myclass: (a) => a.nextClass ? `Your next class is ${when(a.nextClass)}.${a.classLink ? '\nJoin: ' + a.classLink : ''}${a.fee.classesLocked ? '\nClass links are paused because your fee is overdue.' : ''}` : 'There is no class scheduled for you yet. Your teacher will set it.',
-  myassign: (a) => (a.assignments || []).length ? 'Your assignments\n\n' + a.assignments.map((x) => `- ${x.title}: ${x.status}${x.due ? ', due ' + day(x.due) : ''}${x.score ? ', score ' + x.score : ''}`).join('\n') + '\n\nSubmit them on your dashboard.' : 'You have no assignments right now.',
-  myresults: (a) => (a.results || []).length ? 'Your latest results\n\n' + a.results.map((r) => `- ${r.subject} (${r.type || 'test'}), ${day(r.date)}: ${r.score}`).join('\n') : 'No results are recorded for you yet.',
+  myclass: (a) => a.nextClass ? `Your next class is ${when(a.nextClass)}.${a.classLink ? '\nJoin: ' + a.classLink : ''}${a.fee.classesLocked ? '\nClass links are paused because your fee is overdue.' : ''}` : 'There is no class scheduled for you yet. Your teacher or tutor will set it.',
+  myassign: (a) => (a.assignments || []).length ? 'Your assignments\n\n' + a.assignments.map((x) => `- ${x.title}: ${x.status}${x.due ? ', due ' + day(x.due) : ''}${x.score ? ', score ' + x.score : ''}`).join('\n') + '\n\nSubmit them on your dashboard.' : a.assignNote || 'You have no assignments right now.',
+  myresults: (a) => (a.results || []).length ? 'Your latest results\n\n' + a.results.map((r) => `- ${r.subject} (${r.type || 'test'}), ${day(r.date)}: ${r.score}`).join('\n') : a.resultsNote || 'No results are recorded for you yet.',
   mynews: (a) => (a.announcements || []).length ? 'Latest announcements\n\n' + a.announcements.map((x) => `- ${day(x.date)}: ${x.title}`).join('\n') + '\n\nThe full text is on your dashboard.' : 'There are no announcements right now.',
 };
 const TOPICS = { fees: FEES, enrol: ENROL, programmes: PROGRAMMES, placement: PLACEMENT, pay: PAY, refunds: REFUNDS, waitlist: WAITLIST, contact: CONTACT, login: LOGIN };
@@ -53,6 +53,7 @@ const RULES = [
   [/contact|human|person|staff|team|call|phone|whatsapp|number|email|speak to|talk to|complain/, 'contact'],
 ];
 const ACCOUNT_KEYS = ['myfees', 'myclass', 'myassign', 'myresults', 'mynews'];
+const HUMAN = /\b(human|person|staff|someone|somebody|agent|speak to|talk to|call me|call back|phone me)\b/;
 const GREET = /^(hi|hello|hey|salaam|salam|assalaam\S*|as-?salaam\S*|menu|help|start|options|good (morning|afternoon|evening))\b/;
 
 /** text: what the person typed or the chip value ("topic:fees", "faq:m_plans"). account: the signed-in summary or null. Returns { text, chips }. */
@@ -78,6 +79,6 @@ export function menuReply(text, account) {
     if (!account) return { text: 'To see your own fees, classes, assignments or results, sign in to your dashboard on ' + SITE + ' and open this chat there, or connect Telegram from your dashboard. For anything else, ask me a question or choose a topic below.', chips: chips(CHIPS_PUBLIC) };
     return { text: ACCOUNT[key](account), chips: mainChips };
   }
-  if (TOPICS[key]) return { text: TOPICS[key], chips: mainChips };
-  return { text: 'I could not match that to an answer I have. Please choose a topic below, or talk to our team.\n\n' + line('general'), chips: mainChips };
+  if (TOPICS[key]) return { text: TOPICS[key], chips: mainChips, ...(key === 'contact' && !t.startsWith('topic:') && HUMAN.test(t) ? { handover: true } : {}) };
+  return { text: 'I could not match that to an answer I have. Please choose a topic below, or talk to our team.\n\n' + line('general'), chips: mainChips, unmatched: true };   // unmatched: kept so we can add an answer
 }

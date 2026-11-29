@@ -381,6 +381,7 @@ function render() {
   ${remind.length ? `<section class="remind" aria-label="Reminders">${remind.map((r) => `<a href="#${r.a || ''}" data-go="${r.tab || ''}" data-a="${r.a || ''}" class="${r.u ? 'urgent' : ''}">${r.t}<span>${r.tag}</span></a>`).join('')}</section>` : ''}
   <nav class="tabs acx-tabs" role="tablist" aria-label="Sections">${TABS.map(([k, l]) => `<button role="tab" type="button" data-tab="${k}" aria-selected="${S.tab === k}">${l}${badge[k] ? ` <i>${badge[k]}</i>` : ''}</button>`).join('')}</nav>
   <div id="view">${S.tab === 'tasks' ? vTasks(d) : S.tab === 'cbt' ? vCbt(d) : S.tab === 'board' ? vBoard(d) : S.tab === 'classes' ? vClasses(d) : S.tab === 'family' ? vFamily(d) : vOverview(d)}</div>
+  ${VIEW ? '' : `<div class="grid"><article class="c w12" id="telegram" style="--i:11"><h2>Haaris on Telegram</h2><p class="sub">Connect Telegram to chat with Haaris about your own classes and fees, and to get announcements from the school there. It takes one tap, and you can disconnect any time by sending /unlink to the bot.</p><div class="tgc" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><button class="btn btn-ink" type="button" data-tg="go">Connect Telegram</button><span class="msg" role="status" style="margin:0"></span></div></article></div>`}
   <p class="foot">Your records are updated by your mentors.${VIEW ? '' : ' Questions? Use the Need help? button.'}</p>`;
   if (S.tab !== 'overview') $('view').firstElementChild.classList.add('acx-solo');
   if (S.tab === 'family') markFamSeen(d);
@@ -520,6 +521,23 @@ if (VIEW) {
   const c = creds();
   if (c) call({ action: 'acd_login', id: c.id, code: c.code }).then((d) => { if (d.ok) show(d, c.id, c.code); else sessionStorage.removeItem(KEY); }).catch(() => {});
 }
+/* Connect Telegram: asks for a one-time link (valid 15 minutes) and shows it as a button to tap */
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('[data-tg="go"]'); if (!b) return;
+  const box = b.closest('.tgc'), msg = box.querySelector('.msg');
+  let saved = null; try { saved = JSON.parse(sessionStorage.getItem('hc') || 'null'); } catch (x) {}
+  if (!saved) { msg.className = 'msg bad'; msg.textContent = 'Please log in again.'; return; }
+  b.disabled = true; msg.className = 'msg'; msg.textContent = 'One moment…';
+  try {
+    const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'ha_tgtoken', programme: 'academy', id: saved.id, code: saved.code }) });
+    const d = await r.json();
+    if (d && d.ok && /^https:\/\/t\.me\//.test(d.url || '')) {
+      msg.textContent = '';
+      const a = document.createElement('a'); a.className = 'btn btn-ink'; a.href = d.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = d.linked ? 'Open Telegram to reconnect' : 'Open Telegram';
+      box.insertBefore(a, b); b.hidden = true; msg.className = 'msg good'; msg.textContent = 'Tap the button, then press Start in Telegram. This link works for 15 minutes.';
+    } else { msg.className = 'msg bad'; msg.textContent = (d && d.error) || 'Could not start. Please try again.'; b.disabled = false; }
+  } catch (err) { msg.className = 'msg bad'; msg.textContent = 'Could not reach the school server. Please try again.'; b.disabled = false; }
+});
 </script>
 <script>
 /* Show/hide toggle on every access-code box */

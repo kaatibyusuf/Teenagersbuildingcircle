@@ -2,6 +2,7 @@
 // Same brain as the WhatsApp bot (api/_wa/core.mjs). Needs ANTHROPIC_API_KEY and APPS_SCRIPT_SECRET in Vercel.
 import { LINES, converse } from './_wa/core.mjs';
 import { menuReply } from './_wa/menu.mjs';
+import { notifyStaff, alertText } from './_wa/staff.mjs';
 // A signed-in student (their Student ID and access code, sent by the dashboard pages) lets Haaris answer about their own record.
 
 const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby0AsifBuB_Ad7g1SjDXCipaDU27-BrzYWf67muw5jeY_C0_0uz8AhQYYXdiNRQhvqX/exec';
@@ -39,8 +40,15 @@ export async function POST(request) {
     } catch { /* answer as a visitor */ }
   }
   // Without AI (no key, no credit, or HAARIS_MODE=menu) Haaris answers from fixed topics, so the chat keeps working.
-  const menu = () => { const m = menuReply(last.text, account); return json({ signedIn: !!account, reply: m.text, chips: m.chips, mode: 'menu' }); };
-  if (process.env.HAARIS_MODE === 'menu' || !process.env.ANTHROPIC_API_KEY) return menu();
+  const menu = async () => {
+    const m = menuReply(last.text, account);
+    if (m.unmatched) {                                                 // keep the question so an answer can be added, and tell the team
+      await sheet({ op: 'unanswered', channel: 'Website', text: last.text.slice(0, 500) }).catch(() => null);
+      await notifyStaff(alertText('Haaris could not answer (website chat)', 'a website visitor', '', last.text));
+    }
+    return json({ signedIn: !!account, reply: m.text, chips: m.chips, mode: 'menu' });
+  };
+  if (process.env.HAARIS_MODE === 'menu' || !process.env.ANTHROPIC_API_KEY) return await menu();
   let handover = null;
   try {
     const reply = await converse({ channel: 'web', history: all, text: last.text, account, onTool: async (tool, input) => {
@@ -59,6 +67,6 @@ export async function POST(request) {
     return json({ signedIn: !!account, reply: reply || 'Sorry, I could not answer that. Please message the General line on WhatsApp.', handover });
   } catch (e) {
     console.error('chat error', e);
-    return menu();                                                  // Claude not reachable (for example no credit): answer from the topics instead
+    return await menu();                                                  // Claude not reachable (for example no credit): answer from the topics instead
   }
 }

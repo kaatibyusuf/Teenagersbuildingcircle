@@ -15,6 +15,7 @@
  */
 const WA_CHAT_TAB = 'WhatsApp chats', WA_CHAT_HEAD = ['Time', 'Phone', 'Name', 'From', 'Text', 'MsgID'];
 const WA_LEAD_TAB = 'WhatsApp enquiries', WA_LEAD_HEAD = ['Time', 'Phone', 'Name', 'Programme', 'Detail', 'Status'];
+const WA_UNANS_TAB = 'Haaris unanswered', WA_UNANS_HEAD = ['Time', 'Channel', 'Who', 'Chat', 'Question', 'Status'];
 const WA_HISTORY = 8;          // how many recent messages the bot sees
 const WA_STAFF = [];           // extra emails to alert; the script owner is always alerted
 
@@ -35,6 +36,14 @@ function wa_row_(sh, row) { sh.getRange(sh.getLastRow() + 1, 1, 1, row.length).s
 function waChatFromRequest(p) {
   const secret = PropertiesService.getScriptProperties().getProperty('CARD_SECRET');
   if (!secret || !same_(String(p.secret || ''), secret)) return { ok: false, error: 'Not allowed' };
+  if (p.op === 'unanswered') {                                                // a question the answer bank could not match: kept so we can add an answer
+    const lockU = LockService.getScriptLock(); lockU.waitLock(20000);
+    try {
+      const stU = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+      wa_row_(wa_tab_(WA_UNANS_TAB, WA_UNANS_HEAD), [stU, wa_clean_(p.channel, 20), wa_clean_(p.name, 80), wa_clean_(p.chat, 40), wa_clean_(p.text, 500), 'New']);
+      return { ok: true };
+    } finally { lockU.releaseLock(); }
+  }
   const web = p.op === 'weblead' || p.op === 'webhandover';                  // from the website chat box: no phone number
   if (web) {
     const lock0 = LockService.getScriptLock(); lock0.waitLock(20000);
@@ -75,4 +84,30 @@ function waChatFromRequest(p) {
     }
     return { ok: false, error: 'Unknown op' };
   } finally { lock.releaseLock(); }
+}
+
+/* DAILY DIGEST for staff: the questions Haaris could not answer since the last digest, plus where the waitlist stands.
+   Install it once from the sheet menu: Himaayah → "Haaris: email me unanswered questions every day". Nothing is sent on a quiet day. */
+function haarisDigest() {
+  try {
+    const sh = ss_().getSheetByName(WA_UNANS_TAB), lines = [], rowsToMark = [];
+    if (sh && sh.getLastRow() > 1) {
+      const vals = sh.getRange(2, 1, sh.getLastRow() - 1, WA_UNANS_HEAD.length).getValues();
+      vals.forEach(function (r, i) { if (String(r[5]) === 'New') { lines.push('- [' + r[1] + '] ' + (r[2] ? r[2] + ': ' : '') + r[4]); rowsToMark.push(i + 2); } });
+    }
+    let wl = '';
+    try { if (typeof wl_summary_ === 'function') wl = wl_summary_(); } catch (e) { console.error(e); }
+    if (!lines.length && !wl) return 0;
+    let body = '';
+    if (lines.length) body += 'Questions Haaris could not answer (' + lines.length + '):\n\n' + lines.join('\n') + '\n\nOpen the "' + WA_UNANS_TAB + '" tab to see them all. Tell me the answers and they are added to the bot.\n\n';
+    if (wl) body += wl + '\n';
+    wa_mail_('Haaris daily digest' + (lines.length ? ': ' + lines.length + ' unanswered' : ''), body);
+    rowsToMark.forEach(function (row) { sh.getRange(row, 6).setValue('Reported'); });
+    return lines.length;
+  } catch (e) { console.error(e); return 0; }
+}
+function setupHaarisDigest() {
+  const has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'haarisDigest'; });
+  if (!has) ScriptApp.newTrigger('haarisDigest').timeBased().everyDays(1).atHour(8).create();
+  try { ss_().toast(has ? 'The daily Haaris digest is already switched on.' : 'Done. Every morning you will get the questions Haaris could not answer, and the waitlist status.', 'Haaris', 10); } catch (e) {}
 }
