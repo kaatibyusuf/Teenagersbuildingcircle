@@ -64,7 +64,8 @@ export function menuReply(text, account) {
   if (t.startsWith('faq:')) { const e = faqById(t.slice(4)); if (e) return { text: e[3], chips: mainChips }; }
   let key = t.startsWith('topic:') ? t.slice(6) : '';
   const own = () => { for (const [re, k] of RULES) if (ACCOUNT_KEYS.includes(k) && re.test(t)) return k; return ''; };
-  if (!key && account) key = own();                                              // a signed-in student asking "my fees", "next class" gets their own record first
+  const PLANNING = /\b(\d+|one|two|three|four|five|six|twelve|a|per|whole)\s+(year|years|month|months|term)\b|\btotal\b|\bin all\b|\bfor the (year|whole)\b/;   // "how much for two years" is a planning question, not a look at their own record
+  if (!key && account && !PLANNING.test(t)) key = own();                                              // a signed-in student asking "my fees", "next class" gets their own record first
   if (!key) {                                                                    // a specific question: look through the 100+ answers
     const hits = matchFaq(t, 3);
     const short = t.split(/\s+/).length <= 2;                                    // one or two words are usually too vague to pick one answer

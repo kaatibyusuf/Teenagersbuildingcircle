@@ -63,7 +63,7 @@ test('the Telegram bot answers a button tap from topics and rejects calls withou
 
 test('the 100+ question bank: unique ids, every question answers itself, common rewordings land on the right answer', async () => {
   const { FAQ } = await load('_wa/faq.mjs'), { menuReply } = await load('_wa/menu.mjs');
-  assert.ok(FAQ.length >= 100, 'at least 100 questions, got ' + FAQ.length);
+  assert.ok(FAQ.length >= 158, 'at least 158 questions, got ' + FAQ.length);
   assert.equal(new Set(FAQ.map((e) => e[0])).size, FAQ.length);
   for (const e of FAQ) { assert.ok(e[3] && e[3].length > 20, e[0] + ' has an answer'); assert.equal(menuReply(e[1]).text, e[3], 'question "' + e[1] + '" answers itself'); assert.equal(menuReply('faq:' + e[0]).text, e[3]); }
   const ans = (id) => FAQ.find((e) => e[0] === id)[3];
@@ -72,9 +72,26 @@ test('the 100+ question bank: unique ids, every question answers itself, common 
   for (const [q, id] of Object.entries(cases)) assert.equal(menuReply(q).text, ans(id), q);
 });
 
+test('fee totals: the two-year private question and its rewordings give the worked-out figures, for the public and for signed-in students', async () => {
+  const { menuReply } = await load('_wa/menu.mjs');
+  const must = (q, re, acct) => assert.match(menuReply(q, acct).text, re, q);
+  for (const acct of [undefined, account]) {
+    must('How much is my fee for two years as a private Madrasah student?', /₦35,000 × 24 = ₦840,000[\s\S]*₦843,000/, acct);
+    must('how much for 2 years private madrasah', /₦840,000/, acct);
+    must('fee for 24 months madrasah personal', /₦840,000/, acct);
+    must('how much is full madrasah personal for 3 years', /₦1,260,000/, acct);
+    must('what will i pay for a year of private madrasah', /₦420,000/, acct);
+    must('cost of academy for one year', /₦120,000[\s\S]*₦123,000/, acct);
+  }
+  must('do you have sibling discount', /not on our fee list/);
+  must('can i pay in installments', /month by month/);
+  must('i live in uk can i pay', /abroad/);
+  assert.match(menuReply('what is my fee status', account).text, /Your fees, Amina Yusuf/);   // a signed-in student still gets their own record
+});
+
 test('when it is unsure it offers choices, and a question it has no answer for goes to staff', async () => {
   const { menuReply } = await load('_wa/menu.mjs');
-  const r = menuReply('is there a discount for siblings');
+  const r = menuReply('do you have a swimming pool');
   assert.match(r.text, /could not match/); assert.match(r.text, /General line: \+234 704 722 6487/);
   const s = menuReply('timetable');
   assert.match(s.text, /one of these/); assert.ok(s.chips.every((c) => /^faq:/.test(c.text)));
