@@ -157,6 +157,7 @@ test('waitlist: the group link is returned, families are asked after 14 days, an
   const j = env.call('waitlistFromRequest', { plan, studentName: 'Yusuf A', studentAge: '9', parentName: 'Hajara A', email: 'h@x.com', whatsapp: '08012345678' });
   assert.equal(j.ok, true); assert.match(j.group, /chat\.whatsapp\.com\/CBadXPIL1oZ726COU4GSlE$/);
   assert.match(env.mail[0].body, /chat\.whatsapp\.com\/CBadXPIL1oZ726COU4GSlE/);
+  assert.equal(env.call('waitlistSendGroupLink'), 0);                                      // the confirmation email already had the link
   assert.equal(env.call('waitlistCheckin'), 0);                                            // joined today: nothing to ask yet
   const sheet = env.sheets['Waitlist'], head = sheet.data[0], col = (h) => head.indexOf(h);
   assert.ok(head.includes('CheckIn') && head.includes('Confirmed') && head.includes('CheckIns'));
@@ -173,4 +174,15 @@ test('waitlist: the group link is returned, families are asked after 14 days, an
   assert.match(env.call('wl_summary_'), /1 waiting[\s\S]*1 confirmed/);
   const left = env.call('wl_answer_', { ref, email: 'h@x.com' }, true);
   assert.equal(left.left, true); assert.equal(sheet.data[1][col('Status')], 'Removed');
+});
+
+test('waitlist: families already waiting before the group link existed get it once, and only them', () => {
+  const env = setup(); env.ctx.Session.getEffectiveUser = () => ({ getEmail: () => 'owner@x.com' });
+  const plan = 'Madrasah \u2014 Hifdh Only (Group)';
+  env.run("tchEnsure_(ss_(), 'Waitlist', WL_HEAD.slice(0, 12))");
+  env.run("append_(table_('Waitlist'), { Joined: '2026-10-01', Ref: 'WL-AAA111', Plan: '" + plan + "', StudentName: 'Old Entry', ParentName: 'Hajara A', Email: 'old@x.com', WhatsApp: '08012345678', Status: 'Waiting' }, [])");
+  env.run("append_(table_('Waitlist'), { Joined: '2026-10-02', Ref: 'WL-BBB222', Plan: '" + plan + "', StudentName: 'Gone Entry', ParentName: 'Z A', Email: 'gone@x.com', WhatsApp: '08012345678', Status: 'Removed' }, [])");
+  assert.equal(env.call('waitlistSendGroupLink'), 1);
+  assert.equal(env.mail.length, 1); assert.equal(env.mail[0].to, 'old@x.com'); assert.match(env.mail[0].body, /CBadXPIL1oZ726COU4GSlE/);
+  assert.equal(env.call('waitlistSendGroupLink'), 0);                                      // never twice
 });

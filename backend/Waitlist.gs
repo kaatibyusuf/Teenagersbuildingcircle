@@ -21,7 +21,7 @@
  */
 
 const WL_TAB = 'Waitlist';
-const WL_HEAD = ['Joined', 'Ref', 'Plan', 'StudentName', 'StudentAge', 'ParentName', 'Email', 'WhatsApp', 'PreferredTimes', 'Note', 'Status', 'Notified', 'CheckIn', 'Confirmed', 'CheckIns'];
+const WL_HEAD = ['Joined', 'Ref', 'Plan', 'StudentName', 'StudentAge', 'ParentName', 'Email', 'WhatsApp', 'PreferredTimes', 'Note', 'Status', 'Notified', 'CheckIn', 'Confirmed', 'CheckIns', 'GroupSent'];
 const WL_GROUP_LINK = 'https://chat.whatsapp.com/CBadXPIL1oZ726COU4GSlE';   // the waitlist group on WhatsApp
 const WL_CHECK_DAYS = 14;       // ask families still waiting whether they still want the place, this often
 const WL_MAX_CHECKS = 3;        // and stop asking after this many unanswered check-ins
@@ -70,7 +70,7 @@ function waitlistFromRequest(p) {
     if (n >= WL_JOINS_PER_HOUR) return { ok: false, error: 'Too many requests right now. Please try again later.' };
     cache.put('wljoins', String(n + 1), 3600);
 
-    let ref = '', place = 0, isNew = true;
+    let ref = '', place = 0, isNew = true, rowNo = 0;
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
       const sh = wl_sheet_(), last = sh.getLastRow();
@@ -83,17 +83,17 @@ function waitlistFromRequest(p) {
         if (found < 0 && String(r[col('Email')]).toLowerCase() === d.email && key_(r[col('StudentName')]) === key_(d.student)) found = i;
       });
       const values = function (refVal, joined, keep) {
-        keep = keep || ['', '', ''];
-        return [joined, refVal, d.plan, d.student, d.age, d.parent, d.email, d.phone, d.times, d.note, 'Waiting', '', keep[0], keep[1], keep[2]];
+        keep = keep || ['', '', '', ''];
+        return [joined, refVal, d.plan, d.student, d.age, d.parent, d.email, d.phone, d.times, d.note, 'Waiting', '', keep[0], keep[1], keep[2], keep[3]];
       };
       if (found >= 0) {   // already waiting: update their details, keep their place
-        isNew = false; ref = String(rows[found][col('Ref')]);
+        isNew = false; ref = String(rows[found][col('Ref')]); rowNo = found + 2;
         place = 0;
         for (let i = 0; i <= found; i++) if (String(rows[i][col('Plan')]) === d.plan && String(rows[i][col('Status')]) === 'Waiting') place++;
-        sh.getRange(found + 2, 1, 1, WL_HEAD.length).setNumberFormat('@').setValues([values(ref, String(rows[found][col('Joined')]), [rows[found][col('CheckIn')], rows[found][col('Confirmed')], rows[found][col('CheckIns')]])]);
+        sh.getRange(found + 2, 1, 1, WL_HEAD.length).setNumberFormat('@').setValues([values(ref, String(rows[found][col('Joined')]), [rows[found][col('CheckIn')], rows[found][col('Confirmed')], rows[found][col('CheckIns')], rows[found][col('GroupSent')]])]);
       } else {
         ref = 'WL-' + Utilities.getUuid().replace(/-/g, '').slice(0, 6).toUpperCase();
-        place++;
+        place++; rowNo = last + 1;
         sh.getRange(last + 1, 1, 1, WL_HEAD.length).setNumberFormat('@').setValues([values(ref, iso_(new Date(), true))]);
       }
     } finally { lock.releaseLock(); }
@@ -105,8 +105,9 @@ function waitlistFromRequest(p) {
           mail_({ to: d.email, name: SCHOOL_NAME, subject: SCHOOL_NAME + ': you are on the waitlist for ' + short,
             body: 'Assalaamu alaykum ' + d.parent.split(' ')[0] + ',\n\n' + d.student + ' is on the waitlist for Madrasah ' + short + ' (number ' + place + ' in line). ' +
                   'We will email you as soon as a place opens, with a link to enrol.\n\nYour reference: ' + ref + '\n\n' +
-                  'Join our waitlist group on WhatsApp to hear about openings first: ' + WL_GROUP_LINK + '\n\n' +
+                  'Join our waitlist group on WhatsApp for updates: ' + WL_GROUP_LINK + '\n\n' +
                   'While you wait, private (one-on-one) classes are open now: https://www.himaayahschools.com/madrasah.html#plans\n\nJazakumullahu khayran,\n' + SCHOOL_NAME });
+          try { wl_sheet_().getRange(rowNo, WL_HEAD.indexOf('GroupSent') + 1).setNumberFormat('@').setValue(iso_(new Date(), true)); } catch (e) { console.error(e); }   // the link is in this email
           if (WL_NOTIFY_STAFF) {
             const to = Session.getEffectiveUser().getEmail();
             if (to) mail_({ to: to, name: SCHOOL_NAME, subject: SCHOOL_NAME + ': new waitlist entry (' + short + ')',
@@ -220,10 +221,11 @@ function waitlistCheckin() {
               'Places have not opened yet. Please tell us whether you still want one, so we keep it for you.\n\n' +
               'Yes, we are still waiting: ' + wl_link_('confirm', ref, email) + '\n' +
               'No, please remove us: ' + wl_link_('leave', ref, email) + '\n\n' +
-              'Our waitlist group on WhatsApp shares openings first: ' + WL_GROUP_LINK + '\n\n' +
+              'Our waitlist group on WhatsApp shares waitlist updates: ' + WL_GROUP_LINK + '\n\n' +
               'Private (one-on-one) classes are open now if you would rather start sooner: https://www.himaayahschools.com/madrasah.html#plans\n\nJazakumullahu khayran,\n' + SCHOOL_NAME });
       sh.getRange(i + 2, col('CheckIn') + 1).setNumberFormat('@').setValue(iso_(new Date(), true));
       sh.getRange(i + 2, col('CheckIns') + 1).setNumberFormat('@').setValue(String(checks + 1));
+      if (!String(r[col('GroupSent')] || '')) sh.getRange(i + 2, col('GroupSent') + 1).setNumberFormat('@').setValue(iso_(new Date(), true));
       sent++;
     } catch (err) { console.error(err); }
   });
@@ -235,7 +237,10 @@ function setupWaitlistCheckin() {
   if (!has) ScriptApp.newTrigger('waitlistCheckinAuto').timeBased().everyDays(1).atHour(10).create();
   wl_say_(has ? 'The daily waitlist check-in is already switched on.' : 'Done. Every morning, families who have waited ' + WL_CHECK_DAYS + ' days are asked whether they still want their place.');
 }
-function waitlistCheckinAuto() { try { waitlistCheckin(); } catch (e) { console.error(e); } }
+function waitlistCheckinAuto() {
+  try { waitlistCheckin(); } catch (e) { console.error(e); }
+  try { waitlistSendGroupLink(); } catch (e) { console.error(e); }       // anyone waiting who has not had the group link yet gets it
+}
 
 /* A few lines for the daily digest: who is waiting, who confirmed, who has not answered. */
 function wl_summary_() {
@@ -254,3 +259,29 @@ function wl_summary_() {
   return 'Waitlist: ' + waiting + ' waiting (' + Object.keys(by).map(function (k) { return k + ' ' + by[k]; }).join(', ') + '). ' + confirmed + ' confirmed in the last 30 days. ' +
     silent + ' did not answer ' + WL_MAX_CHECKS + ' check-ins, so call or message them.';
 }
+
+/* Emails the WhatsApp group link, once, to every family still waiting who has not had it. Returns how many were emailed. */
+function waitlistSendGroupLink() {
+  const sh = wl_sheet_(), last = sh.getLastRow();
+  if (last < 2) return 0;
+  const rows = sh.getRange(2, 1, last - 1, WL_HEAD.length).getValues(), col = function (h) { return WL_HEAD.indexOf(h); };
+  const place = {};
+  let sent = 0;
+  rows.forEach(function (r, i) {
+    if (String(r[col('Status')]) !== 'Waiting') return;
+    const plan = String(r[col('Plan')]); place[plan] = (place[plan] || 0) + 1;
+    if (String(r[col('GroupSent')] || '') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(r[col('Email')]))) return;
+    if (MailApp.getRemainingDailyQuota() < 3) return;
+    const short = plan.replace(/^Madrasah — /, '');
+    try {
+      mail_({ to: String(r[col('Email')]), name: SCHOOL_NAME, subject: SCHOOL_NAME + ': join our waitlist group on WhatsApp',
+        body: 'Assalaamu alaykum ' + String(r[col('ParentName')]).split(' ')[0] + ',\n\n' + r[col('StudentName')] + ' is on the waitlist for Madrasah ' + short + ' (number ' + place[plan] + ' in line). ' +
+              'We have a WhatsApp group for families on the waitlist, where we share updates. You are welcome to join:\n\n' + WL_GROUP_LINK + '\n\n' +
+              'Your waitlist reference: ' + r[col('Ref')] + '\n\nJazakumullahu khayran,\n' + SCHOOL_NAME });
+      sh.getRange(i + 2, col('GroupSent') + 1).setNumberFormat('@').setValue(iso_(new Date(), true));
+      sent++;
+    } catch (err) { console.error(err); }
+  });
+  return sent;
+}
+function waitlistSendGroupLinkNow() { const n = waitlistSendGroupLink(); wl_say_(n ? 'Sent the group link to ' + n + ' famil' + (n === 1 ? 'y' : 'ies') + '.' : 'Everyone waiting has already had the group link.'); }

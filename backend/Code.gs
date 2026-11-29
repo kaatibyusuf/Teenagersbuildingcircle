@@ -560,6 +560,7 @@ function onOpen() {
       .addItem('Email the waitlist automatically every day', 'setupWaitlistAuto')
       .addItem('Waitlist: check in with families every day', 'setupWaitlistCheckin')
       .addItem('Waitlist: check in with families now', 'waitlistCheckinNow')
+      .addItem('Waitlist: send everyone waiting the WhatsApp group link', 'waitlistSendGroupLinkNow')
       .addItem('Haaris: email me unanswered questions every day', 'setupHaarisDigest')
       .addItem('Progress reports: send me a sample', 'reportSample')
       .addItem("Progress reports: send this month's now", 'reportsSendNow')
