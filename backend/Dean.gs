@@ -74,6 +74,7 @@ function deanFromRequest(p) {
     else if (a === 'dean_enrolreject') r = ow_enrolReject_(who, p);
     else if (a === 'dean_enquiry') r = ow_enquiry_(p);
     else if (a === 'dean_payment') r = dean_payment_(p);
+    else if (a === 'dean_setactive') r = dean_setActive_(who, p);
     else if (a === 'dean_testimonial') r = typeof tm_save_ === 'function' ? tm_save_(p) : { ok: false, error: 'Testimonials are not set up yet.' };
     else if (a === 'dean_trial') r = typeof tr_save_ === 'function' ? tr_save_(p) : { ok: false, error: 'Trial classes are not set up yet.' };
     else if (a === 'dean_password') r = acd_setCode_(au.t, au.row, p.newCode);
@@ -164,6 +165,32 @@ function dean_owing_() {
   });
   out.sort(function (a, b) { return rank[a.Status] - rank[b.Status] || b.Days - a.Days; });
   return out;
+}
+
+/* ===== mark a student as left (or bring them back) ===== */
+const DN_LOG_TAB = 'Status changes';
+function dean_setActive_(who, p) {
+  const id = key_(p.studentId), on = p.active === true || String(p.active) === 'true';
+  if (!id) return { ok: false, error: 'Choose a student.' };
+  const reason = String(p.reason || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120);
+  const progs = [['Students', null], ['AcademyStudents', 'Academy'], ['SkillsStudents', 'Skills School']];
+  let hit = null;
+  for (let i = 0; i < progs.length && !hit; i++) {
+    let t; try { t = acd_t_(progs[i][0]); } catch (e) { continue; }
+    const r = t.rows.filter(function (x) { return key_(x.StudentID) === id; })[0];
+    if (r) hit = { t: t, r: r, prog: progs[i][1] || (adm_isTbc_(r) ? 'Teenagers Building Circle' : 'Madrasah') };
+  }
+  if (!hit) return { ok: false, error: 'No student has that ID.' };
+  put_(hit.t, hit.r._row, 'Active', on ? 'TRUE' : 'FALSE');
+  try { CacheService.getScriptCache().remove('acd_board'); } catch (e) {}
+  try {                                                                           // a short log, so every change can be traced
+    const ss = ss_(); let sh = ss.getSheetByName(DN_LOG_TAB);
+    const head = ['When', 'By', 'StudentID', 'Name', 'Programme', 'Change', 'Reason'];
+    if (!sh) { sh = ss.insertSheet(DN_LOG_TAB); sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold'); sh.setFrozenRows(1); }
+    sh.getRange(sh.getLastRow() + 1, 1, 1, head.length).setNumberFormat('@').setValues([[iso_(new Date(), true), who, String(hit.r.StudentID), String(hit.r.Name || ''), hit.prog, on ? 'Restored' : 'Marked as left', reason]]);
+  } catch (e) { console.error(e); }
+  const nm = String(hit.r.Name || id);
+  return { ok: true, message: on ? nm + ' is active again.' : nm + ' is marked as left. Their login is closed and they no longer appear under Who owes. You can bring them back from the Students tab.' };
 }
 
 /* ===== record a fee payment for an existing student, in whichever programme they are in ===== */

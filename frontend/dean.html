@@ -201,7 +201,7 @@ function vOwing() {
     <article class="c w12"><div class="tiles acx-tiles6">${tile(cnt('Overdue'), 'overdue', cnt('Overdue') > 0)}${tile(cnt('Due'), 'due in the next days')}${tile(cnt('No due date'), 'no due date on file', cnt('No due date') > 0)}</div></article>
     <article class="c w12"><h2>Who owes, in every programme</h2><p class="sub">Overdue first, longest first. Their portals stay locked until the payment is recorded. The WhatsApp button opens a polite reminder with the Pay fees link.</p>
       <div class="row3"><div><label class="fl" for="op">Programme</label><select class="in" id="op" data-change="oprog"><option value="">All programmes</option>${progs.map((p) => `<option${p === S.owe ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></div></div>
-      ${list.length ? tbl(['Student', 'Programme', 'Status', 'Due', 'Fee', 'Teacher', ''], list.map((s) => `<tr><td><b>${esc(s.Name)}</b><br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td>${esc(s.Programme)}<br><span class="sub">${esc(s.Plan)}</span></td><td><span class="pill ${OWE_PILL[s.Status] || 'p-wash'}">${esc(s.Status)}</span>${s.Status === 'Overdue' ? `<br><span class="sub">${s.Days} ${s.Days === 1 ? 'day' : 'days'} late</span>` : ''}</td><td>${s.NextDue ? fdate(s.NextDue) : '–'}</td><td>${s.Fee ? money(s) : '–'}</td><td>${esc(s.Teacher || '–')}</td><td>${wa(s.WhatsApp, 'Remind')}</td></tr>`)) : empty('Nobody owes. Alhamdulillah.')}</article>
+      ${list.length ? tbl(['Student', 'Programme', 'Status', 'Due', 'Fee', 'Teacher', ''], list.map((s) => `<tr><td><b>${esc(s.Name)}</b><br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td>${esc(s.Programme)}<br><span class="sub">${esc(s.Plan)}</span></td><td><span class="pill ${OWE_PILL[s.Status] || 'p-wash'}">${esc(s.Status)}</span>${s.Status === 'Overdue' ? `<br><span class="sub">${s.Days} ${s.Days === 1 ? 'day' : 'days'} late</span>` : ''}</td><td>${s.NextDue ? fdate(s.NextDue) : '–'}</td><td>${s.Fee ? money(s) : '–'}</td><td>${esc(s.Teacher || '–')}</td><td>${wa(s.WhatsApp, 'Remind')} ${leaveBtn({ StudentID: s.StudentID, Name: s.Name, Active: true })}</td></tr>`)) : empty('Nobody owes. Alhamdulillah.')}</article>
     <article class="c w6"><h2>Overdue by programme</h2>${hbars(byProg)}</article>
   </div>`;
 }
@@ -214,9 +214,10 @@ function vStudents() {
       <div><label class="fl" for="sp">Programme</label><select class="in" id="sp" data-change="prog"><option value="">All programmes</option>${progs.map((p) => `<option${p === S.prog ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></div></div>
     <div id="slist">${studentRows(list, all.length)}</div></article></div>`;
 }
+const leaveBtn = (s) => s.Active === false ? `<button type="button" class="btn btn-line btn-sm" data-act="restore" data-id="${esc(s.StudentID)}" data-name="${esc(s.Name)}">Bring back</button>` : `<button type="button" class="btn btn-line btn-sm" data-act="left" data-id="${esc(s.StudentID)}" data-name="${esc(s.Name)}">Mark as left</button>`;
 function studentRows(list, total) {
   if (!list.length) return empty('Nobody matches.');
-  return tbl(['Student', 'Programme', 'Teacher', 'Fees', 'Contact', ''], list.map((s) => `<tr><td><b>${esc(s.Name)}</b>${s.Active ? '' : ' <span class="pill p-wash">not active</span>'}<br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td>${esc(s.Programme)}<br><span class="sub">${esc(s.Plan)}${s.Level ? ' · ' + esc(s.Level) : ''}</span></td><td>${esc(s.Teacher || '–')}</td><td><span class="pill ${s.Status === 'Overdue' ? 'p-red' : s.Status === 'Due' ? 'p-sky' : 'p-ink'}">${esc(s.Status)}</span>${s.NextDue ? `<br><span class="sub">Next due ${fdate(s.NextDue)}</span>` : ''}</td><td>${esc(s.Email || '–')}</td><td>${wa(s.WhatsApp)}</td></tr>`)) + `<p class="sub">Showing ${list.length}${total > list.length ? ' of ' + total : ''}. Type to narrow the list.</p>`;
+  return tbl(['Student', 'Programme', 'Teacher', 'Fees', 'Contact', ''], list.map((s) => `<tr><td><b>${esc(s.Name)}</b>${s.Active ? '' : ' <span class="pill p-wash">not active</span>'}<br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td>${esc(s.Programme)}<br><span class="sub">${esc(s.Plan)}${s.Level ? ' · ' + esc(s.Level) : ''}</span></td><td>${esc(s.Teacher || '–')}</td><td><span class="pill ${s.Status === 'Overdue' ? 'p-red' : s.Status === 'Due' ? 'p-sky' : 'p-ink'}">${esc(s.Status)}</span>${s.NextDue ? `<br><span class="sub">Next due ${fdate(s.NextDue)}</span>` : ''}</td><td>${esc(s.Email || '–')}</td><td>${wa(s.WhatsApp)} ${leaveBtn(s)}</td></tr>`)) + `<p class="sub">Showing ${list.length}${total > list.length ? ' of ' + total : ''}. Type to narrow the list.</p>`;
 }
 function vGrowth() {
   const n = D.newsletter, w = D.waitlist, r = D.reports;
@@ -303,6 +304,14 @@ app.addEventListener('click', async (e) => {
   if (a === 'tab') { S.tab = b.dataset.t; render(); window.scrollTo(0, 0); }
   else if (a === 'jump') { S.tab = b.dataset.t; render(); const el = document.querySelector(b.dataset.to); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   else if (a === 'refresh') act('dean_login', {}, b);
+  else if (a === 'left') {
+    const why = prompt('Mark ' + b.dataset.name + ' as left? Their login will be closed and they will stop appearing under Who owes. You can bring them back later.\n\nReason (optional, kept in the Status changes tab):'); if (why === null) return;
+    act('dean_setactive', { studentId: b.dataset.id, active: false, reason: why }, b);
+  }
+  else if (a === 'restore') {
+    if (!confirm('Bring ' + b.dataset.name + ' back as an active student?')) return;
+    act('dean_setactive', { studentId: b.dataset.id, active: true, reason: 'Restored' }, b);
+  }
   else if (a === 'enrolconfirm') {
     if (!confirm('Confirm the payment for ' + b.dataset.name + ' (' + naira(b.dataset.amount) + ')? Only do this after you have seen the money in the bank account. This creates the account and emails the login.')) return;
     act('dean_enrolconfirm', { ref: b.dataset.ref }, b);

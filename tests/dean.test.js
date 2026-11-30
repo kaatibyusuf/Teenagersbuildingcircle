@@ -138,3 +138,20 @@ test('the Dean sees everyone who owes across all programmes, overdue first', () 
   assert.equal(r.owing[0].Status, 'Overdue');
   assert.ok(r.owing.every((s) => s.Programme));
 });
+
+test('the Dean marks a student as left and can bring them back, and it is logged', () => {
+  const env = world();
+  const left = call(env, { action: 'dean_setactive', studentId: 'HM-0001', active: false, reason: 'Moved away' });
+  assert.equal(left.ok, true, JSON.stringify(left));
+  assert.ok(!left.owing.some((s) => s.StudentID === 'HM-0001'));
+  assert.equal(left.students.find((s) => s.StudentID === 'HM-0001').Active, false);
+  assert.equal(env.call('auth_', 'HM-0001', 'child-code-1').error, 'Wrong ID or access code.');
+  const log = env.sheets['Status changes'].data;
+  assert.equal(log[1][5], 'Marked as left'); assert.equal(log[1][6], 'Moved away'); assert.equal(log[1][1], 'DSA');
+  const back = call(env, { action: 'dean_setactive', studentId: 'HM-0001', active: true });
+  assert.equal(back.ok, true);
+  assert.ok(back.owing.some((s) => s.StudentID === 'HM-0001'));
+  assert.equal(call(env, { action: 'dean_setactive', studentId: 'ZZ-1', active: false }).ok, false);
+  const ac = call(env, { action: 'dean_setactive', studentId: 'AC-0001', active: false });
+  assert.equal(ac.students.find((s) => s.StudentID === 'AC-0001').Active, false);
+});
