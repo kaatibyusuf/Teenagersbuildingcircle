@@ -94,7 +94,7 @@ function dean_payload_(me) {
     kpi: { enrolMonth: k.enrolMonth, enrolLast: k.enrolLast, active: k.active, overdue: k.overdue, dueSoon: k.dueSoon, paidUp: k.paidUp, waitlist: k.waitlist, subscribers: k.subscribers },
     active: o.active, enquiries: o.enquiries, enrol: o.enrol, overdue: o.overdue, waitlist: o.waitlist, newsletter: o.newsletter, attention: o.attention,
     reports: o.reports, testimonials: o.testimonials, trials: o.trials, placement: o.placement,
-    recent: dean_recentEnrolments_(), payments: dean_payments_(), students: dean_students_()
+    recent: dean_recentEnrolments_(), payments: dean_payments_(), students: dean_students_(), owing: dean_owing_()
   };
 }
 
@@ -141,6 +141,28 @@ function dean_students_() {
         WhatsApp: waLink_(s.WhatsApp, 'Assalaamu alaykum. This is Himaayah Schools, Student Affairs. ') });
     });
   });
+  return out;
+}
+
+/* Everyone who owes, in every programme: overdue first, then due in the next days, then active students with no due date on file. */
+function dean_owing_() {
+  const out = [], rank = { 'Overdue': 0, 'Due': 1, 'No due date': 2 };
+  [['Students', function (s) { return /tbc|teen/i.test(String(s.Plan) + ' ' + String(s.Level)) ? 'Teenagers Building Circle' : 'Madrasah'; }],
+   ['AcademyStudents', function () { return 'Academy'; }], ['SkillsStudents', function () { return 'Skills School'; }]].forEach(function (x) {
+    ow_try_(x[0]).rows.forEach(function (s) {
+      if (!s.StudentID || key_(s.Active) === 'FALSE') return;
+      let st = payStatus_(s); const nd = iso_(s.NextDue);
+      if (st === 'Exempt') return;
+      if (!nd) st = 'No due date'; else if (st !== 'Overdue' && st !== 'Due') return;
+      const first = String(s.Name || '').split(' ')[0], skills = x[0] === 'SkillsStudents';
+      out.push({ StudentID: String(s.StudentID), Name: String(s.Name || ''), Programme: x[1](s), Plan: String(s.Plan || s.Course || s.Track || ''), Status: st, NextDue: nd,
+        Days: nd ? dn_(today_()) - dn_(nd) : 0, Fee: Number(skills ? s.Fee : s.MonthlyFee) || 0, Currency: skills && /usd|\$/i.test(String(s.Currency || '')) ? 'USD' : 'NGN',
+        Teacher: String(s.Teacher || s.TutorID || ''), Email: String(s.Email || ''),
+        WhatsApp: waLink_(s.WhatsApp, 'Assalaamu alaykum. A gentle reminder from Himaayah Schools that ' + first + "'s fees " + (st === 'Overdue' ? 'were due on ' + (nd ? nice_(nd) : 'the due date') : 'fall due soon') +
+          '. You can pay online here: ' + payLink_(s.StudentID) + ' . Jazakumullahu khayran.') });
+    });
+  });
+  out.sort(function (a, b) { return rank[a.Status] - rank[b.Status] || b.Days - a.Days; });
   return out;
 }
 

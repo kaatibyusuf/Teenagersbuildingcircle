@@ -123,3 +123,18 @@ test('a new Idaadiyyah enrolment is saved and the Dean is emailed about it', () 
   assert.match(m[0].subject, /new enrolment, Maryam Bello/);
   assert.match(m[0].body, /Idaadiyyah/);
 });
+
+test('the Dean sees everyone who owes across all programmes, overdue first', () => {
+  const env = world();
+  add(env, 'AcademyStudents', { StudentID: 'AC-0002', Name: 'Late Academy', AccessCode: 'x', Track: 'UTME', NextDue: '2001-01-01', Active: 'TRUE', MonthlyFee: 10000 });
+  add(env, 'SkillsStudents', { StudentID: 'SK-0001', Name: 'Late Skills', AccessCode: 'x', Course: 'Web Design', NextDue: '2002-01-01', Active: 'TRUE', Fee: 20000 });
+  add(env, 'AcademyStudents', { StudentID: 'AC-0003', Name: 'No Date', AccessCode: 'x', Track: 'UTME', Active: 'TRUE', PaymentStatus: 'Paid' });
+  add(env, 'Students', { StudentID: 'HM-0009', Name: 'Gone', AccessCode: 'x', NextDue: '2000-01-01', Active: 'FALSE' });
+  const r = call(env, { action: 'dean_login' });
+  const ids = r.owing.map((s) => s.StudentID);
+  assert.deepEqual(ids.slice(0, 3).sort(), ['AC-0002', 'HM-0001', 'SK-0001']);
+  assert.ok(r.owing.find((s) => s.StudentID === 'AC-0003').Status === 'No due date');
+  assert.ok(!ids.includes('AC-0001') && !ids.includes('HM-0009'));
+  assert.equal(r.owing[0].Status, 'Overdue');
+  assert.ok(r.owing.every((s) => s.Programme));
+});

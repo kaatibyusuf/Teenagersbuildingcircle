@@ -21,6 +21,7 @@ window.PORTAL_SHELL = {
     { label: 'Overview', icon: 'home', tab: 'overview' },
     { label: 'Enrolments', icon: 'users', tab: 'enrolments' },
     { label: 'Payments', icon: 'card', tab: 'payments' },
+    { label: 'Who owes', icon: 'card', tab: 'owing' },
     { label: 'Students', icon: 'users', tab: 'students' },
     { label: 'Free classes', icon: 'clip', tab: 'trials' },
     { label: 'Placement tests', icon: 'clip', tab: 'placement' },
@@ -85,9 +86,9 @@ const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':
 const naira = (n) => '₦' + Math.round(Number(n) || 0).toLocaleString('en-NG');
 const fdate = (iso, t) => { if (!iso) return '–'; const d = new Date(iso); return isNaN(d) ? esc(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + (t && /T/.test(iso) ? ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''); };
 const plural = (n, w) => n + ' ' + (n === 1 ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : /(s|sh|ch|x)$/.test(w) ? w + 'es' : w + 's');
-const TABS = [['overview', 'Overview'], ['enrolments', 'Enrolments'], ['payments', 'Payments'], ['students', 'Students'], ['trials', 'Free classes'], ['placement', 'Placement tests'], ['stories', 'Stories'], ['growth', 'Growth'], ['reset', 'Reset code'], ['account', 'Account']];
+const TABS = [['overview', 'Overview'], ['enrolments', 'Enrolments'], ['payments', 'Payments'], ['owing', 'Who owes'], ['students', 'Students'], ['trials', 'Free classes'], ['placement', 'Placement tests'], ['stories', 'Stories'], ['growth', 'Growth'], ['reset', 'Reset code'], ['account', 'Account']];
 let D = null;
-const S = { tab: 'overview', open: {}, q: '', prog: '' };
+const S = { tab: 'overview', open: {}, q: '', prog: '', owe: '' };
 
 /* ---------- talking to the school server ---------- */
 const creds = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; } };
@@ -133,7 +134,7 @@ function vOverview() {
   if (D.attention.length) todo.push([plural(D.attention.length, 'card payment') + ' to check by hand', 'overview', '#cards']);
   if (D.testimonials && D.testimonials.filter((t) => t.Status === 'New').length) todo.push([plural(D.testimonials.filter((t) => t.Status === 'New').length, 'new story') + ' to review', 'stories']);
   if (D.trials && D.trials.counts && D.trials.counts.requests) todo.push([plural(D.trials.counts.requests, 'free class request') + ' waiting for a time', 'trials']);
-  if (k.overdue) todo.push([plural(k.overdue, 'student') + ' with overdue fees', 'payments']);
+  if (k.overdue) todo.push([plural(k.overdue, 'student') + ' with overdue fees', 'owing']);
   if (D.reports && D.reports.errors) todo.push([plural(D.reports.errors, 'progress report') + ' failed to send', 'growth']);
   const newest = (D.recent || []).slice(0, 8), latest = (D.payments || []).slice(0, 8);
   return `<div class="grid">
@@ -187,6 +188,21 @@ function vPayments() {
       ${D.overdue.length ? tbl(['Student', 'Programme', 'Was due', 'Days late', 'Fee', ''], D.overdue.map((o) => `<tr><td><b>${esc(o.Name)}</b><br><span class="sub" translate="no">${esc(o.StudentID)}</span></td><td>${esc(o.Programme)}</td><td>${fdate(o.NextDue)}</td><td>${o.Days}</td><td>${naira(o.Fee)}</td><td>${wa(o.WhatsApp, 'Remind')}</td></tr>`)) : empty('Nobody is overdue. Alhamdulillah.')}</article>
     <article class="c w12"><h2>Payments in the last 30 days</h2>
       ${P.length ? tbl(['Date', 'Student', 'Programme', 'Amount', 'Method', 'Reference'], P.map((p) => `<tr><td>${fdate(p.Date)}</td><td><b>${esc(p.Name || '–')}</b><br><span class="sub" translate="no">${esc(p.StudentID)}</span></td><td>${esc(p.Programme)}</td><td>${naira(p.Amount)}</td><td>${esc(p.Method)}</td><td translate="no">${esc(p.Reference)}</td></tr>`)) : empty('No payments in the last 30 days.')}</article>
+  </div>`;
+}
+const OWE_PILL = { Overdue: 'p-red', Due: 'p-sky', 'No due date': 'p-wash' };
+function vOwing() {
+  const all = D.owing || [], progs = Array.from(new Set(all.map((s) => s.Programme)));
+  const list = all.filter((s) => !S.owe || s.Programme === S.owe);
+  const cnt = (st) => list.filter((s) => s.Status === st).length;
+  const money = (s) => (s.Currency === 'USD' ? '$' + Math.round(s.Fee).toLocaleString('en-US') : naira(s.Fee));
+  const byProg = {}; all.filter((s) => s.Status === 'Overdue').forEach((s) => { byProg[s.Programme] = (byProg[s.Programme] || 0) + 1; });
+  return `<div class="grid">
+    <article class="c w12"><div class="tiles acx-tiles6">${tile(cnt('Overdue'), 'overdue', cnt('Overdue') > 0)}${tile(cnt('Due'), 'due in the next days')}${tile(cnt('No due date'), 'no due date on file', cnt('No due date') > 0)}</div></article>
+    <article class="c w12"><h2>Who owes, in every programme</h2><p class="sub">Overdue first, longest first. Their portals stay locked until the payment is recorded. The WhatsApp button opens a polite reminder with the Pay fees link.</p>
+      <div class="row3"><div><label class="fl" for="op">Programme</label><select class="in" id="op" data-change="oprog"><option value="">All programmes</option>${progs.map((p) => `<option${p === S.owe ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></div></div>
+      ${list.length ? tbl(['Student', 'Programme', 'Status', 'Due', 'Fee', 'Teacher', ''], list.map((s) => `<tr><td><b>${esc(s.Name)}</b><br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td>${esc(s.Programme)}<br><span class="sub">${esc(s.Plan)}</span></td><td><span class="pill ${OWE_PILL[s.Status] || 'p-wash'}">${esc(s.Status)}</span>${s.Status === 'Overdue' ? `<br><span class="sub">${s.Days} ${s.Days === 1 ? 'day' : 'days'} late</span>` : ''}</td><td>${s.NextDue ? fdate(s.NextDue) : '–'}</td><td>${s.Fee ? money(s) : '–'}</td><td>${esc(s.Teacher || '–')}</td><td>${wa(s.WhatsApp, 'Remind')}</td></tr>`)) : empty('Nobody owes. Alhamdulillah.')}</article>
+    <article class="c w6"><h2>Overdue by programme</h2>${hbars(byProg)}</article>
   </div>`;
 }
 function vStudents() {
@@ -266,7 +282,7 @@ function vStories() {
     ${L.length ? L.map(card).join('') : empty('No stories yet.')}</article></div>`;
 }
 
-const VIEWS = { overview: vOverview, enrolments: vEnrolments, payments: vPayments, students: vStudents, trials: vTrials, placement: vPlacementTab, stories: vStories, growth: vGrowth, reset: () => ResetPanel.view(), account: vAccount };
+const VIEWS = { overview: vOverview, enrolments: vEnrolments, payments: vPayments, owing: vOwing, students: vStudents, trials: vTrials, placement: vPlacementTab, stories: vStories, growth: vGrowth, reset: () => ResetPanel.view(), account: vAccount };
 function render() {
   document.querySelectorAll('details[data-k]').forEach((x) => { S.open[x.dataset.k] = x.open; });
   const k = D.kpi;
@@ -298,7 +314,8 @@ app.addEventListener('click', async (e) => {
 });
 app.addEventListener('change', (e) => {
   const q = e.target.closest('[data-change=enquiry]'); if (q) { act('dean_enquiry', { row: q.dataset.row, time: q.dataset.time, status: q.value }); return; }
-  const p = e.target.closest('[data-change=prog]'); if (p) { S.prog = p.value; render(); }
+  const p = e.target.closest('[data-change=prog]'); if (p) { S.prog = p.value; render(); return; }
+  const o = e.target.closest('[data-change=oprog]'); if (o) { S.owe = o.value; render(); }
 });
 app.addEventListener('input', (e) => {
   const q = e.target.closest('[data-input=q]'); if (!q) return;
