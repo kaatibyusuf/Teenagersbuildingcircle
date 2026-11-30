@@ -298,7 +298,7 @@ function doPost(e) {
   let out;
   try {
     const p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    REQ_TZ_ = /^(ow_|admin_|teacher_|rs_|lb_|grp_t_|examt$)/.test(String(p.action || '')) ? '' : validTz_(p.tz);   // staff pages always use the school's day
+    REQ_TZ_ = /^(ow_|dean_|admin_|teacher_|rs_|lb_|grp_t_|examt$)/.test(String(p.action || '')) ? '' : validTz_(p.tz);   // staff pages always use the school's day
     if (p.action === 'enrol') return json_(enrolFromRequest(p));                         // new enrolments (Enrol.gs)
     if (/^ref_/.test(String(p.action || ''))) return json_(referralFromRequest(p));         // refer and earn (Referrals.gs)
     if (p.action === 'subscribe' || p.action === 'unsubscribe') return json_(newsletterFromRequest(p)); // newsletter (Newsletter.gs)
@@ -319,6 +319,7 @@ function doPost(e) {
     if (/^sp_/.test(String(p.action || ''))) return json_(sponsorFromRequest(p));          // sponsor a student (Sponsors.gs)
     if (/^bc_/.test(String(p.action || ''))) return json_(bootcampFromRequest(p));         // Hadith Bootcamp (Bootcamp.gs)
     if (/^ow_/.test(String(p.action || ''))) return json_(ownerFromRequest(p));            // owner dashboard (Owner.gs)
+    if (/^dean_/.test(String(p.action || ''))) return json_(deanFromRequest(p));            // Dean of Students Affairs panel (Dean.gs)
     if (p.action === 'waChat') return json_(waChatFromRequest(p));                      // WhatsApp assistant (WhatsApp.gs)
     if (p.action === 'cardPayment') return json_(cardPaymentFromRequest(p));             // Bachs card payments from the website (CardPayments.gs)
     if (/^adm_/.test(String(p.action || ''))) return json_(admissionsFromRequest(p));       // admissions tracker (Admissions.gs)
@@ -567,6 +568,8 @@ function onOpen() {
       .addItem('Term report cards: send me a sample', 'reportCardSample')
       .addItem('Term report cards: send to parents', 'reportCardsSend')
       .addItem('Set up the owner dashboard', 'ownerSetup')
+      .addItem('Set up the Dean of Students panel', 'deanSetup')
+      .addItem('Email the Dean a summary every morning', 'setupDeanDigest')
       .addItem('Set up sponsorship tabs', 'sponsorSetup')
       .addItem('Set up the timetable', 'timetableSetup')
       .addItem('Set up trial classes', 'trialSetup')

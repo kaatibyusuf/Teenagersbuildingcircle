@@ -33,6 +33,7 @@ const EN_PLANS = {
   'Teenagers Building Circle \u2014 Full Programme': [40000, '/mo'],
   'Madrasah \u2014 Hifdh Only (Group)': [12000, '/mo'], 'Madrasah \u2014 Full Madrasah (Group)': [20000, '/mo'], 'Madrasah \u2014 Full Madrasah (Group, hifdh completed elsewhere)': [15000, '/mo'],
   'Madrasah \u2014 Hifdh Only (Personal)': [20000, '/mo'], 'Madrasah \u2014 Full Madrasah (Personal)': [35000, '/mo'],
+  'Madrasah \u2014 Idaadiyyah': [18000, '/mo'], 'Madrasah \u2014 Idaadiyyah + Hifdh': [28000, '/mo'],   // keep in step with enroll.html and api/checkout.mjs
   'Madrasah \u2014 One-Year Hifdh': [19000, '/mo'],
   'Madrasah \u2014 Muraajah (Group)': [14000, '/mo'], 'Madrasah \u2014 Muraajah (Personal)': [20000, '/mo'],
   'Academy \u2014 UTME': [10000, '/mo'], 'Academy \u2014 Post-UTME': [10000, '/mo'], 'Academy \u2014 A-Levels': [10000, '/mo'], 'Academy \u2014 O-Levels': [10000, '/mo'],
@@ -99,6 +100,7 @@ function enrolFromRequest(req) {
       });
     } finally { lock.releaseLock(); }
     if (card && typeof card_rematch_ === 'function') { try { card_rematch_(d.ref); } catch (e) { console.error(e); } }   // payment arrived first (CardPayments.gs)
+    if (typeof dean_notify_ === 'function') dean_notify_(SCHOOL_NAME + ': new enrolment, ' + d.name, 'A new enrolment has come in.\n\nStudent: ' + d.name + '\nProgramme: ' + d.programme + '\nPlan: ' + d.plan + '\nPaying by: ' + (card ? 'Card' : prepaid ? 'Already paid (check)' : 'Bank transfer') + '\nReference: ' + d.ref + '\n\nOpen the panel: https://www.himaayahschools.com/dean.html');   // Dean.gs
     return { ok: true, ref: d.ref };
   } catch (err) {
     return { ok: false, error: 'Could not save the enrolment.' };
@@ -204,7 +206,7 @@ function en_alertStaff_(name, id, programme, plan, phone, email, method, ref, pa
     const to = [Session.getEffectiveUser().getEmail()].concat(EN_STAFF_EMAILS).filter(String).filter((v, i, a) => a.indexOf(v) === i).join(',');
     if (!to) return;
     const wa = phone ? 'https://wa.me/' + phone + '?text=' + encodeURIComponent('Assalaamu alaykum. This is ' + EN_SCHOOL + '. We have received payment for ' + name + ' (' + id + ', ' + plan + '). We are assigning a teacher and will share the details shortly.') : '(no phone given)';
-    mail_({ to: to, name: EN_SCHOOL, subject: 'New paid student needs a teacher: ' + name + ' (' + id + ')',
+    mail_({ to: to, dean: true, name: EN_SCHOOL, subject: 'New paid student needs a teacher: ' + name + ' (' + id + ')',
       body: ['A new student has paid and now has a login.', '', 'Student: ' + name + ' (' + id + ')', 'Programme: ' + programme, 'Plan: ' + plan, 'Paid by: ' + method + (ref ? ' (ref ' + ref + ')' : ''),
         'Contact: ' + (parent || '') + ' ' + (phone ? '+' + phone : '') + ' ' + (email || ''), '',
         'To do: assign a teacher in the Students tab (Teacher column), then message them:', wa].join('\n') });

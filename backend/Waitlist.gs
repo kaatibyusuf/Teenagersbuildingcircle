@@ -110,7 +110,7 @@ function waitlistFromRequest(p) {
           try { wl_sheet_().getRange(rowNo, WL_HEAD.indexOf('GroupSent') + 1).setNumberFormat('@').setValue(iso_(new Date(), true)); } catch (e) { console.error(e); }   // the link is in this email
           if (WL_NOTIFY_STAFF) {
             const to = Session.getEffectiveUser().getEmail();
-            if (to) mail_({ to: to, name: SCHOOL_NAME, subject: SCHOOL_NAME + ': new waitlist entry (' + short + ')',
+            if (to) mail_({ to: to, dean: true, name: SCHOOL_NAME, subject: SCHOOL_NAME + ': new waitlist entry (' + short + ')',
               body: d.student + ' joined the waitlist for ' + d.plan + ' (number ' + place + ').\nParent: ' + d.parent + '\nEmail: ' + d.email + '\nWhatsApp: ' + d.phone +
                     (d.times ? '\nPreferred times: ' + d.times : '') + (d.note ? '\nNote: ' + d.note : '') + '\nReference: ' + ref });
           }

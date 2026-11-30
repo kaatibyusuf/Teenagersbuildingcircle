@@ -92,7 +92,7 @@ function tm_submit_(p) {
       ['ID', 'Submitted', 'Name', 'StudentID', 'Result', 'Text', 'Email', 'Source']);
   } finally { lock.releaseLock(); }
   try {
-    if (MailApp.getRemainingDailyQuota() > 0) mail_({ to: Session.getEffectiveUser().getEmail(), name: SCHOOL_NAME, subject: SCHOOL_NAME + ': new testimonial from ' + d.name,
+    if (MailApp.getRemainingDailyQuota() > 0) mail_({ to: Session.getEffectiveUser().getEmail(), dean: true, name: SCHOOL_NAME, subject: SCHOOL_NAME + ': new testimonial from ' + d.name,
       body: d.name + ' (' + d.role + ', ' + d.programme + (d.result ? ', ' + d.result : '') + ') rated ' + d.rating + '/5:\n\n"' + d.text + '"\n\nApprove it on the owner dashboard (Stories) to show it on the website.' });
   } catch (e) { console.error(e); }
   return { ok: true };

@@ -123,7 +123,7 @@ function tr_book_(p) {
   cache.put(k, String(n + 1), 86400);
   tr_confirm_({ Ref: ref, Programme: d.programme, StudentName: d.studentName, ParentName: d.parentName, Email: d.email, Slot: chosen ? chosen.Slot : '', Link: chosen ? chosen.Link : '', Preferred: d.preferred });
   try {
-    if (MailApp.getRemainingDailyQuota() > 0) mail_({ to: Session.getEffectiveUser().getEmail(), name: SCHOOL_NAME, subject: SCHOOL_NAME + ': free class ' + (chosen ? 'booked' : 'requested') + ' (' + d.programme + ')',
+    if (MailApp.getRemainingDailyQuota() > 0) mail_({ to: Session.getEffectiveUser().getEmail(), dean: true, name: SCHOOL_NAME, subject: SCHOOL_NAME + ': free class ' + (chosen ? 'booked' : 'requested') + ' (' + d.programme + ')',
       body: 'Student: ' + d.studentName + (d.age ? ', ' + d.age : '') + '\nProgramme: ' + d.programme + (d.plan ? ' — ' + d.plan : '') + '\nParent: ' + d.parentName + '\nEmail: ' + d.email + '\nWhatsApp: ' + d.whatsapp +
             '\n' + (chosen ? 'Time: ' + tr_when_(chosen.Slot) + (chosen.Link ? '' : '\n\nThis slot has no join link yet: send it on WhatsApp before the class.') : 'Preferred times: ' + d.preferred + '\n\nAgree a time on WhatsApp, then set it on the owner dashboard (Trials).') + '\n\nReference: ' + ref });
   } catch (e) { console.error(e); }

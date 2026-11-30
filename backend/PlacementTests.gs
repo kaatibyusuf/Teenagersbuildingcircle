@@ -273,7 +273,7 @@ function pt_email_(row, r) {
     const body = 'Assalaamu alaykum ' + first + ',\n\nHere is your result for the ' + r.title + ' placement test.\n\nScore: ' + r.score + ' / ' + r.total + ' (' + r.percent + '%)\nPass mark: ' + r.pass + '%\nResult: ' + (r.passed ? 'Passed' : 'Not yet') +
       '\n\nBy subject:\n' + lines + '\n\n' + next + '\n\nYou can take the same test again after ' + PT_RETAKE_HOURS + ' hours: ' + PT_PAGE + '\n\nYour reference is ' + r.ref + '.\n\nJazakumullahu khayran,\n' + SCHOOL_NAME;
     if (validEmail_(row.Email)) mail_({ to: String(row.Email), name: SCHOOL_NAME, subject: SCHOOL_NAME + ': your placement test result (' + r.percent + '%)', body: body });
-    mail_({ to: Session.getEffectiveUser().getEmail(), name: SCHOOL_NAME, subject: SCHOOL_NAME + ': placement test ' + (r.passed ? 'passed' : 'taken') + ': ' + row.Name + ' (' + r.title + ', ' + r.percent + '%)',
+    mail_({ to: Session.getEffectiveUser().getEmail(), dean: true, name: SCHOOL_NAME, subject: SCHOOL_NAME + ': placement test ' + (r.passed ? 'passed' : 'taken') + ': ' + row.Name + ' (' + r.title + ', ' + r.percent + '%)',
       body: 'Name: ' + row.Name + (row.Age ? ', ' + row.Age : '') + '\nEmail: ' + row.Email + '\nWhatsApp: ' + row.WhatsApp + '\nTest: ' + r.title + '\nScore: ' + r.score + '/' + r.total + ' (' + r.percent + '%) ' + (r.passed ? 'PASSED' : 'not yet') +
             (r.late ? '\nFlag: submitted after the time limit' : '') + '\nTime taken: ' + r.timeTaken + '\n\n' + lines + '\n\nReference: ' + r.ref + '\nWhatsApp them: ' + waLink_(row.WhatsApp, 'Assalaamu alaykum ' + first + ', this is Himaayah Schools about your placement test.') });
   } catch (e) { console.error(e); }
@@ -327,7 +327,7 @@ function placementCardPayment_(p) {
   if (created) pt_sendCode_(created);
   card_flag_(rec, 'placement test registration', result);
   try {
-    mail_({ to: Session.getEffectiveUser().getEmail(), name: SCHOOL_NAME, subject: SCHOOL_NAME + ': registration fee ' + naira_(rec.amount),
+    mail_({ to: Session.getEffectiveUser().getEmail(), dean: true, name: SCHOOL_NAME, subject: SCHOOL_NAME + ': registration fee ' + naira_(rec.amount),
       body: 'A registration fee for the placement tests came in through the website.\n\nFrom: ' + (rec.name || '-') + ' (' + (rec.email || 'no email') + ', ' + (rec.phone || 'no phone') + ')\nAmount: ' +
             naira_(rec.amount) + ' ' + rec.status + '\nResult: ' + result + '\n\nSee the "' + PT_CODE_TAB + '" tab.' });
   } catch (e) { console.error(e); }

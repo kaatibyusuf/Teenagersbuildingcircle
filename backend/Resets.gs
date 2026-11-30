@@ -47,6 +47,7 @@ const RS_KINDS = {
   skillsStudent:  { label: 'Skills School student', tab: 'SkillsStudents', id: 'StudentID', name: 'Name', email: 'Email', phone: 'WhatsApp', lock: function (i) { return ['lock:SkillsStudents:' + i, 'fail:SkillsStudents:' + i]; } },
   skillsTutor:    { label: 'Skills School tutor', tab: 'SkillsTutors', id: 'TutorID', name: 'Name', email: 'Email', phone: 'WhatsApp', lock: function (i) { return ['lock:SkillsTutors:' + i, 'fail:SkillsTutors:' + i]; } },
   skillsAdmin:    { label: 'Skills School admin', tab: 'SkillsAdmins', id: 'AdminID', name: 'Name', email: 'Email', phone: '', lock: function (i) { return ['lock:SkillsAdmins:' + i, 'fail:SkillsAdmins:' + i]; } },
+  dean:           { label: 'Dean of Students Affairs', tab: 'Deans', id: 'DeanID', name: 'Name', email: 'Email', phone: '', lock: function (i) { return ['lock:Deans:' + i, 'fail:Deans:' + i]; } },
   owner:          { label: 'Owner', tab: 'Owners', id: 'OwnerID', name: 'Name', email: 'Email', phone: '', lock: function (i) { return ['lock:Owners:' + i, 'fail:Owners:' + i]; } },
   bootcamp:       { label: 'Hadith Bootcamp student', tab: 'Bootcamp students', id: 'BootcampID', name: 'Name', email: 'Email', phone: 'WhatsApp', lock: function (i) { return ['bclock:' + i, 'bcfail:' + i]; } },
   parent:         { label: 'Parent / guardian', tab: 'Parents', id: 'ParentID', name: 'Name', email: 'Email', phone: 'WhatsApp', lock: function (i) { return ['lock:Parents:' + i, 'fail:Parents:' + i]; } },
@@ -54,12 +55,13 @@ const RS_KINDS = {
 };
 const RS_SCOPE = {
   owner:   Object.keys(RS_KINDS),
+  dean:    ['student', 'teacher', 'librarian', 'bootcamp', 'referrer', 'parent', 'academyStudent', 'academyTutor', 'skillsStudent', 'skillsTutor'],   // people, never an admin, owner or dean login
   admin:   ['student', 'teacher', 'librarian', 'bootcamp', 'referrer', 'parent'],
   academy: ['academyStudent', 'academyTutor', 'parent'],
   skills:  ['skillsStudent', 'skillsTutor', 'parent']
 };
 
-const RS_SELF = { owner: 'owner', admin: 'admin', academy: 'academyAdmin', skills: 'skillsAdmin' };   // the kind an admin of each role is
+const RS_SELF = { owner: 'owner', dean: 'dean', admin: 'admin', academy: 'academyAdmin', skills: 'skillsAdmin' };   // the kind an admin of each role is
 function rs_fail_(m) { throw new Error('USER:' + m); }
 
 /* ===== ENTRY POINT (called from doPost in Code.gs) ===== */
@@ -91,6 +93,7 @@ function rs_auth_(p) {
   if (!RS_SCOPE[role]) rs_fail_('Not allowed.');
   let au, id, name;
   if (role === 'owner') { au = acd_auth_(OW_TAB, 'OwnerID', p); if (!au.error) { id = au.row.OwnerID; name = au.row.Name; } }
+  else if (role === 'dean') { au = acd_auth_(DN_TAB, 'DeanID', p); if (!au.error) { id = au.row.DeanID; name = au.row.Name; } }
   else if (role === 'admin') { au = adm_auth_(p.id, p.code); if (!au.error) { id = au.admin.AdminID; name = au.admin.Name; } }
   else if (role === 'academy') { au = acd_auth_(ACD.Admins, 'AdminID', p); if (!au.error) { id = au.row.AdminID; name = au.row.Name; } }
   else { au = acd_auth_(SK.Admins, 'AdminID', p); if (!au.error) { id = au.row.AdminID; name = au.row.Name; } }
@@ -160,6 +163,7 @@ function rs_signin_(name, row) {
     case 'skillsTutor': return RS_SITE + 'skills-tutor';
     case 'skillsAdmin': return RS_SITE + 'skills-admin';
     case 'owner': return RS_SITE + 'owner';
+    case 'dean': return RS_SITE + 'dean';
     case 'parent': return RS_SITE + 'parent';
     case 'bootcamp': return typeof BC_PORTAL !== 'undefined' ? BC_PORTAL : RS_SITE + 'bootcamp';
     default: return typeof REF_PAGE !== 'undefined' ? REF_PAGE : RS_SITE + 'refer';
@@ -274,6 +278,7 @@ function rs_userRow_(p) {
   else if (name === 'skillsTutor') au = acd_auth_(SK.Tutors, 'TutorID', { id: id, code: code });
   else if (name === 'skillsAdmin') au = acd_auth_(SK.Admins, 'AdminID', { id: id, code: code });
   else if (name === 'owner') au = acd_auth_(OW_TAB, 'OwnerID', { id: id, code: code });
+  else if (name === 'dean') au = acd_auth_(DN_TAB, 'DeanID', { id: id, code: code });
   else if (name === 'bootcamp') au = bc_auth_(id, code);
   else au = ref_auth_({ code: id, access: code });
   if (au.error) rs_fail_(au.error);

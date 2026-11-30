@@ -55,7 +55,7 @@
       ]
     },
     {
-      "source": "/(admin|owner|librarian|teacher|academy-admin|academy-tutor|academy-dashboard|skills-admin|skills-tutor|skills-dashboard|tbc-admin|tbc-facilitator|tbc-dashboard|dashboard|my-card|verify|tracker|quiz|exams|exam-teacher)",
+      "source": "/(admin|owner|dean|librarian|teacher|academy-admin|academy-tutor|academy-dashboard|skills-admin|skills-tutor|skills-dashboard|tbc-admin|tbc-facilitator|tbc-dashboard|dashboard|my-card|verify|tracker|quiz|exams|exam-teacher)",
       "headers": [
         {
           "key": "X-Robots-Tag",

@@ -1,0 +1,189 @@
+/**
+ * Dean of Students Affairs panel (dean.html)
+ *
+ * The same people-side view as the Owner dashboard, without the school's finances. The Dean can see and do:
+ *   - who has just enrolled, who is waiting to be confirmed, who has paid and who is overdue (each payment with its amount),
+ *   - confirm or reject enrolments, record a fee payment for a student, handle enquiries, free class bookings and stories,
+ *   - find any student, see the waitlist, placement tests, progress reports and newsletter numbers,
+ *   - reset a student's, teacher's or parent's access code (Resets.gs, role "dean").
+ * The Dean can NOT see or do: staff salaries and bank details, income charts and totals, the revenue projection,
+ * referral payouts, the Sponsorship Fund, or anything about the Owner and admin logins. Those routes simply do not exist in this file.
+ * The page's data is picked from an allow-list below, so a new Owner figure never reaches the Dean by accident.
+ *
+ * He is also emailed. mail_ (Mail.gs) adds the Dean's address as a blind copy on any staff email sent with  dean: true,
+ * and deanDigest sends a short summary each morning.
+ *
+ * SETUP
+ *   1. Add this file, then run Himaayah → Set up the Dean of Students panel. It creates a "Deans" tab with one login (DN-001, "DSA")
+ *      and shows the access code once.
+ *   2. Type his email address in the Email column of the Deans tab (without it he gets no emails).
+ *   3. Run Himaayah → Email the Dean a summary every morning (once).
+ *   4. Deploy → Manage deployments → New version.
+ *   5. He opens https://www.himaayahschools.com/dean.html and signs in. He should change the code in Account.
+ */
+
+const DN_TAB = 'Deans';
+const DN_HEAD = ['DeanID', 'Name', 'AccessCode', 'Email', 'Active', 'Telegram'];
+const DN_RECENT_DAYS = 30;     // enrolments and payments shown
+const DN_MAX_PAYMENTS = 150;
+const DN_MAX_STUDENTS = 800;
+
+function deanSetup() {
+  const ss = ss_();
+  let sh = ss.getSheetByName(DN_TAB), msg;
+  if (!sh) { sh = ss.insertSheet(DN_TAB); sh.getRange(1, 1, 1, DN_HEAD.length).setValues([DN_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  const t = table_(DN_TAB);
+  if (!t.rows.some(function (r) { return r.DeanID; })) {
+    const code = Utilities.getUuid().replace(/-/g, '').slice(0, 12).toUpperCase();
+    append_(t, { DeanID: 'DN-001', Name: 'DSA', AccessCode: code, Email: '', Active: 'TRUE', Telegram: '1411831250' }, ['DeanID', 'AccessCode', 'Telegram']);
+    msg = 'Dean of Students panel ready.\n\nOpen https://www.himaayahschools.com/dean.html\nDean ID: DN-001\nAccess code: ' + code +
+      '\n\nNow type his email address in the Email column of the Deans tab, so he gets the emails. He should change the code in Account.';
+  } else msg = 'The Deans tab already has a login. Add a row there for another person.';
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { console.log(msg); }
+}
+
+/* The Dean emails (active rows with a valid address). */
+function dean_emails_() {
+  let rows;
+  try { rows = table_(DN_TAB).rows; } catch (e) { return []; }
+  const out = [];
+  rows.forEach(function (r) {
+    const e = String(r.Email || '').trim();
+    if (r.DeanID && key_(r.Active) !== 'FALSE' && validEmail_(e) && out.indexOf(e) < 0) out.push(e);
+  });
+  return out;
+}
+/* An email only for the Dean (for events that have no staff email yet). Never throws. */
+function dean_notify_(subject, body) {
+  try {
+    const to = dean_emails_();
+    if (!to.length || MailApp.getRemainingDailyQuota() < 2) return;
+    to.forEach(function (e) { mail_({ to: e, name: SCHOOL_NAME, subject: subject, body: body }); });
+  } catch (err) { console.error(err); }
+}
+
+/* ===== ROUTER (called from doPost in Code.gs) ===== */
+function deanFromRequest(p) {
+  try {
+    const au = acd_auth_(DN_TAB, 'DeanID', p);
+    if (au.error) return { ok: false, error: au.error };
+    const a = String(p.action || ''), who = String(au.row.Name || au.row.DeanID);
+    p._panel = 'dean';
+    let r = { ok: true };
+    if (a === 'dean_enrolconfirm') r = ow_enrolConfirm_(who, p);
+    else if (a === 'dean_enrolreject') r = ow_enrolReject_(who, p);
+    else if (a === 'dean_enquiry') r = ow_enquiry_(p);
+    else if (a === 'dean_payment') r = dean_payment_(p);
+    else if (a === 'dean_testimonial') r = typeof tm_save_ === 'function' ? tm_save_(p) : { ok: false, error: 'Testimonials are not set up yet.' };
+    else if (a === 'dean_trial') r = typeof tr_save_ === 'function' ? tr_save_(p) : { ok: false, error: 'Trial classes are not set up yet.' };
+    else if (a === 'dean_password') r = acd_setCode_(au.t, au.row, p.newCode);
+    else if (a !== 'dean_login') r = { ok: false, error: 'Unknown action.' };
+    if (!r.ok) return r;
+    return Object.assign(dean_payload_(au.row), { message: r.message || '' });
+  } catch (err) {
+    console.error(err);
+    return { ok: false, error: /Missing tab "Deans"/.test(String(err.message)) ? 'The Dean panel is not set up yet. Run Himaayah → Set up the Dean of Students panel.' : 'Something went wrong. Please try again.' };
+  }
+}
+
+/* ===== what the Dean sees: an allow-list, never the whole Owner payload ===== */
+function dean_payload_(me) {
+  const o = ow_payload_({ OwnerID: me.DeanID, Name: me.Name }), k = o.kpi || {};
+  return {
+    ok: true, today: o.today, term: o.term, me: { DeanID: String(me.DeanID), Name: String(me.Name || '') },
+    kpi: { enrolMonth: k.enrolMonth, enrolLast: k.enrolLast, active: k.active, overdue: k.overdue, dueSoon: k.dueSoon, paidUp: k.paidUp, waitlist: k.waitlist, subscribers: k.subscribers },
+    active: o.active, enquiries: o.enquiries, enrol: o.enrol, overdue: o.overdue, waitlist: o.waitlist, newsletter: o.newsletter, attention: o.attention,
+    reports: o.reports, testimonials: o.testimonials, trials: o.trials, placement: o.placement,
+    recent: dean_recentEnrolments_(), payments: dean_payments_(), students: dean_students_()
+  };
+}
+
+function dean_recentEnrolments_() {
+  const cut = dean_daysAgo_(DN_RECENT_DAYS), out = [];
+  ow_try_(typeof EN_TAB === 'string' ? EN_TAB : 'Enrolments').rows.forEach(function (r) {
+    if (!r.Ref || iso_(r.Submitted) < cut) return;
+    out.push({ Ref: String(r.Ref), Submitted: iso_(r.Submitted, true), Name: String(r.StudentName || ''), Programme: String(r.Programme || ''), Plan: String(r.Plan || '').split('—').pop().trim(),
+      Status: String(r.Status || ''), StudentID: String(r.StudentID || ''), Amount: Number(r.Amount) || 0, Method: String(r.PayMethod || '') });
+  });
+  out.sort(function (a, b) { return a.Submitted < b.Submitted ? 1 : -1; });
+  return out.slice(0, 100);
+}
+function dean_daysAgo_(n) { return Utilities.formatDate(new Date(Date.now() - n * 86400000), 'Africa/Lagos', 'yyyy-MM-dd'); }
+
+function dean_payments_() {
+  const cut = dean_daysAgo_(DN_RECENT_DAYS), out = [], names = {};
+  [['Students', 'Madrasah'], ['AcademyStudents', 'Academy'], ['SkillsStudents', 'Skills School']].forEach(function (x) {
+    ow_try_(x[0]).rows.forEach(function (s) { if (s.StudentID) names[key_(s.StudentID)] = { Name: String(s.Name || ''), Programme: x[1] }; });
+  });
+  [['Payments', 'Madrasah'], ['AcademyPayments', 'Academy'], ['SkillsPayments', 'Skills School']].forEach(function (x) {
+    ow_try_(x[0]).rows.forEach(function (p) {
+      const d = iso_(p.Date), amt = Number(p.Amount) || 0;
+      if (!d || d < cut || !(amt > 0)) return;
+      if (x[0] === 'Payments' && String(p.Status).trim().toLowerCase() !== 'confirmed') return;
+      const who = names[key_(p.StudentID)] || {};
+      out.push({ Date: d, StudentID: String(p.StudentID || ''), Name: who.Name || '', Programme: who.Programme || x[1], Amount: amt, Method: String(p.Method || ''), Reference: String(p.Reference || '') });
+    });
+  });
+  out.sort(function (a, b) { return a.Date < b.Date ? 1 : a.Date > b.Date ? -1 : 0; });
+  return out.slice(0, DN_MAX_PAYMENTS);
+}
+
+/* A plain directory of students for searching. No access codes. */
+function dean_students_() {
+  const out = [];
+  [['Students', function (s) { return /tbc|teen/i.test(String(s.Plan) + ' ' + String(s.Level)) ? 'Teenagers Building Circle' : 'Madrasah'; }],
+   ['AcademyStudents', function () { return 'Academy'; }], ['SkillsStudents', function () { return 'Skills School'; }]].forEach(function (x) {
+    ow_try_(x[0]).rows.forEach(function (s) {
+      if (!s.StudentID || out.length >= DN_MAX_STUDENTS) return;
+      const nd = iso_(s.NextDue);
+      out.push({ StudentID: String(s.StudentID), Name: String(s.Name || ''), Programme: x[1](s), Plan: String(s.Plan || s.Course || s.Track || ''), Level: String(s.Level || s.Cohort || ''),
+        Teacher: String(s.Teacher || s.TutorID || ''), Status: payStatus_(s), NextDue: nd, Active: key_(s.Active) !== 'FALSE', Email: String(s.Email || ''),
+        WhatsApp: waLink_(s.WhatsApp, 'Assalaamu alaykum. This is Himaayah Schools, Student Affairs. ') });
+    });
+  });
+  return out;
+}
+
+/* ===== record a fee payment for an existing student, in whichever programme they are in ===== */
+function dean_payment_(p) {
+  const id = key_(p.studentId);
+  if (!id) return { ok: false, error: 'Enter the Student ID.' };
+  const find = function (tab) { return ow_try_(tab).rows.filter(function (r) { return key_(r.StudentID) === id; })[0]; };
+  const m = find('Students'), a = find('AcademyStudents'), s = find('SkillsStudents');
+  let r;
+  if (m) r = adm_payment_(p, adm_isTbc_(m));
+  else if (a) r = acd_confirmPayment_({ Name: 'Dean of Students Affairs' }, p);
+  else if (s && typeof sk_confirmPayment_ === 'function') r = sk_confirmPayment_({ Name: 'Dean of Students Affairs' }, p);
+  else return { ok: false, error: 'No student has that ID.' };
+  if (r && r.ok && !r.message) r.message = 'Payment recorded for ' + String((m || a || s).Name || id) + '.';
+  return r;
+}
+
+/* ===== morning summary ===== */
+function deanDigest() {
+  const to = dean_emails_();
+  if (!to.length) return 0;
+  const today = today_(), since = dean_daysAgo_(1);
+  const enrolled = dean_recentEnrolments_().filter(function (e) { return iso_(e.Submitted) >= since; });
+  const paid = dean_payments_().filter(function (x) { return x.Date >= since; });
+  const o = ow_payload_({ OwnerID: 'DN', Name: 'Dean' }), pending = o.enrol.pending, overdue = o.overdue;
+  const enq = o.enquiries ? o.enquiries.open : 0, wl = o.waitlist ? o.waitlist.total : 0;
+  if (!enrolled.length && !paid.length && !pending.length && !overdue.length && !enq) return 0;
+  const lines = ['Assalaamu alaykum. Student Affairs summary for ' + today + '.', ''];
+  lines.push('New enrolments since yesterday: ' + enrolled.length);
+  enrolled.slice(0, 15).forEach(function (e) { lines.push('  ' + e.Name + ' · ' + e.Programme + ' · ' + e.Plan + ' · ' + e.Status); });
+  lines.push('', 'Payments recorded since yesterday: ' + paid.length);
+  paid.slice(0, 15).forEach(function (x) { lines.push('  ' + (x.Name || x.StudentID) + ' (' + x.Programme + ') · ' + naira_(x.Amount) + ' · ' + x.Method); });
+  lines.push('', 'Enrolments waiting to be confirmed: ' + pending.length);
+  pending.slice(0, 10).forEach(function (e) { lines.push('  ' + e.Name + ' · ' + e.Plan.split('—').pop().trim() + ' · ' + e.Status); });
+  lines.push('', 'Students with overdue fees: ' + overdue.length);
+  overdue.slice(0, 10).forEach(function (x) { lines.push('  ' + x.Name + ' (' + x.StudentID + ') · ' + x.Days + ' days late'); });
+  lines.push('', 'New enquiries to follow up: ' + enq, 'Families on the waitlist: ' + wl, '', 'Open the panel: https://www.himaayahschools.com/dean.html');
+  to.forEach(function (e) { mail_({ to: e, name: SCHOOL_NAME, subject: SCHOOL_NAME + ': Student Affairs summary', body: lines.join('\n') }); });
+  return to.length;
+}
+function setupDeanDigest() {
+  const has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'deanDigest'; });
+  if (!has) ScriptApp.newTrigger('deanDigest').timeBased().everyDays(1).atHour(7).create();
+  try { ss_().toast(has ? 'The Dean summary is already switched on.' : 'Done. Every morning the Dean is emailed a short summary.', 'Dean', 10); } catch (e) {}
+}

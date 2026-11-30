@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   var API = 'https://script.google.com/macros/s/AKfycby0AsifBuB_Ad7g1SjDXCipaDU27-BrzYWf67muw5jeY_C0_0uz8AhQYYXdiNRQhvqX/exec';
-  var KINDS = { hs: 'student', hb: 'student', ht: 'teacher', hf: 'teacher', hl: 'librarian', ha: 'admin', hta: 'admin', how: 'owner',
+  var KINDS = { hs: 'student', hb: 'student', ht: 'teacher', hf: 'teacher', hl: 'librarian', ha: 'admin', hta: 'admin', how: 'owner', hdn: 'dean',
     hc: 'academyStudent', hct: 'academyTutor', hca: 'academyAdmin', hsk: 'skillsStudent', hskt: 'skillsTutor', hcsa: 'skillsAdmin', hbc: 'bootcamp', hrf: 'referrer' };
   var open = false, asked = {}, ss;
   try { ss = window.sessionStorage; } catch (e) { return; }

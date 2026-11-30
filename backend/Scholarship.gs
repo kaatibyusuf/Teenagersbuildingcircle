@@ -163,7 +163,7 @@ function scholarshipFromRequest(p) {
         }
         if (SCH_NOTIFY_STAFF && MailApp.getRemainingDailyQuota() > 1) {
           const to = Session.getEffectiveUser().getEmail();
-          if (to) mail_({ to: to, name: SCHOOL_NAME, subject: SCHOOL_NAME + ': new scholarship application (' + ref + ')',
+          if (to) mail_({ to: to, dean: true, name: SCHOOL_NAME, subject: SCHOOL_NAME + ': new scholarship application (' + ref + ')',
             body: d.name + ' applied.\n' + d.body + ' ' + d.year + ', number ' + d.examNo + (two ? '\nSecond sitting: ' + d.body + ' ' + d.year2 + ', number ' + d.examNo2 : '') + ', ' + d.subjects + ' subjects in total.\nWhatsApp: ' + d.phone + '\nEmail: ' + d.email + '\nCourse: ' + d.course + ' (' + d.uni + ')\nAge: ' + age + '\nReference: ' + ref + '\nOpen the Scholarship tab to check the result' + (two ? 's' : '') + '.' });
         }
       } catch (err) { console.error(err); }

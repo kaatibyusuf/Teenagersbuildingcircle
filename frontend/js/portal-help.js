@@ -156,6 +156,17 @@
       ],
       lost: 'Another owner can reset your code. If you are the only owner, it has to be changed in the school sheet.'
     },
+    'dean': {
+      title: 'Student Affairs',
+      who: 'For the Dean of Students Affairs. Sign in with your Dean ID and access code.',
+      find: [
+        'Overview: who just enrolled, who just paid, and what needs your attention.',
+        'Enrolments and Payments: confirm enrolments, record a payment, see who is overdue.',
+        'Students: find any student. Free classes, Placement tests, Stories and Growth: the people side of the school.',
+        'Reset code: give a student, teacher or parent a new code (shown once).'
+      ],
+      lost: 'Ask the owner to reset your code.'
+    },
     'librarian': {
       title: 'Librarian',
       who: 'For the school librarian. Sign in with your Librarian ID and access code.',

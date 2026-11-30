@@ -148,7 +148,7 @@ function feeCardPayment_(p) {
   if (CARD_NOTIFY) {
     try {
       const to = Session.getEffectiveUser().getEmail();
-      if (to && MailApp.getRemainingDailyQuota() > 0) mail_({ to: to, name: SCHOOL_NAME,
+      if (to && MailApp.getRemainingDailyQuota() > 0) mail_({ to: to, dean: true, name: SCHOOL_NAME,
         subject: SCHOOL_NAME + ': fee paid online ' + naira_(rec.amount) + ' (' + rec.studentId + ')',
         body: 'A fee payment came in through the Pay fees page.\n\nStudent: ' + (who ? who.name + ' (' + who.id + ')' : rec.studentId) + '\nAmount: ' + naira_(rec.amount) +
               '\nResult: ' + result + '\nBachs checkout: ' + (rec.checkoutId || '-') });

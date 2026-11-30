@@ -82,7 +82,7 @@ function amb_apply_(p) {
   } finally { lock.releaseLock(); }
   try {
     const to = amb_staff_();
-    if (to && MailApp.getRemainingDailyQuota() > 3) mail_({ to: to, name: SCHOOL_NAME, subject: SCHOOL_NAME + ': new Ambassador application from ' + d.name,
+    if (to && MailApp.getRemainingDailyQuota() > 3) mail_({ to: to, dean: true, name: SCHOOL_NAME, subject: SCHOOL_NAME + ': new Ambassador application from ' + d.name,
       body: ['A new Ambassador application is waiting for approval.', '', 'Name: ' + d.name + ' (' + (d.age === '16-17' ? '16 to 17, parent consent given' : '18 or older') + ')', 'Role: ' + d.role, 'Where: ' + d.community,
         'Phone: ' + d.wa + '   Email: ' + d.email, 'Referee: ' + d.refName + ' ' + d.refPhone, d.age === '16-17' ? 'Parent: ' + d.parentName + ' ' + d.parentPhone : '', '', 'Why: ' + d.why, '',
         'To decide, open the "' + AMB_TAB + '" tab, find ' + id + ' and set Status to Approved or Declined. Approving sends the applicant their link and login automatically.'].join('\n') });

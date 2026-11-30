@@ -215,7 +215,7 @@ function ow_enrolConfirm_(who, p) {
   if (String(f.r.StudentID || '').trim() || st === 'Account created') return { ok: true, message: 'This enrolment already has an account (' + f.r.StudentID + ').' };
   if (['Receipt sent', 'Card paid', 'Already paid (check)', 'Awaiting card payment', 'Confirmed'].indexOf(st) < 0) return { ok: false, error: 'This enrolment is "' + st + '" and cannot be confirmed here.' };
   put_(f.t, f.r._row, 'Status', 'Confirmed');
-  put_(f.t, f.r._row, 'Notes', 'Confirmed by ' + who + ' on ' + today_() + ' from the owner dashboard', true);
+  put_(f.t, f.r._row, 'Notes', 'Confirmed by ' + who + ' on ' + today_() + ' from the ' + String(p._panel || 'owner') + ' dashboard', true);
   en_createAccount(en_sheet(), f.r._row);                       // creates the student, the payment record and the login email (Enrol.gs)
   const after = ow_enrolRow_(p.ref).r || {};
   if (String(after.StudentID || '').trim()) return { ok: true, message: String(after.StudentName || 'Student') + ' confirmed. Student ID ' + after.StudentID + ', login emailed.' + (/Email failed/.test(String(after.Notes)) ? ' The email failed, so send the WhatsApp link from the sheet.' : '') };

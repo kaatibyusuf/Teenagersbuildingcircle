@@ -59,7 +59,7 @@ function card_flag_(rec, what, result) {
     const to = Session.getEffectiveUser().getEmail();
     if (!to || MailApp.getRemainingDailyQuota() <= 0) return false;
     const paid = rec.foreign || (rec.currency === 'NGN' ? naira_(rec.amount) : rec.currency + ' ' + rec.amount);
-    mail_({ to: to, name: SCHOOL_NAME, subject: SCHOOL_NAME + ': ATTENTION, a card payment was not matched (' + what + ')',
+    mail_({ to: to, dean: true, name: SCHOOL_NAME, subject: SCHOOL_NAME + ': ATTENTION, a card payment was not matched (' + what + ')',
       body: 'A card payment came in through the website, but nothing was issued for it.\n\nFor: ' + what + '\nFrom: ' + (rec.name || rec.donorName || rec.student || '-') + ' (' + (rec.email || rec.donorEmail || 'no email') + ', ' + (rec.phone || rec.donorPhone || 'no phone') + ')' +
             '\nPaid: ' + paid + ' ' + (rec.status || '') + '\nReference: ' + (rec.ref || rec.checkoutId || '-') + '\nWhat happened: ' + result +
             '\n\nCheck the payment in the Bachs dashboard. If the money really arrived, put it right by hand and reply to the buyer. See the "' + CARD_LOG_TAB + '" tab.' });
@@ -164,7 +164,7 @@ function card_finish_(sh, confirmRow, rec, result) {
           : result === 'No enrolment with this reference' ? 'No Enrolments row has this reference yet. If the enrolment arrives later (or you add the row by hand), it is matched automatically, or run Himaayah → Match card payments to enrolments.'
           : result + '. Check it in the Bachs dashboard and confirm the enrolment.';
         mail_({
-          to: to, name: SCHOOL_NAME,
+          to: to, dean: true, name: SCHOOL_NAME,
           subject: SCHOOL_NAME + ': card payment ' + amt + (rec.ref ? ' (' + rec.ref + ')' : ''),
           body: 'A card payment came in through the website.\n\n' +
             'Reference: ' + (rec.ref || '-') + '\nStudent: ' + (rec.student || '-') + '\nPlan: ' + (rec.plan || '-') +

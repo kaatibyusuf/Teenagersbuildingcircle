@@ -1,0 +1,125 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createEnv } = require('./helpers/gas');
+
+function tabs(env) {
+  [['SHEETS'], ['SK_SHEETS'], ['ACD_SHEETS']].forEach(function (c) {
+    const defs = env.run('JSON.parse(JSON.stringify(' + c[0] + '))');
+    Object.keys(defs).forEach(function (n) { if (!env.sheets[n]) { env.run('ss_().insertSheet(' + JSON.stringify(n) + ')'); env.sheets[n].data = [defs[n]]; } });
+  });
+}
+function add(env, tab, obj) {
+  if (!env.sheets[tab]) { env.run('ss_().insertSheet(' + JSON.stringify(tab) + ')'); env.sheets[tab].data = [Object.keys(obj)]; }
+  const sh = env.sheets[tab], head = sh.data[0];
+  sh.data.push(head.map(function (h) { return obj[h] === undefined ? '' : obj[h]; }));
+}
+function world() {
+  const env = createEnv();
+  tabs(env);
+  env.run("SHEETS.Students && 0");
+  env.sheets.Deans = undefined;
+  env.run("ss_().insertSheet('Deans')"); env.sheets.Deans.data = [env.run('DN_HEAD')];
+  add(env, 'Deans', { DeanID: 'DN-001', Name: 'DSA', AccessCode: 'dean-code-1', Email: 'dsa@example.com', Active: 'TRUE', Telegram: '1411831250' });
+  env.run("ss_().insertSheet('Owners')"); env.sheets.Owners.data = [env.run('OW_HEAD')];
+  add(env, 'Owners', { OwnerID: 'OW-001', Name: 'Owner', AccessCode: 'owner-code-1', Email: 'owner@example.com', Active: 'TRUE' });
+  add(env, 'Students', { StudentID: 'HM-0001', Name: 'Aminah Yusuf', AccessCode: 'child-code-1', Level: 'Hifdh', Plan: 'Standard', Teacher: 'Ustadh Ali', NextDue: '2000-01-01', Active: 'TRUE', Email: 'a@x.com', MonthlyFee: 20000 });
+  add(env, 'AcademyStudents', { StudentID: 'AC-0001', Name: 'Ibrahim Musa', AccessCode: 'child-code-4', Track: 'UTME', NextDue: '2099-01-01', Active: 'TRUE' });
+  return env;
+}
+const call = (env, p) => env.call('deanFromRequest', Object.assign({ id: 'DN-001', code: 'dean-code-1' }, p));
+
+test('the Dean signs in with his own login and the Owner code does not work for him', () => {
+  const env = world();
+  const r = call(env, { action: 'dean_login' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.me.Name, 'DSA');
+  assert.equal(call(env, { action: 'dean_login', code: 'owner-code-1' }).ok, false);
+  assert.equal(env.call('deanFromRequest', { action: 'dean_login', id: 'OW-001', code: 'owner-code-1' }).ok, false);
+  assert.equal(env.call('ownerFromRequest', { action: 'ow_login', id: 'DN-001', code: 'dean-code-1' }).ok, false);
+});
+
+test('what the Dean receives holds no salary, income, projection, referral or sponsorship data, and no access codes', () => {
+  const env = world();
+  const r = call(env, { action: 'dean_login' });
+  ['salaries', 'projection', 'months', 'referrals', 'sponsors', 'mail'].forEach((k) => assert.equal(r[k], undefined, k));
+  ['moneyMonth', 'moneyLast', 'cardShare', 'overdueAmount', 'referralDue'].forEach((k) => assert.equal(r.kpi[k], undefined, k));
+  const text = JSON.stringify(r);
+  assert.ok(!/child-code|dean-code|owner-code/.test(text));
+  assert.ok(!/AccountNumber|BankName/.test(text));
+  assert.ok(r.students.some((s) => s.StudentID === 'HM-0001') && r.students.some((s) => s.StudentID === 'AC-0001'));
+});
+
+test('the Dean cannot reach salary, projection, payout or sponsorship actions', () => {
+  const env = world();
+  ['ow_salpay', 'ow_salbank', 'ow_projsave', 'ow_payout', 'ow_allocate', 'ow_request', 'dean_salpay', 'dean_payout'].forEach((a) => {
+    const r = call(env, { action: a });
+    assert.equal(r.ok, false, a);
+    assert.equal(r.error, 'Unknown action.', a);
+  });
+  assert.equal(env.call('ownerFromRequest', { action: 'ow_salpay', id: 'DN-001', code: 'dean-code-1' }).ok, false);
+});
+
+test('the Dean records a payment for a Madrasah student and it shows under payments', () => {
+  const env = world();
+  const r = call(env, { action: 'dean_payment', studentId: 'HM-0001', amount: 20000, months: 1, date: env.run('today_()'), reference: 'TRF1' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(r.payments.some((p) => p.StudentID === 'HM-0001' && p.Amount === 20000));
+  assert.equal(call(env, { action: 'dean_payment', studentId: 'ZZ-9999', amount: 1000, months: 1, date: env.run('today_()') }).ok, false);
+});
+
+test('mail_ copies the Dean only when an email is marked dean: true, and never twice', () => {
+  const env = world();
+  env.run("mail_({ to: 'owner@example.com', dean: true, subject: 'New paid student', body: 'x' })");
+  env.run("mail_({ to: 'owner@example.com', subject: 'Referral payout due \\u20A65,000', body: 'x' })");
+  env.run("mail_({ to: 'dsa@example.com', dean: true, subject: 'Same person', body: 'x' })");
+  assert.equal(env.mail[0].bcc, 'dsa@example.com');
+  assert.ok(!env.mail[1].bcc);
+  assert.ok(!env.mail[2].bcc);
+  assert.equal(env.mail[0].dean, undefined);
+});
+
+test('no email goes to the Dean from a switched-off or addressless login', () => {
+  const env = world();
+  env.sheets.Deans.data[1][env.sheets.Deans.data[0].indexOf('Active')] = 'FALSE';
+  assert.deepEqual(env.run('dean_emails_()'), []);
+});
+
+test('the Dean can reset a student, teacher or parent code, never an admin, owner or another Dean', () => {
+  const env = world();
+  const who = env.run("(function(){ var w = { role: 'dean', id: 'DN-001', name: 'DSA', kinds: RS_SCOPE.dean }; return w; })()");
+  const kinds = who.kinds;
+  assert.ok(kinds.includes('student') && kinds.includes('teacher') && kinds.includes('parent'));
+  ['owner', 'admin', 'academyAdmin', 'skillsAdmin', 'dean'].forEach((k) => assert.ok(!kinds.includes(k), k));
+  assert.ok(env.run('RS_SCOPE.owner').includes('dean'));
+  assert.equal(env.run("rs_auth_({ as: 'dean', id: 'DN-001', code: 'dean-code-1' }).role"), 'dean');
+});
+
+test('a new enrolment emails the Dean, and the morning summary is sent to him', () => {
+  const env = world();
+  env.run("dean_notify_('Himaayah Schools: new enrolment, Test', 'body')");
+  assert.equal(env.mail[env.mail.length - 1].to, 'dsa@example.com');
+  assert.equal(env.run('deanDigest()'), 1);
+  const m = env.mail[env.mail.length - 1];
+  assert.match(m.subject, /Student Affairs summary/);
+  assert.match(m.body, /Students with overdue fees: 1/);
+});
+
+test('the Dean page asks the server for Dean actions only', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'frontend', 'dean.html'), 'utf8');
+  assert.ok(!/['"]ow_/.test(html));
+  assert.ok(/dean_login/.test(html) && /dean_payment/.test(html));
+  assert.ok(!/Staff pay|Projection|Sponsors|Referrals/.test(html.replace(/<svg[\s\S]*?<\/svg>/g, '')));
+});
+
+test('a new Idaadiyyah enrolment is saved and the Dean is emailed about it', () => {
+  const env = world();
+  env.run("ss_().insertSheet('Enrolments')"); env.sheets.Enrolments.data = [env.run('EN_HEADERS')];
+  const r = env.call('enrolFromRequest', { ref: 'ENR-ABCD12', studentName: 'Maryam Bello', dob: '2015-01-01', gradeLevel: 'Primary 3', programme: 'Madrasah', plan: 'Madrasah — Idaadiyyah',
+    kinName: 'Mr Bello', kinRelationship: 'Father', kinPhone: '08031234567', kinEmail: 'bello@example.com', payMethod: 'Bank transfer', periods: 1 });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const m = env.mail.filter((x) => x.to === 'dsa@example.com');
+  assert.equal(m.length, 1);
+  assert.match(m[0].subject, /new enrolment, Maryam Bello/);
+  assert.match(m[0].body, /Idaadiyyah/);
+});
