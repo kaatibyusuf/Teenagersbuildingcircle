@@ -69,6 +69,7 @@ function deanFromRequest(p) {
     if (au.error) return { ok: false, error: au.error };
     const a = String(p.action || ''), who = String(au.row.Name || au.row.DeanID);
     p._panel = 'dean';
+    if (a === 'dean_exams' || a === 'dean_examdetail' || a === 'dean_examgrant') return dean_exam_(au.row, a, p);   // exams: answers the exam page only, no dashboard payload
     let r = { ok: true };
     if (a === 'dean_enrolconfirm') r = ow_enrolConfirm_(who, p);
     else if (a === 'dean_enrolreject') r = ow_enrolReject_(who, p);
@@ -165,6 +166,31 @@ function dean_owing_() {
   });
   out.sort(function (a, b) { return rank[a.Status] - rank[b.Status] || b.Days - a.Days; });
   return out;
+}
+
+/* ===== exams: see who missed an exam and allow a resit (Exams.gs does the work; the Dean acts as an admin teacher) ===== */
+function dean_exam_(dean, a, p) {
+  const me = { TeacherID: 'DEAN:' + String(dean.DeanID), Name: String(dean.Name || 'Dean'), Role: 'Admin' };
+  try {
+    if (a === 'dean_exams') {
+      const l = ex_tList_(me);
+      return { ok: true, exams: l.exams.filter(function (e) { return e.Questions > 0; }).slice(0, 60).map(function (e) {
+        return { ExamID: e.ExamID, Title: e.Title, Subject: e.Subject, Level: e.Level, Start: e.Start, Minutes: e.Minutes, Kind: e.Kind, State: e.State, Students: e.Students, Sat: e.Sat, Ended: e.Ended }; }) };
+    }
+    if (a === 'dean_examdetail') {
+      const d = ex_tDetail_(me, p);
+      return { ok: true, exam: d.exam, students: d.students.map(function (s) { return { StudentID: s.StudentID, Name: s.Name, Level: s.Level, Status: s.Status, Percent: s.Percent, Grade: s.Grade, Started: s.Started }; }) };
+    }
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      const r = ex_tGrant_(me, p);
+      return { ok: true, message: 'Resit allowed. The student has ' + r.minutes + ' minutes once they press Start' + (r.until ? ', and can begin until ' + r.until.slice(0, 16).replace('T', ' ') : '') + '.' };
+    } finally { lock.releaseLock(); }
+  } catch (err) {
+    if (/^USER:/.test(String(err && err.message))) return { ok: false, error: String(err.message).slice(5) };
+    console.error(err);
+    return { ok: false, error: 'Something went wrong. Please try again.' };
+  }
 }
 
 /* ===== mark a student as left (or bring them back) ===== */

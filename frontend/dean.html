@@ -23,6 +23,7 @@ window.PORTAL_SHELL = {
     { label: 'Payments', icon: 'card', tab: 'payments' },
     { label: 'Who owes', icon: 'card', tab: 'owing' },
     { label: 'Students', icon: 'users', tab: 'students' },
+    { label: 'Exams', icon: 'clip', tab: 'exams' },
     { label: 'Free classes', icon: 'clip', tab: 'trials' },
     { label: 'Placement tests', icon: 'clip', tab: 'placement' },
     { label: 'Stories', icon: 'book', tab: 'stories' },
@@ -86,9 +87,9 @@ const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':
 const naira = (n) => '₦' + Math.round(Number(n) || 0).toLocaleString('en-NG');
 const fdate = (iso, t) => { if (!iso) return '–'; const d = new Date(iso); return isNaN(d) ? esc(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + (t && /T/.test(iso) ? ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''); };
 const plural = (n, w) => n + ' ' + (n === 1 ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : /(s|sh|ch|x)$/.test(w) ? w + 'es' : w + 's');
-const TABS = [['overview', 'Overview'], ['enrolments', 'Enrolments'], ['payments', 'Payments'], ['owing', 'Who owes'], ['students', 'Students'], ['trials', 'Free classes'], ['placement', 'Placement tests'], ['stories', 'Stories'], ['growth', 'Growth'], ['reset', 'Reset code'], ['account', 'Account']];
+const TABS = [['overview', 'Overview'], ['enrolments', 'Enrolments'], ['payments', 'Payments'], ['owing', 'Who owes'], ['students', 'Students'], ['exams', 'Exams'], ['trials', 'Free classes'], ['placement', 'Placement tests'], ['stories', 'Stories'], ['growth', 'Growth'], ['reset', 'Reset code'], ['account', 'Account']];
 let D = null;
-const S = { tab: 'overview', open: {}, q: '', prog: '', owe: '' };
+const S = { tab: 'overview', open: {}, q: '', prog: '', owe: '', exl: undefined, exd: null };
 
 /* ---------- talking to the school server ---------- */
 const creds = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; } };
@@ -190,6 +191,30 @@ function vPayments() {
       ${P.length ? tbl(['Date', 'Student', 'Programme', 'Amount', 'Method', 'Reference'], P.map((p) => `<tr><td>${fdate(p.Date)}</td><td><b>${esc(p.Name || '–')}</b><br><span class="sub" translate="no">${esc(p.StudentID)}</span></td><td>${esc(p.Programme)}</td><td>${naira(p.Amount)}</td><td>${esc(p.Method)}</td><td translate="no">${esc(p.Reference)}</td></tr>`)) : empty('No payments in the last 30 days.')}</article>
   </div>`;
 }
+const EXS = { 'To mark': 'p-red', Marked: 'p-ink', Writing: 'p-sky', Absent: 'p-red', 'Not yet': 'p-wash', 'Oral only': 'p-wash', 'Resit allowed': 'p-sky' };
+async function loadExams() {
+  S.exl = 'loading'; render();
+  try { const d = await api('dean_exams'); if (d.ok) S.exl = d.exams; else { S.exl = []; toast(d.error || 'Could not load the exams.', true); } }
+  catch (e) { S.exl = []; toast('Could not reach the school server. Please try again.', true); }
+  render();
+}
+async function openExam(id) {
+  try { const d = await api('dean_examdetail', { examId: id }); if (d.ok) { S.exd = d; render(); } else toast(d.error || 'Could not open that exam.', true); }
+  catch (e) { toast('Could not reach the school server. Please try again.', true); }
+}
+function vExams() {
+  if (S.exl === undefined || S.exl === 'loading') return `<article class="c w12">${empty('Loading the exams…')}</article>`;
+  if (S.exd) {
+    const x = S.exd.exam, live = x.State === 'Live', can = (s) => live && ['Absent', 'Resit allowed'].includes(s.Status);
+    return `<div class="grid"><article class="c w12"><button class="btn btn-line btn-sm" type="button" data-act="exams-back">← All exams</button>
+      <h2 style="margin-top:12px">${esc(x.Title)}</h2><p class="sub">${esc(x.Level)} · ${fdate(x.Start, 1)} · ${x.Minutes} minutes · <span class="pill ${live ? 'p-sky' : 'p-ink'}">${esc(x.State)}</span></p>
+      <p class="sub">${live ? 'A student who missed the exam shows Absent. Press Resit to give them a fresh window: they get the full time once they press Start.' : 'Results are already published, so a resit can no longer be allowed.'}</p>
+      ${S.exd.students.length ? tbl(['Student', 'Status', ''], S.exd.students.map((s) => `<tr><td><b>${esc(s.Name)}</b><br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td><span class="pill ${EXS[s.Status] || 'p-wash'}">${esc(s.Status)}</span></td><td>${can(s) ? `<button type="button" class="btn btn-ink btn-sm" data-act="resit" data-id="${esc(x.ExamID)}" data-sid="${esc(s.StudentID)}" data-name="${esc(s.Name)}" data-min="${x.Minutes}">${s.Status === 'Absent' ? 'Allow resit' : 'Extend resit'}</button>` : ''}</td></tr>`)) : empty('No students are assigned to this exam.')}</article></div>`;
+  }
+  const L = S.exl;
+  return `<div class="grid"><article class="c w12"><h2>Exams</h2><p class="sub">Open an exam to see who sat it and who missed it.</p>
+    ${L.length ? tbl(['Exam', 'Starts', 'Sat', 'State', ''], L.map((e) => `<tr><td><b>${esc(e.Title)}</b><br><span class="sub">${esc(e.Level)} · ${esc(e.Kind)}</span></td><td>${fdate(e.Start, 1)}</td><td>${e.Sat} of ${e.Students}</td><td><span class="pill ${e.State === 'Live' ? 'p-sky' : 'p-ink'}">${esc(e.State)}</span></td><td><button type="button" class="btn btn-line btn-sm" data-act="exam" data-id="${esc(e.ExamID)}">Open</button></td></tr>`)) : empty('No exams with a written paper yet.')}</article></div>`;
+}
 const OWE_PILL = { Overdue: 'p-red', Due: 'p-sky', 'No due date': 'p-wash' };
 function vOwing() {
   const all = D.owing || [], progs = Array.from(new Set(all.map((s) => s.Programme)));
@@ -283,7 +308,7 @@ function vStories() {
     ${L.length ? L.map(card).join('') : empty('No stories yet.')}</article></div>`;
 }
 
-const VIEWS = { overview: vOverview, enrolments: vEnrolments, payments: vPayments, owing: vOwing, students: vStudents, trials: vTrials, placement: vPlacementTab, stories: vStories, growth: vGrowth, reset: () => ResetPanel.view(), account: vAccount };
+const VIEWS = { overview: vOverview, enrolments: vEnrolments, payments: vPayments, owing: vOwing, students: vStudents, exams: vExams, trials: vTrials, placement: vPlacementTab, stories: vStories, growth: vGrowth, reset: () => ResetPanel.view(), account: vAccount };
 function render() {
   document.querySelectorAll('details[data-k]').forEach((x) => { S.open[x.dataset.k] = x.open; });
   const k = D.kpi;
@@ -301,7 +326,15 @@ ResetPanel.init({ role: 'dean', api, toast, root: app });
 app.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
-  if (a === 'tab') { S.tab = b.dataset.t; render(); window.scrollTo(0, 0); }
+  if (a === 'tab') { S.tab = b.dataset.t; render(); window.scrollTo(0, 0); if (S.tab === 'exams' && S.exl === undefined) loadExams(); }
+  else if (a === 'exam') openExam(b.dataset.id);
+  else if (a === 'exams-back') { S.exd = null; render(); }
+  else if (a === 'resit') {
+    const hrs = prompt('Allow ' + b.dataset.name + ' to sit this exam again.\n\nHow many hours do they have to begin? (1 to 168)', '4'); if (hrs === null) return;
+    const mins = prompt('How many minutes will they have once they press Start?', b.dataset.min); if (mins === null) return;
+    b.disabled = true;
+    api('dean_examgrant', { examId: b.dataset.id, studentId: b.dataset.sid, hours: Number(hrs), minutes: Number(mins) }).then((d) => { if (d.ok) toast(d.message); else toast(d.error || 'Could not allow the resit.', true); return openExam(b.dataset.id); }).catch(() => { b.disabled = false; toast('Could not reach the school server. Please try again.', true); });
+  }
   else if (a === 'jump') { S.tab = b.dataset.t; render(); const el = document.querySelector(b.dataset.to); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   else if (a === 'refresh') act('dean_login', {}, b);
   else if (a === 'left') {

@@ -155,3 +155,27 @@ test('the Dean marks a student as left and can bring them back, and it is logged
   const ac = call(env, { action: 'dean_setactive', studentId: 'AC-0001', active: false });
   assert.equal(ac.students.find((s) => s.StudentID === 'AC-0001').Active, false);
 });
+
+test('the Dean sees who missed an exam and allows a resit, and the student can then start', () => {
+  const env = world();
+  env.run("Utilities.parseDate = function (t) { var m = String(t).match(/(\\d{4})-(\\d\\d)-(\\d\\d)[T ](\\d\\d):(\\d\\d)(?::(\\d\\d))?/); return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 1, +m[5], +(m[6] || 0))); }");   // Lagos is UTC+1
+  env.run("Object.keys(EX_TABS).forEach(ex_table_)");
+  const tz = env.run('today_()');
+  add(env, 'Exams', { ExamID: 'EX1', Title: 'Hadeeth - Final Exam', Subject: 'Hadeeth', Level: 'Hifdh', Start: tz + 'T00:01', Minutes: 75, State: 'Live', Kind: 'CA1', CreatedBy: 'T-1' });
+  add(env, 'ExamQuestions', { ExamID: 'EX1', QID: 1, Type: 'mcq', Question: 'Q?', A: 'a', B: 'b', Correct: 'A', Marks: 1 });
+  const list = call(env, { action: 'dean_exams' });
+  assert.equal(list.ok, true, JSON.stringify(list));
+  assert.ok(list.exams.some((e) => e.ExamID === 'EX1'));
+  const d1 = call(env, { action: 'dean_examdetail', examId: 'EX1' });
+  const row = d1.students.find((s) => s.StudentID === 'HM-0001');
+  assert.ok(row, JSON.stringify(d1));
+  assert.ok(['Absent', 'Not yet'].includes(row.Status), row.Status);
+  const g = call(env, { action: 'dean_examgrant', examId: 'EX1', studentId: 'HM-0001', hours: 4, minutes: 75 });
+  assert.equal(g.ok, true, JSON.stringify(g));
+  assert.match(g.message, /75 minutes/);
+  const d2 = call(env, { action: 'dean_examdetail', examId: 'EX1' });
+  assert.equal(d2.students.find((s) => s.StudentID === 'HM-0001').Status, 'Resit allowed');
+  const bad = call(env, { action: 'dean_examgrant', examId: 'EX1', studentId: 'ZZ-1', hours: 4, minutes: 75 });
+  assert.equal(bad.ok, false);
+  assert.equal(env.call('examtRequest', { id: 'DN-001', code: 'dean-code-1', op: 'list' }).ok, false);
+});
