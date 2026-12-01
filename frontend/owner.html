@@ -21,6 +21,7 @@ window.PORTAL_SHELL = {
   nav: [
     { label: 'Overview', icon: 'home', tab: 'overview' },
     { label: 'Fees', icon: 'card', tab: 'fees' },
+    { label: 'Exam results', icon: 'clip', tab: 'exams' },
     { label: 'Placement tests', icon: 'clip', tab: 'placement' },
     { label: 'Referrals', icon: 'star', tab: 'referrals' },
     { label: 'Staff pay', icon: 'pen', tab: 'pay' },
@@ -91,9 +92,9 @@ const fdate = (iso, t) => { if (!iso) return '–'; const d = new Date(iso); ret
 const mname = (m) => new Date(m + '-01T00:00').toLocaleDateString('en-GB', { month: 'short' });
 const plural = (n, w) => n + ' ' + (n === 1 ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : /(s|sh|ch|x)$/.test(w) ? w + 'es' : w + 's');
 const change = (a, b) => b ? (a >= b ? '+' : '') + Math.round(100 * (a - b) / b) + '% on last month' : a ? 'none last month' : '';
-const TABS = [['overview', 'Overview'], ['fees', 'Fees'], ['placement', 'Placement tests'], ['referrals', 'Referrals'], ['pay', 'Staff pay'], ['projection', 'Projection'], ['sponsors', 'Sponsors'], ['stories', 'Stories'], ['growth', 'Growth'], ['reset', 'Reset code'], ['account', 'Account']];
+const TABS = [['overview', 'Overview'], ['fees', 'Fees'], ['exams', 'Exam results'], ['placement', 'Placement tests'], ['referrals', 'Referrals'], ['pay', 'Staff pay'], ['projection', 'Projection'], ['sponsors', 'Sponsors'], ['stories', 'Stories'], ['growth', 'Growth'], ['reset', 'Reset code'], ['account', 'Account']];
 let D = null;
-const S = { tab: 'overview', open: {}, month: '' };
+const S = { tab: 'overview', open: {}, month: '', exl: undefined, exd: null };
 
 /* ---------- talking to the school server ---------- */
 const creds = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; } };
@@ -379,7 +380,43 @@ function vProjection() {
       '<p class="sub">Other monthly costs are anything besides staff pay and payment charges, such as Vercel Pro or tools. These settings are saved in the Projection tab of the sheet.</p></article>' +
   '</div>';
 }
-const VIEWS = { overview: vOverview, fees: vFees, placement: vPlacementTab, stories: vStories, referrals: vReferrals, pay: vPay, projection: vProjection, sponsors: vSponsors, growth: vGrowth, reset: () => ResetPanel.view(), account: vAccount };
+const EXS = { 'To mark': 'p-red', Marked: 'p-ink', Writing: 'p-sky', Absent: 'p-red', 'Not yet': 'p-wash', 'Oral only': 'p-wash', 'Resit allowed': 'p-sky' };
+const xtbl = (head, rows) => `<div class="acx-scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+async function loadExams() {
+  S.exl = 'loading'; render();
+  try { const d = await api('ow_exams'); if (d.ok) S.exl = d.exams; else { S.exl = []; toast(d.error || 'Could not load the exams.', true); } }
+  catch (e) { S.exl = []; toast('Could not reach the school server. Please try again.', true); }
+  render();
+}
+async function openExam(id) {
+  try { const d = await api('ow_examdetail', { examId: id }); if (d.ok) { S.exd = d; render(); } else toast(d.error || 'Could not open that exam.', true); }
+  catch (e) { toast('Could not reach the school server. Please try again.', true); }
+}
+const xscore = (s) => s.Submitted && s.Complete ? `<b>${Math.round(s.Percent)}%</b> · ${esc(s.Grade)}` : s.Submitted ? '<span class="sub">Not fully marked</span>' : '–';
+const xpart = (v, on) => on ? (v == null || v === '' ? '–' : esc(v)) : '–';
+function vExams() {
+  if (S.exl === undefined || S.exl === 'loading') return `<article class="c w12">${empty('Loading the exams…')}</article>`;
+  if (S.exd) {
+    const x = S.exd.exam, t = S.exd.totals || {}, rows = S.exd.students, live = x.State === 'Live';
+    const sat = rows.filter((s) => s.Submitted), done = sat.filter((s) => s.Complete);
+    const avg = done.length ? Math.round(done.reduce((n, s) => n + s.Percent, 0) / done.length) : null;
+    const passed = done.filter((s) => s.Percent >= x.PassMark).length;
+    const best = done.length ? done.reduce((m, s) => (s.Percent > m.Percent ? s : m), done[0]) : null;
+    const absent = rows.filter((s) => s.Status === 'Absent').length, toMark = rows.filter((s) => s.Status === 'To mark').length;
+    const can = (s) => live && ['Absent', 'Resit allowed'].includes(s.Status);
+    const sorted = rows.slice().sort((a, b) => (b.Complete ? b.Percent : -1) - (a.Complete ? a.Percent : -1) || (a.Name < b.Name ? -1 : 1));
+    return `<div class="grid"><article class="c w12"><button class="btn btn-line btn-sm" type="button" data-act="exams-back">← All exams</button>
+      <h2 style="margin-top:12px">${esc(x.Title)}</h2><p class="sub">${esc(x.Level)} · ${fdate(x.Start, 1)} · ${x.Minutes} minutes · pass mark ${x.PassMark}% · <span class="pill ${live ? 'p-sky' : 'p-ink'}">${esc(x.State)}</span></p>
+      <div class="tiles acx-tiles6">${tile(sat.length, 'sat the exam', false, 'of ' + rows.length)}${tile(avg == null ? '–' : avg + '%', 'class average')}${tile(done.length ? passed + ' of ' + done.length : '–', 'passed')}${tile(best ? Math.round(best.Percent) + '%' : '–', 'highest score', false, best ? best.Name : '')}${tile(toMark, 'waiting to be marked', toMark > 0)}${tile(absent, 'absent', absent > 0)}</div>
+      ${live ? '<p class="sub">Students cannot see these marks until the teacher publishes the results. A student marked Absent can be given a resit.</p>' : '<p class="sub">Results are published. Students can see their marks.</p>'}
+      ${rows.length ? xtbl(['Student', 'Status', 'Score', 'Multiple choice', 'Written', 'Oral', ''], sorted.map((s) => `<tr><td><b>${esc(s.Name)}</b><br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td><span class="pill ${EXS[s.Status] || 'p-wash'}">${esc(s.Status)}</span></td><td>${xscore(s)}</td><td>${xpart(s.Mcq, s.Submitted && t.mcq > 0)}</td><td>${xpart(s.Written, s.Submitted && t.written > 0)}</td><td>${xpart(s.Oral, t.oral > 0)}</td><td>${can(s) ? `<button type="button" class="btn btn-ink btn-sm" data-act="resit" data-id="${esc(x.ExamID)}" data-sid="${esc(s.StudentID)}" data-name="${esc(s.Name)}" data-min="${x.Minutes}">${s.Status === 'Absent' ? 'Allow resit' : 'Extend resit'}</button>` : ''}</td></tr>`)) : empty('No students are assigned to this exam.')}
+      <p class="sub">Scores are out of ${t.all || '–'} marks. Highest scores are listed first.</p></article></div>`;
+  }
+  const L = S.exl;
+  return `<div class="grid"><article class="c w12"><h2>Exam results</h2><p class="sub">Open an exam to see every student's score, who passed, who missed it, and what is still waiting to be marked.</p>
+    ${L.length ? xtbl(['Exam', 'Starts', 'Sat', 'To mark', 'State', ''], L.map((e) => `<tr><td><b>${esc(e.Title)}</b><br><span class="sub">${esc(e.Level)} · ${esc(e.Kind)}</span></td><td>${fdate(e.Start, 1)}</td><td>${e.Sat} of ${e.Students}</td><td>${e.ToMark ? `<span class="pill p-red">${e.ToMark}</span>` : '–'}</td><td><span class="pill ${e.State === 'Live' ? 'p-sky' : 'p-ink'}">${esc(e.State)}</span></td><td><button type="button" class="btn btn-ink btn-sm" data-act="exam" data-id="${esc(e.ExamID)}">View results</button></td></tr>`)) : empty('No exams yet.')}</article></div>`;
+}
+const VIEWS = { exams: vExams, overview: vOverview, fees: vFees, placement: vPlacementTab, stories: vStories, referrals: vReferrals, pay: vPay, projection: vProjection, sponsors: vSponsors, growth: vGrowth, reset: () => ResetPanel.view(), account: vAccount };
 function render() {
   document.querySelectorAll('details[data-k]').forEach((x) => { S.open[x.dataset.k] = x.open; });
   const k = D.kpi;
@@ -397,7 +434,15 @@ ResetPanel.init({ role: 'owner', api, toast, root: app });
 app.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
-  if (a === 'tab') { S.tab = b.dataset.t; render(); window.scrollTo(0, 0); }
+  if (a === 'tab') { S.tab = b.dataset.t; render(); window.scrollTo(0, 0); if (S.tab === 'exams' && S.exl === undefined) loadExams(); }
+  else if (a === 'exam') openExam(b.dataset.id);
+  else if (a === 'exams-back') { S.exd = null; render(); }
+  else if (a === 'resit') {
+    const hrs = prompt('Allow ' + b.dataset.name + ' to sit this exam again.\n\nHow many hours do they have to begin? (1 to 168)', '4'); if (hrs === null) return;
+    const mins = prompt('How many minutes will they have once they press Start?', b.dataset.min); if (mins === null) return;
+    b.disabled = true;
+    api('ow_examgrant', { examId: b.dataset.id, studentId: b.dataset.sid, hours: Number(hrs), minutes: Number(mins) }).then((d) => { if (d.ok) toast(d.message); else toast(d.error || 'Could not allow the resit.', true); return openExam(b.dataset.id); }).catch(() => { b.disabled = false; toast('Could not reach the school server. Please try again.', true); });
+  }
   else if (a === 'jump') { S.tab = b.dataset.t; render(); const el = document.querySelector(b.dataset.to); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   else if (a === 'refresh') act('ow_login', {}, b);
   else if (a === 'salslip') act('ow_salslip', { key: b.dataset.key }, b);

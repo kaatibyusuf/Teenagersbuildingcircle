@@ -39,6 +39,8 @@ function ownerFromRequest(p) {
     const au = acd_auth_(OW_TAB, 'OwnerID', p);
     if (au.error) return { ok: false, error: au.error };
     const a = String(p.action || ''), who = String(au.row.Name || au.row.OwnerID);
+    p._panel = 'owner';
+    if (a === 'ow_exams' || a === 'ow_examdetail' || a === 'ow_examgrant') return exam_panel_(au.row, a, p);   // exam scores and resits (Dean.gs)
     let r = { ok: true };
     if (a === 'ow_payout') r = ow_payout_(p);
     else if (a === 'ow_salpay') r = sal_pay_(who, p);
