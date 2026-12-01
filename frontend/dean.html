@@ -192,6 +192,7 @@ function vPayments() {
   </div>`;
 }
 const EXS = { 'To mark': 'p-red', Marked: 'p-ink', Writing: 'p-sky', Absent: 'p-red', 'Not yet': 'p-wash', 'Oral only': 'p-wash', 'Resit allowed': 'p-sky' };
+const xtbl = (head, rows) => `<div class="acx-scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 async function loadExams() {
   S.exl = 'loading'; render();
   try { const d = await api('dean_exams'); if (d.ok) S.exl = d.exams; else { S.exl = []; toast(d.error || 'Could not load the exams.', true); } }
@@ -202,18 +203,22 @@ async function openExam(id) {
   try { const d = await api('dean_examdetail', { examId: id }); if (d.ok) { S.exd = d; render(); } else toast(d.error || 'Could not open that exam.', true); }
   catch (e) { toast('Could not reach the school server. Please try again.', true); }
 }
+const xscore = (s) => s.Submitted && s.Complete ? `<b>${Math.round(s.Percent)}%</b> · ${esc(s.Grade)}` : s.Submitted ? '<span class="sub">Not fully marked</span>' : '–';
+const xpart = (v, on) => on ? (v == null || v === '' ? '–' : esc(v)) : '–';
 function vExams() {
   if (S.exl === undefined || S.exl === 'loading') return `<article class="c w12">${empty('Loading the exams…')}</article>`;
   if (S.exd) {
-    const x = S.exd.exam, live = x.State === 'Live', can = (s) => live && ['Absent', 'Resit allowed'].includes(s.Status);
+    const x = S.exd.exam, rows = S.exd.students, live = x.State === 'Live';
+    const can = (s) => live && ['Absent', 'Resit allowed'].includes(s.Status);
+    const sorted = rows.slice().sort((a, b) => (a.Name < b.Name ? -1 : 1));
     return `<div class="grid"><article class="c w12"><button class="btn btn-line btn-sm" type="button" data-act="exams-back">← All exams</button>
       <h2 style="margin-top:12px">${esc(x.Title)}</h2><p class="sub">${esc(x.Level)} · ${fdate(x.Start, 1)} · ${x.Minutes} minutes · <span class="pill ${live ? 'p-sky' : 'p-ink'}">${esc(x.State)}</span></p>
-      <p class="sub">${live ? 'A student who missed the exam shows Absent. Press Resit to give them a fresh window: they get the full time once they press Start.' : 'Results are already published, so a resit can no longer be allowed.'}</p>
-      ${S.exd.students.length ? tbl(['Student', 'Status', ''], S.exd.students.map((s) => `<tr><td><b>${esc(s.Name)}</b><br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td><span class="pill ${EXS[s.Status] || 'p-wash'}">${esc(s.Status)}</span></td><td>${can(s) ? `<button type="button" class="btn btn-ink btn-sm" data-act="resit" data-id="${esc(x.ExamID)}" data-sid="${esc(s.StudentID)}" data-name="${esc(s.Name)}" data-min="${x.Minutes}">${s.Status === 'Absent' ? 'Allow resit' : 'Extend resit'}</button>` : ''}</td></tr>`)) : empty('No students are assigned to this exam.')}</article></div>`;
+      <p class="sub">A student marked Absent can be given a resit while the exam is Live.</p>
+      ${rows.length ? xtbl(['Student', 'Status', ''], sorted.map((s) => `<tr><td><b>${esc(s.Name)}</b><br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td><span class="pill ${EXS[s.Status] || 'p-wash'}">${esc(s.Status)}</span></td><td>${can(s) ? `<button type="button" class="btn btn-ink btn-sm" data-act="resit" data-id="${esc(x.ExamID)}" data-sid="${esc(s.StudentID)}" data-name="${esc(s.Name)}" data-min="${x.Minutes}">${s.Status === 'Absent' ? 'Allow resit' : 'Extend resit'}</button>` : ''}</td></tr>`)) : empty('No students are assigned to this exam.')}</article></div>`;
   }
   const L = S.exl;
-  return `<div class="grid"><article class="c w12"><h2>Exams</h2><p class="sub">Open an exam to see who sat it and who missed it.</p>
-    ${L.length ? tbl(['Exam', 'Starts', 'Sat', 'State', ''], L.map((e) => `<tr><td><b>${esc(e.Title)}</b><br><span class="sub">${esc(e.Level)} · ${esc(e.Kind)}</span></td><td>${fdate(e.Start, 1)}</td><td>${e.Sat} of ${e.Students}</td><td><span class="pill ${e.State === 'Live' ? 'p-sky' : 'p-ink'}">${esc(e.State)}</span></td><td><button type="button" class="btn btn-line btn-sm" data-act="exam" data-id="${esc(e.ExamID)}">Open</button></td></tr>`)) : empty('No exams with a written paper yet.')}</article></div>`;
+  return `<div class="grid"><article class="c w12"><h2>Exams</h2><p class="sub">See who sat each exam and who missed it, and allow a resit. Scores are seen by the owner only.</p>
+    ${L.length ? xtbl(['Exam', 'Starts', 'Sat', 'State', ''], L.map((e) => `<tr><td><b>${esc(e.Title)}</b><br><span class="sub">${esc(e.Level)} · ${esc(e.Kind)}</span></td><td>${fdate(e.Start, 1)}</td><td>${e.Sat} of ${e.Students}</td><td><span class="pill ${e.State === 'Live' ? 'p-sky' : 'p-ink'}">${esc(e.State)}</span></td><td><button type="button" class="btn btn-ink btn-sm" data-act="exam" data-id="${esc(e.ExamID)}">Open</button></td></tr>`)) : empty('No exams yet.')}</article></div>`;
 }
 const OWE_PILL = { Overdue: 'p-red', Due: 'p-sky', 'No due date': 'p-wash' };
 function vOwing() {

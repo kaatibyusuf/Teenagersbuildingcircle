@@ -69,7 +69,7 @@ function deanFromRequest(p) {
     if (au.error) return { ok: false, error: au.error };
     const a = String(p.action || ''), who = String(au.row.Name || au.row.DeanID);
     p._panel = 'dean';
-    if (a === 'dean_exams' || a === 'dean_examdetail' || a === 'dean_examgrant') return dean_exam_(au.row, a, p);   // exams: answers the exam page only, no dashboard payload
+    if (a === 'dean_exams' || a === 'dean_examdetail' || a === 'dean_examgrant') return exam_panel_(au.row, a, p);   // exams: answers the exam page only, no dashboard payload
     let r = { ok: true };
     if (a === 'dean_enrolconfirm') r = ow_enrolConfirm_(who, p);
     else if (a === 'dean_enrolreject') r = ow_enrolReject_(who, p);
@@ -168,19 +168,30 @@ function dean_owing_() {
   return out;
 }
 
-/* ===== exams: see who missed an exam and allow a resit (Exams.gs does the work; the Dean acts as an admin teacher) ===== */
-function dean_exam_(dean, a, p) {
-  const me = { TeacherID: 'DEAN:' + String(dean.DeanID), Name: String(dean.Name || 'Dean'), Role: 'Admin' };
+/* ===== exams: scores, who missed an exam, and resits (Exams.gs does the work; the Dean and the Owner act as an admin teacher) ===== */
+function exam_panel_(person, a, p) {
+  const owner = String(p._panel) === 'owner', pid = String(person.OwnerID || person.DeanID);
+  const me = { TeacherID: (owner ? 'OWNER:' : 'DEAN:') + pid, Name: String(person.Name || (owner ? 'Owner' : 'Dean')), Role: 'Admin' };
+  a = String(a).replace(/^(dean_|ow_)/, '');
   try {
-    if (a === 'dean_exams') {
+    if (a === 'exams') {
       const l = ex_tList_(me);
-      return { ok: true, exams: l.exams.filter(function (e) { return e.Questions > 0; }).slice(0, 60).map(function (e) {
-        return { ExamID: e.ExamID, Title: e.Title, Subject: e.Subject, Level: e.Level, Start: e.Start, Minutes: e.Minutes, Kind: e.Kind, State: e.State, Students: e.Students, Sat: e.Sat, Ended: e.Ended }; }) };
+      return { ok: true, exams: l.exams.filter(function (e) { return e.Questions > 0 || e.OralMarks > 0; }).slice(0, 60).map(function (e) {
+        return { ExamID: e.ExamID, Title: e.Title, Subject: e.Subject, Level: e.Level, Start: e.Start, Minutes: e.Minutes, Kind: e.Kind, State: e.State, Marks: e.Marks,
+          Students: e.Students, Sat: e.Sat, ToMark: owner ? e.ToMark : 0, OralLeft: owner ? e.OralLeft : 0, Ended: e.Ended }; }) };
     }
-    if (a === 'dean_examdetail') {
+    if (a === 'examdetail') {
       const d = ex_tDetail_(me, p);
-      return { ok: true, exam: d.exam, students: d.students.map(function (s) { return { StudentID: s.StudentID, Name: s.Name, Level: s.Level, Status: s.Status, Percent: s.Percent, Grade: s.Grade, Started: s.Started }; }) };
+      if (!owner) {   // the Dean sees attendance and can allow a resit, but never scores, grades or marks
+        return { ok: true, exam: d.exam, students: d.students.map(function (s) {
+          const st = ['Absent', 'Resit allowed', 'Not yet'].indexOf(s.Status) >= 0 ? s.Status : 'Sat';
+          return { StudentID: s.StudentID, Name: s.Name, Level: s.Level, Status: st, Submitted: !!s.Submitted }; }) };
+      }
+      return { ok: true, exam: d.exam, totals: d.totals, students: d.students.map(function (s) {
+        return { StudentID: s.StudentID, Name: s.Name, Level: s.Level, Status: s.Status, Submitted: !!s.Submitted, Complete: !!s.Complete, Percent: s.Percent, Grade: s.Grade,
+          Mcq: s.Mcq, Written: s.Written, Oral: s.Oral, Started: s.Started }; }) };
     }
+    if (a !== 'examgrant') return { ok: false, error: 'Unknown action.' };
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
       const r = ex_tGrant_(me, p);

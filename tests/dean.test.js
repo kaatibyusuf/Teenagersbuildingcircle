@@ -179,3 +179,40 @@ test('the Dean sees who missed an exam and allows a resit, and the student can t
   assert.equal(bad.ok, false);
   assert.equal(env.call('examtRequest', { id: 'DN-001', code: 'dean-code-1', op: 'list' }).ok, false);
 });
+
+function examWorld() {
+  const env = world();
+  env.run("Utilities.parseDate = function (t) { var m = String(t).match(/(\\d{4})-(\\d\\d)-(\\d\\d)[T ](\\d\\d):(\\d\\d)(?::(\\d\\d))?/); return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 1, +m[5], +(m[6] || 0))); }");
+  env.run("Object.keys(EX_TABS).forEach(ex_table_)");
+  const tz = env.run('today_()');
+  add(env, 'Students', { StudentID: 'HM-0002', Name: 'Bilal Sani', AccessCode: 'x', Level: 'Hifdh', Teacher: 'Ustadh Ali', NextDue: '2099-01-01', Active: 'TRUE' });
+  add(env, 'Exams', { ExamID: 'EX1', Title: 'Hadeeth - Final Exam', Subject: 'Hadeeth', Level: 'Hifdh', Start: tz + 'T00:01', Minutes: 75, State: 'Live', Kind: 'CA1', CreatedBy: 'T-1', PassMark: 50 });
+  add(env, 'ExamQuestions', { ExamID: 'EX1', QID: 1, Type: 'mcq', Question: 'Q1?', A: 'a', B: 'b', Correct: 'A', Marks: 5 });
+  add(env, 'ExamQuestions', { ExamID: 'EX1', QID: 2, Type: 'mcq', Question: 'Q2?', A: 'a', B: 'b', Correct: 'B', Marks: 5 });
+  add(env, 'ExamSittings', { ExamID: 'EX1', StudentID: 'HM-0001', Started: tz + ' 00:05:00', Deadline: tz + ' 01:20:00', Submitted: tz + ' 00:40:00', McqScore: 8, Answers: '{}' });
+  return env;
+}
+test('the Owner sees every student\'s score, the class average and who passed', () => {
+  const env = examWorld();
+  const oc = (p) => env.call('ownerFromRequest', Object.assign({ id: 'OW-001', code: 'owner-code-1' }, p));
+  const l = oc({ action: 'ow_exams' });
+  assert.equal(l.ok, true, JSON.stringify(l));
+  const e = l.exams.find((x) => x.ExamID === 'EX1');
+  assert.equal(e.Sat, 1); assert.equal(e.Students, 2);
+  const d = oc({ action: 'ow_examdetail', examId: 'EX1' });
+  assert.equal(d.ok, true, JSON.stringify(d));
+  const a = d.students.find((s) => s.StudentID === 'HM-0001'), b = d.students.find((s) => s.StudentID === 'HM-0002');
+  assert.equal(a.Submitted, true); assert.equal(a.Complete, true); assert.equal(a.Percent, 80); assert.equal(a.Mcq, 8); assert.ok(a.Grade);
+  assert.equal(b.Submitted, false); assert.ok(['Absent', 'Not yet'].includes(b.Status));
+  assert.equal(d.totals.all, 10); assert.equal(d.exam.PassMark, 50);
+  const g = oc({ action: 'ow_examgrant', examId: 'EX1', studentId: 'HM-0002', hours: 4, minutes: 75 });
+  assert.equal(g.ok, true, JSON.stringify(g));
+  assert.equal(oc({ action: 'ow_examdetail', examId: 'EX1' }).students.find((s) => s.StudentID === 'HM-0002').Status, 'Resit allowed');
+});
+test('the Dean never sees scores, and the Owner exam routes reject a Dean login', () => {
+  const env = examWorld();
+  const d = call(env, { action: 'dean_examdetail', examId: 'EX1' });
+  const ds = d.students.find((s) => s.StudentID === 'HM-0001');
+  assert.equal(ds.Percent, undefined); assert.equal(ds.Grade, undefined); assert.equal(ds.Mcq, undefined); assert.equal(d.totals, undefined);
+  assert.equal(env.call('ownerFromRequest', { action: 'ow_exams', id: 'DN-001', code: 'dean-code-1' }).ok, false);
+});
