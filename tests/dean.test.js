@@ -216,3 +216,40 @@ test('the Dean never sees scores, and the Owner exam routes reject a Dean login'
   assert.equal(ds.Percent, undefined); assert.equal(ds.Grade, undefined); assert.equal(ds.Mcq, undefined); assert.equal(d.totals, undefined);
   assert.equal(env.call('ownerFromRequest', { action: 'ow_exams', id: 'DN-001', code: 'dean-code-1' }).ok, false);
 });
+
+/* ===== exam window: open for 24 hours, full time from the moment the student presses Start ===== */
+function windowWorld(startHoursAgo, windowCol) {
+  const env = world();
+  env.sheets.Students.data[1][env.sheets.Students.data[0].indexOf('NextDue')] = '2099-01-01';   // fees paid up, so the portal is not locked
+  env.run("Utilities.parseDate = function (t) { var m = String(t).match(/(\\d{4})-(\\d\\d)-(\\d\\d)[T ](\\d\\d):(\\d\\d)(?::(\\d\\d))?/); return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 1, +m[5], +(m[6] || 0))); }");
+  env.run("Object.keys(EX_TABS).forEach(ex_table_)");
+  const d = env.run("ex_fmt_(ex_now_() - " + startHoursAgo + " * 3600000, true)");
+  add(env, 'Exams', { ExamID: 'EXW', Title: 'Fiqh quiz', Subject: 'Fiqh', Level: 'Hifdh', Start: d, Minutes: 45, State: 'Live', Kind: 'CA1', CreatedBy: 'T-1', Window: windowCol });
+  add(env, 'ExamQuestions', { ExamID: 'EXW', QID: 1, Type: 'mcq', Question: 'Q?', A: 'a', B: 'b', Correct: 'A', Marks: 1 });
+  return env;
+}
+const stu = (env, op, extra) => env.call('examsRequest', Object.assign({ id: 'HM-0001', code: 'child-code-1', op: op }, extra || {}));
+
+test('an exam is open all day by default, and the student gets the full time from pressing Start', () => {
+  const env = windowWorld(10, '');                       // started 10 hours ago, Window left blank = 24 hours
+  const l = stu(env, 'list'); assert.equal(l.ok, true, JSON.stringify(l)); const x = l.exams.find((e) => e.ExamID === 'EXW');
+  assert.equal(x.Status, 'open', JSON.stringify(l));
+  assert.equal(x.Window, 24);
+  const s = stu(env, 'start', { examId: 'EXW' });
+  assert.equal(s.ok, true, JSON.stringify(s));
+  assert.ok(s.remainingSec > 44 * 60 && s.remainingSec <= 45 * 60, 'remaining ' + s.remainingSec);
+});
+
+test('an exam closes when the 24 hours are over, and Window 0 keeps the old strict start', () => {
+  const late = windowWorld(25, '');
+  assert.equal(stu(late, 'list').exams.find((e) => e.ExamID === 'EXW').Status, 'missed');
+  assert.equal(stu(late, 'start', { examId: 'EXW' }).ok, false);
+  const strict = windowWorld(10, 0);
+  assert.equal(strict.run("ex_window_({ Window: 0 })"), 0);
+  assert.equal(stu(strict, 'list').exams.find((e) => e.ExamID === 'EXW').Status, 'missed');
+});
+
+test('results cannot be published while someone can still be writing a windowed exam', () => {
+  const env = windowWorld(10, '');
+  assert.ok(env.run("ex_end_({ Start: ex_fmt_(ex_now_() - 10 * 3600000, true), Minutes: 45 })") > env.run('ex_now_()'));
+});

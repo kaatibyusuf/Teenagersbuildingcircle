@@ -149,7 +149,8 @@ function vEdit() {
       <div><label class="fl">Counts as</label><select class="in" data-e="Kind"><option value="">Not in the semester report</option>${['CA1', 'CA2', 'Exam'].map((k) => `<option value="${k}"${e.Kind === k ? ' selected' : ''}>${KL[k]} (out of ${D.weights[k]})</option>`).join('')}</select>${e.Kind === 'Exam' ? `<div class="sub" style="margin-top:4px">Exams begin on ${esc(D.examsFromText)}.</div>` : ''}</div>
       <div><label class="fl">Semester</label><input class="in" data-e="Term" list="tm" value="${esc(e.Term)}" placeholder="e.g. 2026/2027 Second Semester"><datalist id="tm">${D.terms.map((t) => `<option value="${esc(t)}">`).join('')}</datalist></div>
       <div><label class="fl">Level (or levels, separated by commas)</label><input class="in" data-e="Level" list="lv" value="${esc(e.Level)}"${dis}><datalist id="lv">${D.levels.map((l) => `<option value="${esc(l)}">`).join('')}</datalist></div>
-      <div><label class="fl">Start (same time for everyone)</label><input class="in" type="datetime-local" data-e="Start" value="${esc(e.Start)}"${dis}></div>
+      <div><label class="fl">Opens at</label><input class="in" type="datetime-local" data-e="Start" value="${esc(e.Start)}"${dis}></div>
+      <div><label class="fl">Open for</label><select class="in" data-e="Window"><option value="24"${Number(e.Window) === 24 || e.Window == null || e.Window === '' ? ' selected' : ''}>24 hours (take it any time of the day)</option><option value="48"${Number(e.Window) === 48 ? ' selected' : ''}>48 hours</option><option value="0"${e.Window !== '' && e.Window != null && Number(e.Window) === 0 ? ' selected' : ''}>Set time only (everyone starts together)</option></select></div>
       <div><label class="fl">Length (minutes)</label><input class="in" type="number" min="5" max="300" data-e="Minutes" value="${esc(e.Minutes)}"${dis}></div>
       <div><label class="fl">Pass mark (%)</label><input class="in" type="number" min="1" max="100" data-e="PassMark" value="${esc(e.PassMark)}"></div>
       <div><label class="fl">Oral / recitation marks (0 for none)</label><input class="in" type="number" min="0" max="100" data-e="OralMarks" value="${esc(e.OralMarks)}"${dis}></div>
@@ -175,7 +176,7 @@ function vQ(q, i, dis) {
 }
 function payload() {
   const e = S.ex;
-  return { exam: { ExamID: e.ExamID || '', Title: e.Title, Subject: e.Subject, Level: e.Level, Start: e.Start, Minutes: Number(e.Minutes), PassMark: Number(e.PassMark), OralMarks: Number(e.OralMarks) || 0, Instructions: e.Instructions, Shuffle: !!e.Shuffle, Kind: e.Kind || '', Term: e.Term || '', Instant: !!e.Instant },
+  return { exam: { ExamID: e.ExamID || '', Title: e.Title, Subject: e.Subject, Level: e.Level, Start: e.Start, Minutes: Number(e.Minutes), PassMark: Number(e.PassMark), OralMarks: Number(e.OralMarks) || 0, Instructions: e.Instructions, Shuffle: !!e.Shuffle, Kind: e.Kind || '', Term: e.Term || '', Instant: !!e.Instant, Window: e.Window === '' || e.Window == null ? 24 : Number(e.Window) },
     questions: S.locked ? undefined : S.qs.map((q) => Object.assign({}, q, { marks: Number(q.marks) })) };
 }
 async function saveExam(live, btn) {
@@ -302,7 +303,7 @@ app.addEventListener('click', async (e) => {
   else if (t('[data-addsub]')) { const v = $('gnew').value.trim(); if (v) { if (subjectsNow().indexOf(v) < 0) GB.extra.push(v); GB.sub = v; render(); } }
   else if (t('[data-csv]')) csvBook();
   else if (t('[data-print]')) window.print();
-  else if (t('[data-new]')) { S.ex = { ExamID: '', Title: '', Subject: '', Level: D.levels[0] || '', Start: '', Minutes: 45, PassMark: 50, OralMarks: 0, Instructions: '', Shuffle: true, State: 'Draft', Kind: '', Term: (D.term && D.term.Key) || D.terms[0] || '' }; S.qs = [blankQ('mcq')]; S.locked = false; S.view = 'edit'; render(); }
+  else if (t('[data-new]')) { S.ex = { ExamID: '', Title: '', Subject: '', Level: D.levels[0] || '', Start: '', Minutes: 45, PassMark: 50, OralMarks: 0, Instructions: '', Shuffle: true, State: 'Draft', Kind: '', Term: (D.term && D.term.Key) || D.terms[0] || '', Window: 24 }; S.qs = [blankQ('mcq')]; S.locked = false; S.view = 'edit'; render(); }
   else if (t('[data-back]')) { await refresh(); S.view = 'list'; render(); }
   else if (t('[data-open]')) { if (await openDetail(t('[data-open]').dataset.open)) render(); }
   else if (t('[data-edit]')) { if (await openEdit(t('[data-edit]').dataset.edit)) render(); }
