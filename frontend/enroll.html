@@ -662,7 +662,6 @@
 
   renderProgPills();
   renderPlanOptions();
-  renderExtra();
 
 
   // =================================================================
@@ -765,6 +764,8 @@
   function extraLines() {
     return extraFields().filter((f) => f.k && String(state.extra[f.k] || '').trim()).map((f) => [f.l, String(state.extra[f.k]).trim()]);
   }
+
+  renderExtra();   // after EXTRA_SPEC above is defined: a plan chosen from the link (?plan=utme) is already set on load
 
   // Short reference that ties the WhatsApp receipt to the row in the sheet
   function newRef() {
