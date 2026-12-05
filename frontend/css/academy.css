@@ -10,7 +10,7 @@
 /* track cards */
 .site.page-academy .ac-tracks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
 .site.page-academy .ac-track { background: #fff; border-radius: 26px; box-shadow: 0 0 0 1px var(--ac-line); display: flex; flex-direction: column; overflow: hidden; }
-.site.page-academy .ac-top { background: var(--hb-tint); height: 176px; box-sizing: border-box; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; color: var(--hb-deep); }
+.site.page-academy .ac-top { background: var(--hb-tint); height: 190px; box-sizing: border-box; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; color: var(--hb-deep); }
 .site.page-academy .ac-top small { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #4B6577; }
 .site.page-academy .ac-logos { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
 .site.page-academy .ac-logos img { display: block; height: 64px; width: auto; max-width: 100%; background: #fff; border-radius: 12px; padding: 6px 10px; object-fit: contain; }
@@ -65,3 +65,22 @@
   .site.page-academy .h-exams li.ac-ex img { height: 38px; }
   .site.page-academy .ac-band .h-btn { width: 100%; justify-content: center; }
 }
+
+/* v3: logos large on white, no tinted box or tiles */
+.site.page-academy .ac-top { background: #fff; border-bottom: 1px solid var(--ac-line); height: 210px; padding: 20px 18px 16px; gap: 14px; }
+.site.page-academy .ac-top small { margin-top: auto; }
+.site.page-academy .ac-logos { gap: 14px; flex: 1; align-items: center; }
+.site.page-academy .ac-logos img { height: 108px; width: auto; max-width: 100%; background: none; border-radius: 0; padding: 0; mix-blend-mode: multiply; }
+.site.page-academy .ac-ol .ac-logos img { height: 92px; max-width: 46%; }
+.site.page-academy .ac-al .ac-logos img { height: auto; width: 100%; max-width: 230px; }
+.site.page-academy .ac-al .ac-words { display: none; }
+.site.page-academy .ac-icon { width: 96px; height: 96px; border-radius: 24px; background: var(--hb-tint); }
+.site.page-academy .ac-pu .ac-top { justify-content: center; }
+.site.page-academy .ac-pu .ac-icon { margin: auto 0; }
+.site.page-academy .h-exams li.ac-ex img { height: 54px; mix-blend-mode: multiply; }
+@media (max-width: 760px) { .site.page-academy .ac-top { height: 190px; } .site.page-academy .ac-logos img { height: 92px; } }
+
+/* Post-UTME photo fills the top of its card */
+.site.page-academy .ac-pu .ac-top { position: relative; padding: 0; overflow: hidden; }
+.site.page-academy .ac-pu .ac-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; display: block; }
+.site.page-academy .ac-pu .ac-top small { position: absolute; left: 12px; bottom: 12px; margin: 0; background: #fff; color: var(--hb-deep); border-radius: 999px; padding: 6px 12px; font-size: 11px; }

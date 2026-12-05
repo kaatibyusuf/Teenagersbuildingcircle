@@ -69,6 +69,8 @@ HS_I18N.add({
 "Exam body: JAMB": "جهة الامتحان: JAMB",
 "Exam bodies: WAEC and NECO": "جهتا الامتحان: WAEC وNECO",
 "A-Level routes we prepare for": "مسارات A-Level التي نُعدّ لها",
+"IJMB, JUPEB and Cambridge": "IJMB وJUPEB وCambridge",
+"IJMB · JUPEB": "IJMB · JUPEB",
 "University screening exams": "امتحانات الفرز الجامعية",
 "Take the UTME placement test": "خذ اختبار تحديد المستوى لـ UTME",
 "re:^Buy for ₦([\\d,]+)$": "اشترِ بـ $1 ₦",
