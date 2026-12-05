@@ -18,9 +18,11 @@
 <script src="js/portal-help.js" defer></script>
 <script src="js/groups.js" defer></script>
 <link rel="stylesheet" href="css/portal-shell.css">
+<link rel="stylesheet" href="css/side-shell.css">
 <script>
 /* Layout settings for js/portal-shell.js (left menu, summary cards, banner). */
 window.PORTAL_SHELL = {
+  off: true,   /* the left menu of js/portal-shell.js is replaced by the frame of js/side-shell.js on this page */
   programme: 'Madrasah',
   data: function () { return window.__lastData; },
   nav: [
@@ -50,6 +52,7 @@ window.PORTAL_SHELL = {
 };
 </script>
 <script src="js/portal-shell.js" defer></script>
+<script src="js/side-shell.js" defer></script>
 <script src="js/i18n.js"></script>
 <script src="js/assign-upload.js"></script>
 <script src="js/cookie-notice.js" defer></script>
@@ -673,6 +676,7 @@ function render(d) {
     <article class="c w12" style="--i:10"><h2>Payment history</h2>${pays.length ? `<table><thead><tr><th>Date</th><th>Reference</th><th>Covers</th><th>Amount</th></tr></thead><tbody>${pays.map((p) => `<tr><td>${fdate(p.Date)}</td><td>${esc(p.Reference || '')}</td><td>${esc(p.Months)} month${Number(p.Months) === 1 ? '' : 's'}</td><td><b>${naira(p.Amount)}</b></td></tr>`).join('')}</tbody></table>` : '<p class="empty">Confirmed payments will appear here.</p>'}</article>
   </div>
   <p class="foot">${API_URL ? '' : 'Demo mode: this is sample data. '}Your records are updated by your teachers. Questions? Message the Madrasah line.</p>`;
+  if (window.sideFrame) sideFrame(d);
   { const b = document.getElementById('ttIcsBtn'); if (b) b.addEventListener('click', () => ttIcs(d.timetable, s.Level)); }
   recMount();
   openIds.forEach((id) => { const el = [...document.querySelectorAll('.asg')].find((x) => x.dataset.id === id); if (el) el.open = true; });
