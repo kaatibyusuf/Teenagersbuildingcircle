@@ -72,6 +72,9 @@ HS_I18N.add({
 "IJMB, JUPEB and Cambridge": "IJMB وJUPEB وCambridge",
 "IJMB · JUPEB": "IJMB · JUPEB",
 "University screening exams": "امتحانات الفرز الجامعية",
+"In their words.": "بكلماتهم.",
+"Scores and stories from students who sat UTME with us.": "درجات وقصص من طلاب أدّوا UTME معنا.",
+"UTME score": "درجة UTME",
 "Take the UTME placement test": "خذ اختبار تحديد المستوى لـ UTME",
 "re:^Buy for ₦([\\d,]+)$": "اشترِ بـ $1 ₦",
 "re:^₦([\\d,]+) guide$": "دليل بـ $1 ₦"

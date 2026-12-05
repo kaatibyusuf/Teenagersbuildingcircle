@@ -84,3 +84,56 @@
 .site.page-academy .ac-pu .ac-top { position: relative; padding: 0; overflow: hidden; }
 .site.page-academy .ac-pu .ac-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; display: block; }
 .site.page-academy .ac-pu .ac-top small { position: absolute; left: 12px; bottom: 12px; margin: 0; background: #fff; color: var(--hb-deep); border-radius: 999px; padding: 6px 12px; font-size: 11px; }
+
+/* v5: tighter spacing */
+.site.page-academy .h-sec { padding: 64px 0; }
+.site.page-academy .h-hero { padding-bottom: 48px; }
+.site.page-academy .h-exams { margin-top: 32px; }
+.site.page-academy .h-head { margin-bottom: 32px; }
+.site.page-academy .h-center { margin-top: 32px; }
+.site.page-academy .ac-plan { padding-top: 0; }
+.site.page-academy .ac-when-head { margin-top: 48px; }
+.site.page-academy .ac-guides { padding-top: 0; padding-bottom: 56px; }
+.site.page-academy .ac-facts { margin-top: 20px; }
+.site.page-academy .h-cta { padding: 88px 0 96px; }
+.site.page-academy .ac-body { padding-top: 18px; }
+.site.page-academy .ac-foot { padding-top: 22px; }
+@media (max-width: 760px) { .site.page-academy .h-sec { padding: 44px 0; } .site.page-academy .h-cta { padding: 64px 0 72px; } }
+
+/* v5: reviews */
+.site.page-academy .ac-rev-grid { display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: auto auto; gap: 18px; }
+.site.page-academy .ac-rev { margin: 0; background: #fff; border-radius: 26px; box-shadow: 0 0 0 1px var(--ac-line); padding: 26px; display: flex; flex-direction: column; gap: 18px; }
+.site.page-academy .ac-rev-big { grid-row: 1 / span 2; justify-content: space-between; padding: clamp(26px, 3.4vw, 40px); background: var(--hb-deep); box-shadow: none; }
+.site.page-academy .ac-rev-score { display: inline-flex; align-items: baseline; gap: 8px; background: var(--hb-tint); color: var(--hb-deep); border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+.site.page-academy .ac-rev-score b { font: 700 20px/1 var(--h-f); letter-spacing: -.02em; }
+.site.page-academy .ac-rev blockquote { margin: 0; font: 500 17px/1.55 var(--h-f); letter-spacing: -.01em; color: var(--hb-deep); }
+.site.page-academy .ac-rev-big blockquote { font-size: clamp(22px, 2.5vw, 30px); line-height: 1.35; color: #fff; }
+.site.page-academy .ac-rev figcaption { display: flex; align-items: center; gap: 12px; margin-top: auto; }
+.site.page-academy .ac-av { width: 42px; height: 42px; border-radius: 50%; background: var(--hb); color: #fff; display: grid; place-items: center; font: 600 16px/1 var(--h-f); flex: none; }
+.site.page-academy .ac-rev-big .ac-av { background: #fff; color: var(--hb-deep); }
+.site.page-academy .ac-who { display: flex; flex-direction: column; gap: 2px; }
+.site.page-academy .ac-who b { font-size: 15px; color: var(--hb-deep); }
+.site.page-academy .ac-who small { font-size: 13px; color: #4B6577; }
+.site.page-academy .ac-rev-big .ac-who b { color: #fff; }
+.site.page-academy .ac-rev-big .ac-who small { color: #B9CEDD; }
+@media (max-width: 860px) { .site.page-academy .ac-rev-grid { grid-template-columns: minmax(0, 1fr); } .site.page-academy .ac-rev-big { grid-row: auto; } }
+
+/* v6: reviews scroll reveal (only hidden when JS is on; shown at once without it) */
+.js.site.page-academy .ac-rv .h-head, .js.site.page-academy .ac-rv .ac-rev { opacity: 0; transform: translateY(28px); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); }
+.js.site.page-academy .ac-rv .ac-rev:nth-child(1) { transition-delay: .12s; }
+.js.site.page-academy .ac-rv .ac-rev:nth-child(2) { transition-delay: .26s; }
+.js.site.page-academy .ac-rv .ac-rev:nth-child(3) { transition-delay: .40s; }
+.js.site.page-academy .ac-rv.ac-in .h-head, .js.site.page-academy .ac-rv.ac-in .ac-rev { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .js.site.page-academy .ac-rv .h-head, .js.site.page-academy .ac-rv .ac-rev { opacity: 1; transform: none; transition: none; } }
+
+/* v7: featured review is a light card with the Himaayah logo as a watermark */
+.site.page-academy .ac-rev { position: relative; overflow: hidden; }
+.site.page-academy .ac-rev > :not(.ac-wm) { position: relative; z-index: 1; }
+.site.page-academy .ac-rev-big { background: var(--hb-tint); box-shadow: 0 0 0 1px var(--ac-line); }
+.site.page-academy .ac-rev-big blockquote { color: var(--hb-deep); }
+.site.page-academy .ac-rev-big .ac-av { background: var(--hb); color: #fff; }
+.site.page-academy .ac-rev-big .ac-who b { color: var(--hb-deep); }
+.site.page-academy .ac-rev-big .ac-who small { color: #4B6577; }
+.site.page-academy .ac-rev-big .ac-rev-score { background: #fff; }
+.site.page-academy .ac-wm { position: absolute; z-index: 0; right: 34px; bottom: 30px; width: 190px; height: 232px; color: var(--hb); opacity: .1; pointer-events: none; }
+@media (max-width: 860px) { .site.page-academy .ac-wm { width: 130px; height: 158px; right: 20px; bottom: 20px; } }
