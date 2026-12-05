@@ -154,6 +154,7 @@ function vEdit() {
       <div><label class="fl">Open for</label><select class="in" data-e="Window"><option value="24"${Number(e.Window) === 24 || e.Window == null || e.Window === '' ? ' selected' : ''}>24 hours (take it any time of the day)</option><option value="48"${Number(e.Window) === 48 ? ' selected' : ''}>48 hours</option><option value="0"${e.Window !== '' && e.Window != null && Number(e.Window) === 0 ? ' selected' : ''}>Set time only (everyone starts together)</option></select></div>
       <div><label class="fl">Length (minutes)</label><input class="in" type="number" min="5" max="300" data-e="Minutes" value="${esc(e.Minutes)}"${dis}></div>
       <div><label class="fl">Pass mark (%)</label><input class="in" type="number" min="1" max="100" data-e="PassMark" value="${esc(e.PassMark)}"></div>
+      <div><label class="fl">Questions each student gets (blank = all)</label><input class="in" type="number" min="0" max="500" data-e="Draw" placeholder="e.g. 40" value="${e.Draw ? esc(e.Draw) : ''}"${dis}><div class="sub" style="font-size:12px;margin-top:4px">Add more multiple-choice questions than this to make a bank. Each student gets a different random set. Written questions are always given to everyone.</div></div>
       <div><label class="fl">Oral / recitation marks (0 for none)</label><input class="in" type="number" min="0" max="100" data-e="OralMarks" value="${esc(e.OralMarks)}"${dis}></div>
       <div class="full"><label class="fl">Instructions for students</label><textarea class="in" data-e="Instructions">${esc(e.Instructions)}</textarea></div>
       <div class="full"><label><input type="checkbox" data-e="Shuffle"${e.Shuffle ? ' checked' : ''}${dis}> Shuffle the questions and options for each student</label></div>
@@ -178,7 +179,7 @@ function vQ(q, i, dis) {
 }
 function payload() {
   const e = S.ex;
-  return { exam: { ExamID: e.ExamID || '', Title: e.Title, Subject: e.Subject, Level: e.Level, Start: e.Start, Minutes: Number(e.Minutes), PassMark: Number(e.PassMark), OralMarks: Number(e.OralMarks) || 0, Instructions: e.Instructions, Shuffle: !!e.Shuffle, Kind: e.Kind || '', Term: e.Term || '', Instant: !!e.Instant, Camera: !!e.Camera, Window: e.Window === '' || e.Window == null ? 24 : Number(e.Window) },
+  return { exam: { ExamID: e.ExamID || '', Title: e.Title, Subject: e.Subject, Level: e.Level, Start: e.Start, Minutes: Number(e.Minutes), PassMark: Number(e.PassMark), OralMarks: Number(e.OralMarks) || 0, Instructions: e.Instructions, Shuffle: !!e.Shuffle, Kind: e.Kind || '', Term: e.Term || '', Instant: !!e.Instant, Camera: !!e.Camera, Draw: Number(e.Draw) || 0, Window: e.Window === '' || e.Window == null ? 24 : Number(e.Window) },
     questions: S.locked ? undefined : S.qs.map((q) => Object.assign({}, q, { marks: Number(q.marks) })) };
 }
 async function saveExam(live, btn) {

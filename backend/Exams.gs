@@ -44,7 +44,7 @@
  */
 
 const EX_TABS = {
-  Exams: ['ExamID', 'Title', 'Subject', 'Level', 'Start', 'Minutes', 'PassMark', 'OralMarks', 'Instructions', 'Shuffle', 'State', 'CreatedBy', 'Created', 'Kind', 'Term', 'Instant', 'Window', 'Camera'],
+  Exams: ['ExamID', 'Title', 'Subject', 'Level', 'Start', 'Minutes', 'PassMark', 'OralMarks', 'Instructions', 'Shuffle', 'State', 'CreatedBy', 'Created', 'Kind', 'Term', 'Instant', 'Window', 'Camera', 'Draw'],
   ExamSnaps: ['ExamID', 'StudentID', 'At', 'Img'],
   ExamQuestions: ['ExamID', 'QID', 'Type', 'Question', 'A', 'B', 'C', 'D', 'Correct', 'Marks', 'Explanation', 'ModelAnswer', 'Penalty'],
   ExamSittings: ['ExamID', 'StudentID', 'Started', 'Deadline', 'Submitted', 'Answers', 'McqScore', 'WrittenScores', 'WrittenMarked', 'Comment', 'MarkedBy', 'GrantUntil', 'GrantMinutes', 'GrantedBy', 'Device', 'Seen', 'Strikes', 'FlagLog', 'AutoSubmit'],
@@ -61,7 +61,7 @@ const EX_DEFAULT_PASS = 50;          // percent, used when an exam has no PassMa
 const EX_BLOCK_OVERDUE = true;       // true = a student whose fees are overdue cannot start an exam
 const EX_EXAMS_FROM = '2026-12-01';  // the final exams (Kind "Exam") cannot be set for, or started on, any earlier day
 const EX_WEIGHTS = { CA1: 20, CA2: 20, Exam: 60 };   // marks each part carries; the subject total is out of 100
-const EX_MAX_QUESTIONS = 100;
+const EX_MAX_QUESTIONS = 300;
 const EX_MAX_WRITTEN_CHARS = 3000;
 const EX_DT = "yyyy-MM-dd'T'HH:mm";
 const EX_DTS = "yyyy-MM-dd'T'HH:mm:ss";
@@ -136,9 +136,19 @@ function ex_questions_(examId) {
     return ex_isWritten_(q) || ex_options_(q).length >= 2;
   });
 }
+/* Question bank: Draw = how many multiple-choice questions each student gets, picked at random (a different set per student, fixed for that student). Written questions are always all given. Blank or 0 = everyone gets every question. */
+function ex_draw_(exam) { const n = Math.floor(ex_num_(exam.Draw)); return n > 0 ? n : 0; }
+function ex_drawn_(exam, qs, sid) {
+  const n = ex_draw_(exam); if (!n || !sid) return qs;
+  const mcq = qs.filter(function (q) { return !ex_isWritten_(q); });
+  if (mcq.length <= n) return qs;
+  const ids = {}; ex_shuffle_(mcq, ex_rng_(key_(sid) + '|' + key_(exam.ExamID) + '|draw')).slice(0, n).forEach(function (q) { ids[ex_qid_(q)] = 1; });
+  return qs.filter(function (q) { return ex_isWritten_(q) || ids[ex_qid_(q)]; });
+}
 function ex_totals_(exam, qs) {
-  let mcq = 0, written = 0;
-  qs.forEach(function (q) { if (ex_isWritten_(q)) written += ex_marks_(q); else mcq += ex_marks_(q); });
+  let mcq = 0, written = 0, pool = 0;
+  qs.forEach(function (q) { if (ex_isWritten_(q)) written += ex_marks_(q); else { mcq += ex_marks_(q); pool++; } });
+  const dn = ex_draw_(exam); if (dn && pool > dn) mcq = Math.round(mcq / pool * dn * 100) / 100;      // a bank: the average paper
   const oral = Math.max(0, Math.round(ex_num_(exam.OralMarks)));
   return { mcq: mcq, written: written, oral: oral, all: mcq + written + oral };
 }
@@ -218,6 +228,7 @@ function ex_ensureFinal_(e, qs, sit) {
 
 /* The marks for one student in one exam. complete = nothing is still waiting for a teacher. */
 function ex_compute_(exam, qs, sitting, oralRow) {
+  qs = ex_drawn_(exam, qs, sitting ? String(sitting.StudentID || '').trim() : (oralRow ? String(oralRow.StudentID || '').trim() : ''));
   const t = ex_totals_(exam, qs), hasQs = qs.length > 0;
   const submitted = !!(sitting && String(sitting.Submitted || '').trim());
   const wScores = ex_json_(sitting && sitting.WrittenScores, {});
@@ -273,7 +284,7 @@ function ex_studentList_(st) {
   const sid = key_(st.StudentID), now = ex_now_();
   const sittings = ex_table_('ExamSittings'), oral = ex_table_('ExamOral'), allQs = ex_table_('ExamQuestions');
   const exams = ex_visibleExams_(st).map(function (e) {
-    const qs = allQs.rows.filter(function (q) { return key_(q.ExamID) === key_(e.ExamID) && String(q.Question || '').trim() && (ex_isWritten_(q) || ex_options_(q).length >= 2); });
+    const qs = ex_drawn_(e, allQs.rows.filter(function (q) { return key_(q.ExamID) === key_(e.ExamID) && String(q.Question || '').trim() && (ex_isWritten_(q) || ex_options_(q).length >= 2); }), sid);
     let sit = ex_sitting_(sittings, e.ExamID, sid); const or = ex_oralRow_(oral, e.ExamID, sid);
     const start = ex_start_(e), end = ex_end_(e), t = ex_totals_(e, qs), hasQs = qs.length > 0;
     let status;
@@ -344,12 +355,13 @@ function ex_studentStart_(st, p) {
   }
   ex_device_(sittings, sit, p, now, true);
   const deadline = ex_epoch_(String(sit.Deadline));
-  const rnd = ex_rng_(key_(sid) + '|' + key_(e.ExamID)), order = String(e.Shuffle).toUpperCase() === 'FALSE' ? qs : ex_shuffle_(qs, rnd);
+  const dq = ex_drawn_(e, qs, sid);
+  const rnd = ex_rng_(key_(sid) + '|' + key_(e.ExamID)), order = String(e.Shuffle).toUpperCase() === 'FALSE' ? dq : ex_shuffle_(dq, rnd);
   const questions = order.map(function (q) {
     const written = ex_isWritten_(q), opts = written ? [] : (String(e.Shuffle).toUpperCase() === 'FALSE' ? ex_options_(q) : ex_shuffle_(ex_options_(q), rnd));
     return { id: ex_qid_(q), type: written ? 'written' : 'mcq', question: String(q.Question).trim(), marks: ex_marks_(q), penalty: written ? 0 : ex_penalty_(q), options: opts };
   });
-  return { ok: true, exam: { ExamID: String(e.ExamID).trim(), Title: String(e.Title), Instructions: String(e.Instructions || ''), Minutes: ex_num_(e.Minutes), Marks: ex_totals_(e, qs).all, Instant: ex_instant_(e), Camera: ex_camera_(e) },
+  return { ok: true, exam: { ExamID: String(e.ExamID).trim(), Title: String(e.Title), Instructions: String(e.Instructions || ''), Minutes: ex_num_(e.Minutes), Marks: ex_totals_(e, dq).all, Instant: ex_instant_(e), Camera: ex_camera_(e) },
     questions: questions, answers: ex_json_(sit.Answers, {}), remainingSec: Math.max(0, Math.round((deadline - now) / 1000)), maxChars: EX_MAX_WRITTEN_CHARS,
     strikes: ex_num_(sit.Strikes), maxStrikes: EX_MAX_STRIKES };
 }
@@ -373,7 +385,7 @@ function ex_studentSave_(st, p, finish) {
   const now = ex_now_(), deadline = ex_epoch_(String(sit.Deadline)), late = now > deadline + EX_GRACE_SECONDS * 1000;
   if (!late && !finish) ex_device_(sittings, sit, p, now, false);
   if (!late) {
-    const ans = ex_cleanAnswers_(qs, p.answers);
+    const ans = ex_cleanAnswers_(ex_drawn_(e, qs, String(st.StudentID).trim()), p.answers);
     put_(sittings, sit._row, 'Answers', JSON.stringify(ans), true);
     sit.Answers = JSON.stringify(ans);
   }
@@ -446,7 +458,7 @@ function ex_tSnaps_(me, p) {
 
 function ex_studentResult_(st, p) {
   const e = ex_studentExam_(st, p.examId);
-  const qs = ex_questions_(e.ExamID), sid = String(st.StudentID).trim();
+  const qs = ex_drawn_(e, ex_questions_(e.ExamID), String(st.StudentID).trim()), sid = String(st.StudentID).trim();
   let sit = ex_sitting_(ex_table_('ExamSittings'), e.ExamID, sid);
   const published = ex_state_(e) === 'Published';
   if (!published) {
@@ -537,7 +549,7 @@ function ex_tList_(me) {
     });
     out.push({ ExamID: String(e.ExamID).trim(), Title: String(e.Title), Subject: String(e.Subject || ''), Level: String(e.Level || ''), Start: iso_(e.Start, true), Minutes: ex_num_(e.Minutes),
       Kind: ex_kind_(e), Term: String(e.Term || ''), State: ex_state_(e), Questions: qs.length, Marks: t.all, OralMarks: t.oral, Students: studs.length, Sat: sat, ToMark: toMark, OralLeft: oralLeft,
-      Camera: ex_camera_(e), CanEdit: ex_tCanEdit_(me, e), Ended: !isNaN(start) && now > ex_end_(e) + EX_GRACE_SECONDS * 1000, Started: !isNaN(start) && now >= start, CreatedBy: String(e.CreatedBy || '') });
+      Camera: ex_camera_(e), Draw: ex_draw_(e), CanEdit: ex_tCanEdit_(me, e), Ended: !isNaN(start) && now > ex_end_(e) + EX_GRACE_SECONDS * 1000, Started: !isNaN(start) && now >= start, CreatedBy: String(e.CreatedBy || '') });
   });
   out.sort(function (x, y) { return x.Start < y.Start ? 1 : -1; });
   return { ok: true, teacher: { name: me.Name, admin: tchAdmin_(me) }, exams: out, levels: Object.keys(levels).sort(), now: ex_fmt_(now, false), terms: ex_gTerms_(), term: schoolTerm_(), weights: EX_WEIGHTS, examsFrom: EX_EXAMS_FROM, examsFromText: ex_nice_(EX_EXAMS_FROM), bands: [['A', '90-100'], ['B', '79-89'], ['C', '60-78'], ['D', '50-59'], ['E', '49'], ['F', '0-48']] };
@@ -550,7 +562,7 @@ function ex_tExam_(me, p) {            // the full exam, for the editor (teacher
   const locked = ex_table_('ExamSittings').rows.some(function (r) { return key_(r.ExamID) === key_(e.ExamID); }) ||
     ex_table_('ExamOral').rows.some(function (r) { return key_(r.ExamID) === key_(e.ExamID) && String(r.Score == null ? '' : r.Score) !== ''; });
   return { ok: true, locked: locked, exam: { ExamID: String(e.ExamID).trim(), Title: String(e.Title), Subject: String(e.Subject || ''), Level: String(e.Level || ''), Start: iso_(e.Start, true),
-    Minutes: ex_num_(e.Minutes), PassMark: ex_pass_(e), OralMarks: Math.round(ex_num_(e.OralMarks)), Instructions: String(e.Instructions || ''), Shuffle: String(e.Shuffle).toUpperCase() !== 'FALSE', State: ex_state_(e), Kind: ex_kind_(e), Term: String(e.Term || ''), Instant: ex_instant_(e), Window: ex_window_(e), Camera: ex_camera_(e) },
+    Minutes: ex_num_(e.Minutes), PassMark: ex_pass_(e), OralMarks: Math.round(ex_num_(e.OralMarks)), Instructions: String(e.Instructions || ''), Shuffle: String(e.Shuffle).toUpperCase() !== 'FALSE', State: ex_state_(e), Kind: ex_kind_(e), Term: String(e.Term || ''), Instant: ex_instant_(e), Window: ex_window_(e), Camera: ex_camera_(e), Draw: ex_draw_(e) },
     questions: qs.map(function (q) { return { type: ex_isWritten_(q) ? 'written' : 'mcq', question: String(q.Question), A: String(q.A || ''), B: String(q.B || ''), C: String(q.C || ''), D: String(q.D || ''),
       correct: key_(q.Correct), marks: ex_marks_(q), explanation: String(q.Explanation || ''), modelAnswer: String(q.ModelAnswer || ''), penalty: ex_penalty_(q) }; }) };
 }
@@ -576,6 +588,7 @@ function ex_tSave_(me, p) {
   if (minutes < 5 || minutes > 300) ex_fail_('The exam length must be between 5 and 300 minutes.');
   if (pass < 1 || pass > 100) ex_fail_('The pass mark must be between 1 and 100.');
 
+  const draw = Math.max(0, Math.min(500, Math.floor(ex_num_(d.Draw))));
   let questions = [];
   if (!locked) {
     const raw = Array.isArray(p.questions) ? p.questions : [];
@@ -610,14 +623,14 @@ function ex_tSave_(me, p) {
     put_(t, e._row, 'Instructions', ex_str_(d.Instructions, 1500), true); put_(t, e._row, 'Kind', kind, true); put_(t, e._row, 'Term', term, true); put_(t, e._row, 'Instant', d.Instant ? 'TRUE' : 'FALSE', true); put_(t, e._row, 'Window', win); put_(t, e._row, 'Camera', d.Camera ? 'TRUE' : 'FALSE', true);
     if (!locked) {
       put_(t, e._row, 'Level', level, true); put_(t, e._row, 'Start', start, true); put_(t, e._row, 'Minutes', minutes);
-      put_(t, e._row, 'OralMarks', oralMarks); put_(t, e._row, 'Shuffle', d.Shuffle === false ? 'FALSE' : 'TRUE');
+      put_(t, e._row, 'OralMarks', oralMarks); put_(t, e._row, 'Shuffle', d.Shuffle === false ? 'FALSE' : 'TRUE'); put_(t, e._row, 'Draw', draw);
     }
   } else {
     let n = 0;
     t.rows.forEach(function (r) { const m = /^EX-(\d+)$/.exec(String(r.ExamID).trim().toUpperCase()); if (m) n = Math.max(n, Number(m[1])); });
     examId = 'EX-' + ('000' + (n + 1)).slice(-3);
     append_(t, { ExamID: examId, Title: title, Subject: subject, Level: level, Start: start, Minutes: minutes, PassMark: pass, OralMarks: oralMarks,
-      Instructions: ex_str_(d.Instructions, 1500), Shuffle: d.Shuffle === false ? 'FALSE' : 'TRUE', State: 'Draft', CreatedBy: String(me.TeacherID).trim(), Created: ex_fmt_(ex_now_(), false), Kind: kind, Term: term, Instant: d.Instant ? 'TRUE' : 'FALSE', Window: win, Camera: d.Camera ? 'TRUE' : 'FALSE' },
+      Instructions: ex_str_(d.Instructions, 1500), Shuffle: d.Shuffle === false ? 'FALSE' : 'TRUE', State: 'Draft', CreatedBy: String(me.TeacherID).trim(), Created: ex_fmt_(ex_now_(), false), Kind: kind, Term: term, Instant: d.Instant ? 'TRUE' : 'FALSE', Window: win, Camera: d.Camera ? 'TRUE' : 'FALSE', Draw: draw },
       ['ExamID', 'Title', 'Subject', 'Level', 'Start', 'Instructions', 'CreatedBy', 'Created', 'Kind', 'Term']);
   }
   if (!locked) {

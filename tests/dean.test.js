@@ -291,6 +291,26 @@ test('camera exams save small photos for the teacher, and only when the exam ask
   assert.equal(stu(env, 'flag', { examId: 'EXW', kind: 'camera', device: 'dA' }).strikes, 1);
 });
 
+test('a question bank gives each student a different fixed set, scored out of that set', () => {
+  const env = windowWorld(10, '');
+  for (let i = 2; i <= 10; i++) add(env, 'ExamQuestions', { ExamID: 'EXW', QID: i, Type: 'mcq', Question: 'Q' + i + '?', A: 'a', B: 'b', Correct: 'A', Marks: 1 });
+  env.sheets.Exams.data[1][env.sheets.Exams.data[0].indexOf('Draw')] = 4;
+  const s1 = stu(env, 'start', { examId: 'EXW', device: 'dA' });
+  assert.equal(s1.questions.length, 4); assert.equal(s1.exam.Marks, 4);
+  const again = stu(env, 'start', { examId: 'EXW', device: 'dA' });
+  assert.deepEqual(again.questions.map((q) => q.id), s1.questions.map((q) => q.id), 'same set after a reload');
+  const ans = {}; s1.questions.forEach((q) => { ans[q.id] = 'a'; });
+  ans.zzz = 'a';
+  assert.equal(stu(env, 'submit', { examId: 'EXW', answers: ans, device: 'dA' }).submitted, true);
+  const sit = env.sheets.ExamSittings, h = sit.data[0], r = sit.data[sit.data.length - 1];
+  assert.ok(Object.keys(JSON.parse(r[h.indexOf('Answers')])).length <= 4);
+  const id = env.run("key_('HM-0002')"); 
+  const a = env.run("ex_drawn_({ Draw: 4, ExamID: 'X' }, ex_questions_('EXW'), 'HM-0001').map(ex_qid_).join()");
+  const b = env.run("ex_drawn_({ Draw: 4, ExamID: 'X' }, ex_questions_('EXW'), 'HM-0002').map(ex_qid_).join()");
+  assert.notEqual(a, b, 'different students get different sets');
+  assert.equal(env.run("ex_drawn_({ Draw: 0, ExamID: 'X' }, ex_questions_('EXW'), 'HM-0001').length"), 10);
+});
+
 test('staff see the warning count, and the Dean still sees no scores', () => {
   const env = examWorld();
   const sh = env.sheets.ExamSittings; env.run("ex_table_('ExamSittings')"); const hh = env.sheets.ExamSittings.data[0];
