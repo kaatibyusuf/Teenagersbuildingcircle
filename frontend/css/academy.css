@@ -1,0 +1,67 @@
+/* Academy page (academy.html). Reuses the home page system; only the new pieces live here. Flat colours. */
+.site.page-academy { --ac-line: var(--hb-line, #D5E0E8); }
+
+/* exam strip with logos */
+.site.page-academy .h-exams ul { gap: 14px 22px; align-items: center; }
+.site.page-academy .h-exams li.ac-ex { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 16px; padding: 10px 18px 10px 12px; box-shadow: 0 0 0 1px var(--ac-line); font: 600 14px/1 var(--h-f); letter-spacing: 0; color: var(--hb-deep); }
+.site.page-academy .h-exams li.ac-ex img { display: block; height: 46px; width: auto; max-width: 150px; object-fit: contain; }
+.site.page-academy .h-exams li.ac-ex-w { background: #fff; border-radius: 16px; padding: 18px 22px; box-shadow: 0 0 0 1px var(--ac-line); font: 700 16px/1 var(--h-f); letter-spacing: -.02em; color: var(--hb-deep); }
+
+/* track cards */
+.site.page-academy .ac-tracks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.site.page-academy .ac-track { background: #fff; border-radius: 26px; box-shadow: 0 0 0 1px var(--ac-line); display: flex; flex-direction: column; overflow: hidden; }
+.site.page-academy .ac-top { background: var(--hb-tint); height: 176px; box-sizing: border-box; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; color: var(--hb-deep); }
+.site.page-academy .ac-top small { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #4B6577; }
+.site.page-academy .ac-logos { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.site.page-academy .ac-logos img { display: block; height: 64px; width: auto; max-width: 100%; background: #fff; border-radius: 12px; padding: 6px 10px; object-fit: contain; }
+.site.page-academy .ac-words { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.site.page-academy .ac-words b { background: #fff; border-radius: 999px; padding: 9px 14px; font: 700 14px/1 var(--h-f); color: var(--hb-deep); }
+.site.page-academy .ac-icon { width: 72px; height: 72px; border-radius: 20px; background: #fff; color: var(--hb); display: grid; place-items: center; }
+.site.page-academy .ac-body { padding: 22px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.site.page-academy .ac-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.site.page-academy .ac-tags span { font-size: 12px; font-weight: 600; color: var(--hb); background: var(--hb-tint); border-radius: 999px; padding: 5px 10px; }
+.site.page-academy .ac-body h3 { margin: 4px 0 0; font: 600 21px/1.2 var(--h-f); letter-spacing: -.02em; color: var(--hb-deep); }
+.site.page-academy .ac-body p { margin: 0; color: #4B6577; font-size: 15px; line-height: 1.55; }
+.site.page-academy .ac-foot { margin-top: auto; padding-top: 14px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+.site.page-academy .ac-foot .h-btn { width: 100%; justify-content: center; }
+
+/* facts */
+.site.page-academy .ac-facts { margin-top: 28px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.site.page-academy .ac-facts div { background: #fff; border-radius: 20px; box-shadow: 0 0 0 1px var(--ac-line); padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
+.site.page-academy .ac-facts b { font: 600 clamp(24px, 3vw, 32px)/1 var(--h-f); letter-spacing: -.03em; color: var(--hb-deep); }
+.site.page-academy .ac-facts span { font-size: 14px; color: #4B6577; }
+
+/* perks */
+.site.page-academy .ac-perks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.site.page-academy .ac-perk { background: #fff; border-radius: 24px; box-shadow: 0 0 0 1px var(--ac-line); padding: 24px; }
+.site.page-academy .ac-perk h3 { margin: 16px 0 8px; font: 600 18px/1.25 var(--h-f); letter-spacing: -.02em; color: var(--hb-deep); }
+.site.page-academy .ac-perk p { margin: 0; color: #4B6577; font-size: 15px; line-height: 1.55; }
+.site.page-academy .ac-ic { width: 44px; height: 44px; border-radius: 14px; background: var(--hb-tint); color: var(--hb); display: inline-grid; place-items: center; flex: none; }
+.site.page-academy .ac-ic-lg { width: 56px; height: 56px; border-radius: 18px; }
+
+/* calendar band + class times */
+.site.page-academy .ac-plan { padding-top: 0; }
+.site.page-academy .ac-band { background: var(--hb-deep); color: #fff; border-radius: 28px; padding: clamp(22px, 3.5vw, 36px); display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+.site.page-academy .ac-band-l { display: flex; gap: 18px; align-items: center; flex: 1 1 420px; }
+.site.page-academy .ac-band .ac-ic { background: rgba(255,255,255,.12); color: #fff; }
+.site.page-academy .ac-band h2 { margin: 0 0 6px; font: 600 clamp(20px, 2.4vw, 26px)/1.2 var(--h-f); letter-spacing: -.02em; color: #fff; }
+.site.page-academy .ac-band p { margin: 0; color: #B9CEDD; font-size: 15px; line-height: 1.55; max-width: 58ch; }
+.site.page-academy .ac-band .h-btn-dark { background: #fff; color: var(--hb-deep); }
+.site.page-academy .ac-when-head { margin-top: clamp(48px, 7vw, 80px); }
+.site.page-academy .ac-when { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.site.page-academy .ac-when-card { background: #fff; border-radius: 24px; box-shadow: 0 0 0 1px var(--ac-line); padding: 24px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.site.page-academy .ac-when-card b { font: 600 18px/1.25 var(--h-f); letter-spacing: -.02em; color: var(--hb-deep); margin-top: 8px; }
+.site.page-academy .ac-when-card p { margin: 0; color: #4B6577; font-size: 15px; line-height: 1.55; }
+
+/* guides */
+.site.page-academy .ac-guides { padding-top: 0; }
+
+@media (max-width: 1080px) {
+  .site.page-academy .ac-tracks, .site.page-academy .ac-perks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .site.page-academy .ac-tracks, .site.page-academy .ac-perks, .site.page-academy .ac-when { grid-template-columns: minmax(0, 1fr); }
+  .site.page-academy .ac-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .site.page-academy .h-exams li.ac-ex img { height: 38px; }
+  .site.page-academy .ac-band .h-btn { width: 100%; justify-content: center; }
+}

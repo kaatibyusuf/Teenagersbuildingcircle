@@ -26,227 +26,305 @@
 <script>document.documentElement.classList.add('js');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Inter:wght@400;500;600;700&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Geist:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/dark.css">
 <script src="js/theme.js"></script>
-<link rel="stylesheet" href="css/light.css">
+<link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/academy.css">
 <script src="js/i18n.js"></script>
 <script src="js/cookie-notice.js" defer></script>
 <script src="js/source-track.js" defer></script>
 <script src="js/chat.js" defer></script>
 <script src="js/assistant.js" defer></script>
-<!-- Vercel Analytics: counts visits once enabled in the Vercel dashboard -->
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
 <script src="js/ticker.js"></script>
 
-<nav class="h-nav" aria-label="Main">
-  <div class="h-pill">
-    <a class="h-brand" href="./"><svg width="20" height="25" viewBox="0 0 377.21 459.6" aria-hidden="true"><path fill="currentColor" d="M0.14 280.14c4.28,65.12 98.42,133.97 163.39,172.42 15.86,9.39 34.24,9.39 50.11,-0.01 52.97,-31.37 159.02,-102.63 163.43,-172.41l-376.92 0zm302.67 -162.41l74.4 105.8 0 -126.48c0,-20.52 -11.85,-38.03 -30.9,-45.66l-125.46 -50.22 81.96 116.56zm-228.42 0l82.79 -117.73 -126.49 51.28c-18.95,7.68 -30.7,25.13 -30.7,45.57l0 126.67 74.4 -105.8zm114.21 -8.75c35.22,0 63.77,28.55 63.77,63.77 0,35.22 -28.55,63.77 -63.77,63.77 -35.22,0 -63.77,-28.55 -63.77,-63.77 0,-35.22 28.55,-63.77 63.77,-63.77z"/></svg>Himaayah Schools</a>
-    <div class="h-links" id="navLinks">
-<div class="dd cur">
-<button aria-expanded="false" aria-haspopup="true" class="dd-btn" type="button">Programmes
-          <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" viewbox="0 0 24 24" width="12"><path d="M6 9l6 6 6-6"></path></svg></button>
-<div class="dd-menu">
-<a href="teenagers-building-circle">Teenagers Building Circle</a>
-<a href="madrasah">Madrasah</a>
-<a aria-current="page" href="academy">Academy</a>
-<a href="skills-school">Skills School</a>
-</div>
-</div>
-<a href="admissions">Admissions</a>
-<a href="about">About</a>
-<a href="success-stories">Success Stories</a>
-<a href="articles">Articles</a>
-<a href="journal">Journal</a>
-<a href="faq">FAQ</a>
-<a href="contact">Contact</a>
-<div class="dd dd-r">
-<button aria-expanded="false" aria-haspopup="true" class="dd-btn" type="button">Login
-          <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" viewbox="0 0 24 24" width="12"><path d="M6 9l6 6 6-6"></path></svg></button>
-<div class="dd-menu">
-<a href="academy-dashboard">Student login</a>
-<a href="academy-tutor">Mentor login</a>
-<a href="academy-admin">Admin login</a>
-</div>
-</div>
-<a class="h-btn h-btn-light h-nav-cta" href="enroll?programme=academy">Enroll Now</a>
-</div>
-    <button class="h-tog" id="navToggle" aria-label="Toggle menu" aria-expanded="false"><span></span><span></span></button>
-  </div>
-</nav>
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="lg" viewBox="0 0 377.21 459.6"><path d="M0.14 280.14c4.28,65.12 98.42,133.97 163.39,172.42 15.86,9.39 34.24,9.39 50.11,-0.01 52.97,-31.37 159.02,-102.63 163.43,-172.41l-376.92 0zm302.67 -162.41l74.4 105.8 0 -126.48c0,-20.52 -11.85,-38.03 -30.9,-45.66l-125.46 -50.22 81.96 116.56zm-228.42 0l82.79 -117.73 -126.49 51.28c-18.95,7.68 -30.7,25.13 -30.7,45.57l0 126.67 74.4 -105.8zm114.21 -8.75c35.22,0 63.77,28.55 63.77,63.77 0,35.22 -28.55,63.77 -63.77,63.77 -35.22,0 -63.77,-28.55 -63.77,-63.77 0,-35.22 28.55,-63.77 63.77,-63.77z"/></symbol>
+  <symbol id="go" viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="tick" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6z" fill="currentColor"/></symbol>
+  <symbol id="wa" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.7-5.2A8.5 8.5 0 1 1 21 11.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="ig" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path fill="currentColor" d="M18.24 2H21.5l-7.3 8.34L22.8 22h-6.73l-5.27-6.9L4.7 22H1.4l7.8-8.92L1 2h6.9l4.76 6.3L18.24 2zm-1.18 18h1.86L7.03 3.9H5.03L17.06 20z"/></symbol>
+  <symbol id="li" viewBox="0 0 24 24"><path fill="currentColor" d="M20.45 20.45h-3.56v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45z"/></symbol>
+</svg>
 
 <a class="home-fab" href="./" aria-label="Back to home">
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
   Home
 </a>
 
-<header class="hero">
-  <div class="wrap">
-    <div class="hero-grid">
-      <div class="hero-copy">
-        <h1>Crack your exams on the first attempt.</h1>
-        <p class="lead">Structured tutorials and timed practice for UTME, WAEC, NECO, and A-Levels (IJMB, JUPEB, and Cambridge), aligned to each exam's real format.</p>
-        <div class="hero-actions">
-          <a href="enroll?programme=academy" class="btn btn-ink lift">Start prep now</a>
-          <a href="placement?test=utme" class="btn btn-line lift">Take a UTME mock</a>
-          <a href="#courses" class="btn btn-line lift">See programmes</a>
-        </div>
-      </div>
-      <div class="hero-art"><svg viewBox="0 0 640 400" role="img" aria-label="Illustration of a computer-based test screen showing a multiple-choice question and a countdown timer.">
-        <rect width="640" height="400" fill="#E3F2FD"/>
-        <circle cx="560" cy="60" r="150" fill="#85CCFF" opacity=".28"/>
-        <circle cx="70" cy="360" r="110" fill="#85CCFF" opacity=".22"/>
-        <rect x="130" y="56" width="380" height="240" rx="18" fill="#062F4D"/>
-        <rect x="144" y="70" width="352" height="212" rx="10" fill="#fff"/>
-        <rect x="144" y="70" width="352" height="34" rx="10" fill="#F4F8FB"/><rect x="144" y="86" width="352" height="18" fill="#F4F8FB"/>
-        <text x="160" y="92" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#094570">Question 12</text>
-        <rect x="410" y="78" width="74" height="18" rx="9" fill="#094570"/>
-        <text x="447" y="91" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="600" fill="#85CCFF">01:42:10</text>
-        <rect x="160" y="120" width="300" height="8" rx="4" fill="#CFE3F3"/><rect x="160" y="136" width="220" height="8" rx="4" fill="#CFE3F3"/>
-        <rect x="160" y="162" width="320" height="22" rx="11" fill="#F4F8FB"/><circle cx="173" cy="173" r="7" fill="none" stroke="#094570" stroke-width="2"/><rect x="190" y="169" width="150" height="8" rx="4" fill="#CFE3F3"/>
-        <rect x="160" y="190" width="320" height="22" rx="11" fill="#85CCFF"/><circle cx="173" cy="201" r="7" fill="#094570"/><rect x="190" y="197" width="190" height="8" rx="4" fill="#094570" opacity=".55"/>
-        <rect x="160" y="218" width="320" height="22" rx="11" fill="#F4F8FB"/><circle cx="173" cy="229" r="7" fill="none" stroke="#094570" stroke-width="2"/><rect x="190" y="225" width="120" height="8" rx="4" fill="#CFE3F3"/>
-        <rect x="160" y="246" width="320" height="22" rx="11" fill="#F4F8FB"/><circle cx="173" cy="257" r="7" fill="none" stroke="#094570" stroke-width="2"/><rect x="190" y="253" width="170" height="8" rx="4" fill="#CFE3F3"/>
-        <rect x="290" y="296" width="60" height="26" fill="#062F4D"/>
-        <rect x="240" y="320" width="160" height="14" rx="7" fill="#062F4D"/>
-      </svg></div>
-    </div>
+<!-- ============ Hero ============ -->
+<header class="h-hero" id="top">
+  <div class="h-aura" aria-hidden="true"></div>
 
-    <div class="facts-wrap">
-      <div class="facts reveal">
-        <div class="fact"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><div><b>4</b><span>exam tracks</span></div></div>
-        <div class="fact"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><div><b>6 days</b><span>of classes a week</span></div></div>
-        <div class="fact"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M17 5.5a3.2 3.2 0 0 1 0 6"/><path d="M21.5 20c0-2.6-1.6-4.5-3.8-5.3"/></svg></span><div><b>1:1</b><span>institution-specific coaching</span></div></div>
-        <div class="fact"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 10v5M18 10v5"/></svg></span><div><b>&#8358;10,000</b><span>a month, any track</span></div></div>
-        <a href="enroll?programme=academy" class="btn btn-ink lift">Start prep now</a>
+  <nav class="h-nav" aria-label="Main">
+    <div class="h-pill">
+      <a class="h-brand" href="./"><svg width="20" height="25" aria-hidden="true"><use href="#lg"/></svg>Himaayah Schools</a>
+      <div class="h-links" id="navLinks">
+        <div class="dd">
+          <button type="button" class="dd-btn" aria-haspopup="true" aria-expanded="false">Programmes <svg width="11" height="11" aria-hidden="true"><use href="#chev"/></svg></button>
+          <div class="dd-menu">
+            <a href="programmes">All programmes</a>
+            <a href="teenagers-building-circle">Teenagers Building Circle</a>
+            <a href="madrasah">Madrasah</a>
+            <a href="academy" aria-current="page">Academy</a>
+            <a href="skills-school">Skills School</a>
+          </div>
+        </div>
+        <a href="admissions">Admissions</a>
+        <a href="about">About</a>
+        <a href="success-stories">Success Stories</a>
+<a href="articles">Articles</a>
+        <a href="library">E-Library</a>
+        <a href="journal">Journal</a>
+        <a href="faq">FAQ</a>
+        <a href="contact">Contact</a>
+        <div class="dd dd-r">
+          <button type="button" class="dd-btn" aria-haspopup="true" aria-expanded="false">Login <svg width="11" height="11" aria-hidden="true"><use href="#chev"/></svg></button>
+          <div class="dd-menu"><a href="academy-dashboard">Student login</a><a href="academy-tutor">Mentor login</a><a href="academy-admin">Admin login</a></div>
+        </div>
+        <a href="enroll?programme=academy" class="h-btn h-btn-light h-nav-cta">Enroll Now</a>
       </div>
+      <button class="h-tog" id="navToggle" aria-label="Toggle menu" aria-expanded="false"><span></span><span></span></button>
     </div>
+  </nav>
+
+  <div class="h-hero-in">
+    <a class="h-badge" href="#courses"><em>Academy</em>Four exam tracks, one daily rhythm<svg width="13" height="13" aria-hidden="true"><use href="#go"/></svg></a>
+    <h1><span>Crack your exams</span> <span>on the <mark class="hx-mark">first attempt</mark></span></h1>
+    <p class="h-lead">Structured tutorials and timed practice for UTME, WAEC, NECO, and A-Levels (IJMB, JUPEB, and Cambridge), aligned to each exam's real format.</p>
+
+    <div class="h-cta-row">
+      <a href="enroll?programme=academy" class="h-btn h-btn-dark"><svg width="15" height="15" aria-hidden="true"><use href="#spark"/></svg>Start prep now</a>
+      <a href="placement?test=utme" class="h-btn h-btn-white"><span class="h-av" aria-hidden="true"><svg width="12" height="15"><use href="#lg"/></svg></span>Take a UTME mock</a>
+    </div>
+    <div class="h-hero-links"><a class="h-scroll" href="#courses"><svg width="14" height="14" aria-hidden="true"><use href="#down"/></svg>See programmes</a></div>
+  </div>
+
+  <div class="hx-steps" aria-label="How it works">
+    <article class="hx-step hx-step-1">
+      <div class="hx-step-ui" aria-hidden="true">
+        <div class="h-ui-tabs"><span class="on">UTME</span><span>O-Levels</span><span>A-Levels</span></div>
+        <div class="h-ui-btn">Enroll now</div>
+      </div>
+      <p class="hx-step-k">Step 1:</p>
+      <p class="hx-step-t">Choose your <b>exam track</b>: UTME, O-Levels, A-Levels or Post-UTME.</p>
+    </article>
+    <article class="hx-step hx-step-2">
+      <div class="hx-step-ui" aria-hidden="true">
+        <div class="h-ui-msg"><i></i><span>Payment received. Welcome!</span></div>
+        <div class="h-ui-msg h-ui-msg-b"><i></i><span>Your login is in your email.</span></div>
+      </div>
+      <p class="hx-step-k">Step 2:</p>
+      <p class="hx-step-t">Enrol and pay online, and get your <b>login</b> by email.</p>
+    </article>
+    <article class="hx-step hx-step-3">
+      <div class="hx-step-ui" aria-hidden="true">
+        <div class="h-ui-bars"><i style="--h:48%"></i><i style="--h:55%"></i><i style="--h:52%"></i><i style="--h:57%"></i><i style="--h:63%"></i><i style="--h:66%"></i></div>
+      </div>
+      <p class="hx-step-k">Step 3:</p>
+      <p class="hx-step-t">Take daily mocks and <b>watch your scores climb.</b></p>
+    </article>
+  </div>
+
+  <figure class="h-hero-q">
+    <span class="h-hero-av" aria-hidden="true">H</span>
+    <figcaption class="h-hero-qk">Quick and easy to join</figcaption>
+    <blockquote>Everything was structured to make sure everyone puts in their all &mdash; from daily tasks to the reading club, to brainstorming sessions, to daily CBT quizzes. It sets the path.</blockquote>
+    <small>Hussainah &middot; 319 in UTME, 2026</small>
+  </figure>
+
+  <div class="h-exams ac-exams" aria-label="Exams we prepare students for">
+    <p>Exams we prepare students for</p>
+    <ul>
+      <li class="ac-ex"><img src="images/exams/jamb.jpg" alt="JAMB logo" height="46" loading="lazy" decoding="async"><span>UTME</span></li>
+      <li class="ac-ex"><img src="images/exams/waec.jpg" alt="WAEC logo" height="46" loading="lazy" decoding="async"><span>WAEC</span></li>
+      <li class="ac-ex"><img src="images/exams/neco.jpg" alt="NECO logo" height="46" loading="lazy" decoding="async"><span>NECO</span></li>
+      <li class="ac-ex-w">IJMB</li><li class="ac-ex-w">JUPEB</li><li class="ac-ex-w">Cambridge</li>
+    </ul>
   </div>
 </header>
 
-<section class="sec" id="courses">
-  <div class="wrap">
-    <div class="head reveal">
-      <h2>Four tracks, one exam-day standard.</h2>
+<!-- ============ Tracks ============ -->
+<section class="h-sec h-paper" id="courses">
+  <div class="h-wrap">
+    <div class="h-head h-head-c">
+      <h2><span>Four tracks, one exam-day standard.</span></h2>
       <p>Pick the exam ahead of you. Each track is built around its actual format.</p>
     </div>
-    <div class="tracks">
-      <article class="track reveal">
-        <div class="track-top">
-          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M7 9l2 2 4-4"/></svg></span>
-          <div class="tags"><span class="tag">CBT simulator</span><span class="tag">Live classes</span></div>
+    <div class="ac-tracks">
+      <article class="ac-track ac-utme">
+        <div class="ac-top"><span class="ac-logos"><img src="images/exams/jamb.jpg" alt="JAMB logo" height="84" loading="lazy" decoding="async"></span><small>Exam body: JAMB</small></div>
+        <div class="ac-body">
+          <div class="ac-tags"><span>CBT simulator</span><span>Live classes</span></div>
+          <h3>UTME (JAMB) Prep</h3>
+          <p>Full 4-subject JAMB combination.</p>
+          <div class="ac-foot"><div class="h-price"><b>&#8358;10,000</b>1 month access</div><a href="enroll?programme=academy&amp;plan=utme" class="h-btn h-btn-dark">Enroll &amp; get access<span class="h-go"><svg width="14" height="14" aria-hidden="true"><use href="#go"/></svg></span></a></div>
         </div>
-        <h3>UTME (JAMB) Prep</h3>
-        <p>Full 4-subject JAMB combination.</p>
-        <div class="track-foot"><div class="price"><b>₦10,000</b>1 month access</div><a href="enroll?programme=academy&amp;plan=utme" class="btn btn-ink lift">Enroll &amp; get access</a></div>
       </article>
-      <article class="track reveal delay-1">
-        <div class="track-top">
-          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="9" cy="8" r="1.5"/><circle cx="15" cy="8" r="1.5" fill="currentColor"/><circle cx="9" cy="13" r="1.5" fill="currentColor"/><circle cx="15" cy="13" r="1.5"/><path d="M8 18h8"/></svg></span>
-          <div class="tags"><span class="tag">Live classes</span><span class="tag">WAEC · NECO</span></div>
+      <article class="ac-track ac-ol">
+        <div class="ac-top"><span class="ac-logos"><img src="images/exams/waec.jpg" alt="WAEC logo" height="84" loading="lazy" decoding="async"><img src="images/exams/neco.jpg" alt="NECO logo" height="84" loading="lazy" decoding="async"></span><small>Exam bodies: WAEC and NECO</small></div>
+        <div class="ac-body">
+          <div class="ac-tags"><span>Live classes</span><span>WAEC · NECO</span></div>
+          <h3>O-Levels Prep</h3>
+          <p>Core WAEC/NECO subject combination.</p>
+          <div class="ac-foot"><div class="h-price"><b>&#8358;10,000</b>1 month access</div><a href="enroll?programme=academy&amp;plan=olevels" class="h-btn h-btn-dark">Enroll &amp; get access<span class="h-go"><svg width="14" height="14" aria-hidden="true"><use href="#go"/></svg></span></a></div>
         </div>
-        <h3>O-Levels Prep</h3>
-        <p>Core WAEC/NECO subject combination.</p>
-        <div class="track-foot"><div class="price"><b>₦10,000</b>1 month access</div><a href="enroll?programme=academy&amp;plan=olevels" class="btn btn-ink lift">Enroll &amp; get access</a></div>
       </article>
-      <article class="track reveal">
-        <div class="track-top">
-          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg></span>
-          <div class="tags"><span class="tag">Live classes</span><span class="tag">IJMB · JUPEB</span></div>
+      <article class="ac-track ac-al">
+        <div class="ac-top"><span class="ac-words"><b>IJMB</b><b>JUPEB</b><b>Cambridge</b></span><small>A-Level routes we prepare for</small></div>
+        <div class="ac-body">
+          <div class="ac-tags"><span>Live classes</span><span>IJMB · JUPEB</span></div>
+          <h3>A-Levels Prep</h3>
+          <p>IJMB, JUPEB, and Cambridge A-Level track.</p>
+          <div class="ac-foot"><div class="h-price"><b>&#8358;10,000</b>1 month access</div><a href="enroll?programme=academy&amp;plan=alevels" class="h-btn h-btn-dark">Enroll &amp; get access<span class="h-go"><svg width="14" height="14" aria-hidden="true"><use href="#go"/></svg></span></a></div>
         </div>
-        <h3>A-Levels Prep</h3>
-        <p>IJMB, JUPEB, and Cambridge A-Level track.</p>
-        <div class="track-foot"><div class="price"><b>₦10,000</b>1 month access</div><a href="enroll?programme=academy&amp;plan=alevels" class="btn btn-ink lift">Enroll &amp; get access</a></div>
       </article>
-      <article class="track reveal delay-1">
-        <div class="track-top">
-          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/></svg></span>
-          <div class="tags"><span class="tag">Live classes</span><span class="tag">Institution-specific</span></div>
+      <article class="ac-track ac-pu">
+        <div class="ac-top"><span class="ac-icon"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/></svg></span><small>University screening exams</small></div>
+        <div class="ac-body">
+          <div class="ac-tags"><span>Live classes</span><span>Institution-specific</span></div>
+          <h3>Post-UTME Masterclass</h3>
+          <p>Screening-exam practice, tailored to your institution.</p>
+          <div class="ac-foot"><div class="h-price"><b>&#8358;10,000</b>1 month access</div><a href="enroll?programme=academy&amp;plan=postutme" class="h-btn h-btn-dark">Enroll &amp; get access<span class="h-go"><svg width="14" height="14" aria-hidden="true"><use href="#go"/></svg></span></a></div>
         </div>
-        <h3>Post-UTME Masterclass</h3>
-        <p>Screening-exam practice, tailored to your institution.</p>
-        <div class="track-foot"><div class="price"><b>₦10,000</b>1 month access</div><a href="enroll?programme=academy&amp;plan=postutme" class="btn btn-ink lift">Enroll &amp; get access</a></div>
       </article>
+    </div>
+    <div class="ac-facts" aria-label="At a glance">
+      <div><b>4</b><span>exam tracks</span></div>
+      <div><b>6 days</b><span>of classes a week</span></div>
+      <div><b>1:1</b><span>institution-specific coaching</span></div>
+      <div><b>&#8358;10,000</b><span>a month, any track</span></div>
     </div>
   </div>
 </section>
 
-<section class="sec" id="what-you-get">
-  <div class="wrap">
-    <div class="head reveal">
-      <h2>What you get when you enrol.</h2>
-      <p>Beyond the classroom, four things built to get you exam-ready.</p>
+<!-- ============ Results ============ -->
+<section class="h-sec h-night" id="results">
+  <div class="h-wrap">
+    <div class="h-head h-head-split">
+      <div>
+        <h2><span>Results our students</span> <span class="h-soft">can point to.</span></h2>
+      </div>
+      <p>UTME figures are from our Academy programme.</p>
     </div>
-    <div class="perks">
-      <article class="perk reveal">
-        <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5"/></svg></div>
-        <h3>Expert-led sessions</h3>
-        <p>Lead sessions aligned with the updated UTME syllabus, taught by previous top scorers.</p>
-      </article>
-      <article class="perk reveal delay-1">
-        <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
-        <h3>Daily and weekly timed mocks</h3>
-        <p>Timed mock examinations every day and every week, so exam conditions feel familiar.</p>
-      </article>
-      <article class="perk reveal delay-2">
-        <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></svg></div>
-        <h3>Daily personal review</h3>
-        <p>A personal review session every day to go over your own performance.</p>
-      </article>
-      <article class="perk reveal delay-3">
-        <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M17 5.5a3.2 3.2 0 0 1 0 6"/><path d="M21.5 20c0-2.6-1.6-4.5-3.8-5.3"/></svg></div>
-        <h3>Personalised mentorship</h3>
-        <p>Exclusive, personalised mentorship from previous top scorers.</p>
-      </article>
-    </div>
-  </div>
-</section>
 
-<section class="sec">
-  <div class="wrap">
-    <div class="calbar-box reveal">
-      <div class="calbar-l">
-        <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h2M14 14h2M8 18h2"/></svg></span>
-        <div>
-          <h2>Plan around the exam dates.</h2>
-          <p>UTME, Post-UTME, WAEC, NECO, IJMB and JUPEB dates in one place, each marked as confirmed, expected or still to be announced.</p>
+    <div class="h-board">
+      <div class="h-board-bar"><span><svg width="11" height="14" aria-hidden="true"><use href="#lg"/></svg>Himaayah Academy</span><em>2026</em></div>
+      <div class="h-board-grid">
+        <div class="h-score">
+          <span class="h-score-k">UTME success rate</span>
+          <div class="h-ring h-ring-xl" style="--p:.9"><b data-count="90" data-suffix="%">90%</b></div>
+          <p><b>90%</b> of 2025 UTME writers now admitted into their desired course</p>
+        </div>
+        <div class="h-tiles">
+          <div class="h-tile"><div class="h-ring h-ring-s" style="--p:.98"><b>98%</b></div><div><b>scored 200+ in UTME</b><small>Of students in the programme</small></div></div>
+          <div class="h-tile"><div class="h-ring h-ring-s" style="--p:.8"><b>319</b></div><div><b>Hussainah</b><small>319 in UTME, 2026</small></div></div>
+          <div class="h-tile"><div class="h-ring h-ring-s" style="--p:.75"><b>299</b></div><div><b>Hafsah</b><small>299 in UTME &middot; Computer Science, UNILORIN</small></div></div>
+          <div class="h-tile"><div class="h-ring h-ring-s" style="--p:.73"><b>294</b></div><div><b>Ameenah</b><small>294 in UTME &middot; Law, EKSU</small></div></div>
+        </div>
+        <div class="h-story">
+          <span class="h-flag">Featured story</span>
+          <div>
+            <h3>From Sciences to Arts. First attempt.</h3>
+            <p>One of our students switched from a science combination to Arts and scored 294 in her first attempt at UTME, with no prior background in the new subjects. She is now a Law student at EKSU.</p>
+          </div>
+          <a href="success-stories" class="h-more h-more-light">Read more results <svg width="14" height="14" aria-hidden="true"><use href="#go"/></svg></a>
         </div>
       </div>
-      <a href="exam-calendars" class="btn btn-sky lift">View exam calendars</a>
     </div>
   </div>
 </section>
 
-<section class="sec" id="faq">
-  <div class="wrap">
-    <div class="head reveal">
-      <h2>Frequently asked questions.</h2>
+<!-- ============ What you get ============ -->
+<section class="h-sec h-paper" id="what-you-get">
+  <div class="h-wrap">
+    <div class="h-head h-head-c">
+      <h2><span>What you get when you enrol.</span></h2>
+      <p>Beyond the classroom, four things built to get you exam-ready.</p>
+    </div>
+    <div class="ac-perks">
+      <article class="ac-perk"><span class="ac-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5"/></svg></span><h3>Expert-led sessions</h3><p>Lead sessions aligned with the updated UTME syllabus, taught by previous top scorers.</p></article>
+      <article class="ac-perk"><span class="ac-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><h3>Daily and weekly timed mocks</h3><p>Timed mock examinations every day and every week, so exam conditions feel familiar.</p></article>
+      <article class="ac-perk"><span class="ac-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></svg></span><h3>Daily personal review</h3><p>A personal review session every day to go over your own performance.</p></article>
+      <article class="ac-perk"><span class="ac-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M17 5.5a3.2 3.2 0 0 1 0 6"/><path d="M21.5 20c0-2.6-1.6-4.5-3.8-5.3"/></svg></span><h3>Personalised mentorship</h3><p>Exclusive, personalised mentorship from previous top scorers.</p></article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Exam dates + class times ============ -->
+<section class="h-sec h-paper ac-plan" id="class-times">
+  <div class="h-wrap">
+    <div class="ac-band">
+      <div class="ac-band-l"><span class="ac-ic ac-ic-lg"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h2M14 14h2M8 18h2"/></svg></span>
+        <div><h2>Plan around the exam dates.</h2>
+        <p>UTME, Post-UTME, WAEC, NECO, IJMB and JUPEB dates in one place, each marked as confirmed, expected or still to be announced.</p></div></div>
+      <a href="exam-calendars" class="h-btn h-btn-dark">View exam calendars<span class="h-go"><svg width="14" height="14" aria-hidden="true"><use href="#go"/></svg></span></a>
+    </div>
+    <div class="h-head h-head-c ac-when-head">
+      <h2><span>When classes happen.</span></h2>
+      <p>There is no fixed timetable. Classes are set to suit the student.</p>
+    </div>
+    <div class="ac-when">
+      <div class="ac-when-card"><span class="ac-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><b>Six days a week</b><p>Live lessons six days a week, plus timed mocks and a personal review.</p></div>
+      <div class="ac-when-card"><span class="ac-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><b>Live, with recordings</b><p>Miss a class and you can watch it back.</p></div>
+      <div class="ac-when-card"><span class="ac-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><b>Times set with your tutor</b><p>After you enroll, your tutor contacts you and you agree the days and hour together, around school and family.</p></div>
+    </div>
+    <div class="h-center"><a href="placement?test=utme" class="h-btn h-btn-dark">Take the UTME placement test<span class="h-go"><svg width="14" height="14" aria-hidden="true"><use href="#go"/></svg></span></a></div>
+  </div>
+</section>
+
+<!-- ============ Voices ============ -->
+<section class="h-sec h-paper h-voices" aria-label="Testimonials">
+  <div class="h-wrap">
+    <div class="h-quotes">
+      <figure class="h-q h-q-tide">
+        <span class="h-q-n">294</span>
+        <blockquote>Alhamdulillah, Himaayah Academy is the best place I will recommend for anyone preparing for the next UTME.</blockquote>
+        <figcaption><b>Ameenah</b><small>294 in UTME &middot; Law, EKSU</small></figcaption>
+      </figure>
+      <figure class="h-q h-q-mist">
+        <span class="h-q-n">299</span>
+        <blockquote>At Himaayah Academy, I didn't just learn about academics &mdash; I learnt resilience, discipline, and how to manage my fears.</blockquote>
+        <figcaption><b>Hafsah</b><small>299 in UTME &middot; Computer Science, UNILORIN</small></figcaption>
+      </figure>
+      <figure class="h-q h-q-sand">
+        <span class="h-q-n">319</span>
+        <blockquote>Everything was structured to make sure everyone puts in their all &mdash; from daily tasks to the reading club, to brainstorming sessions, to daily CBT quizzes. It sets the path.</blockquote>
+        <figcaption><b>Hussainah</b><small>319 in UTME, 2026</small></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="h-sec h-paper" id="faq">
+  <div class="h-wrap h-faq-grid">
+    <div class="h-head">
+      <h2><span>Frequently asked questions.</span></h2>
       <p>Quick answers about how UTME prep works at Himaayah Academy.</p>
+      <a href="faq" class="h-btn h-btn-dark">See all questions<span class="h-go"><svg width="14" height="14" aria-hidden="true"><use href="#go"/></svg></span></a>
     </div>
-    <div class="faq reveal">
-      <details open><summary>How does payment work for UTME prep?<span class="plus"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></summary><p>UTME prep is paid monthly.</p></details>
-      <details><summary>Are the weekly mock exams compulsory?<span class="plus"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></summary><p>Yes. Weekly mocks are compulsory for every UTME student.</p></details>
-      <details><summary>Is joining the reading club compulsory?<span class="plus"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></summary><p>Yes. Every UTME student is required to join the reading club.</p></details>
-      <details><summary>What is the reading club?<span class="plus"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></summary><p>The reading club is where students set reading targets and stick with them, so steady reading becomes part of their routine.</p></details>
-      <details><summary>Are classes live or recorded?<span class="plus"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></summary><p>Classes are held live, and recordings are available if you miss a session or want to review one.</p></details>
+    <div class="h-faq">
+      <details open><summary>How does payment work for UTME prep?<svg width="14" height="14" aria-hidden="true"><use href="#chev"/></svg></summary><p>UTME prep is paid monthly.</p></details>
+      <details><summary>Are the weekly mock exams compulsory?<svg width="14" height="14" aria-hidden="true"><use href="#chev"/></svg></summary><p>Yes. Weekly mocks are compulsory for every UTME student.</p></details>
+      <details><summary>Is joining the reading club compulsory?<svg width="14" height="14" aria-hidden="true"><use href="#chev"/></svg></summary><p>Yes. Every UTME student is required to join the reading club.</p></details>
+      <details><summary>What is the reading club?<svg width="14" height="14" aria-hidden="true"><use href="#chev"/></svg></summary><p>The reading club is where students set reading targets and stick with them, so steady reading becomes part of their routine.</p></details>
+      <details><summary>Are classes live or recorded?<svg width="14" height="14" aria-hidden="true"><use href="#chev"/></svg></summary><p>Classes are held live, and recordings are available if you miss a session or want to review one.</p></details>
     </div>
   </div>
 </section>
 
-<section class="sec when" id="class-times"><div class="wrap">
-  <div class="head reveal"><h2>When classes happen.</h2><p>There is no fixed timetable. Classes are set to suit the student.</p><div class="acts acts-center when-acts"><a href="placement?test=utme" class="btn btn-ink lift">Take the UTME placement test</a></div></div>
-  <div class="when-grid reveal">
-    <div class="when-card"><span class="when-i"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><b>Six days a week</b><p>Live lessons six days a week, plus timed mocks and a personal review.</p></div>
-    <div class="when-card"><span class="when-i"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><b>Live, with recordings</b><p>Miss a class and you can watch it back.</p></div>
-    <div class="when-card"><span class="when-i"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><b>Times set with your tutor</b><p>After you enroll, your tutor contacts you and you agree the days and hour together, around school and family.</p></div>
-  </div>
-</div></section>
-
-<section class="sec res-strip-sec"><div class="wrap">
+<!-- ============ Guides ============ -->
+<section class="h-sec h-paper ac-guides"><div class="h-wrap">
   <div class="res-strip reveal"><a href="store#p-five-ways-to-ace-utme"><img src="resources/five-ways-to-ace-utme-cover.jpg" alt="Cover of Five Ways to Ace UTME" width="640" height="905" loading="lazy"></a>
     <div><span class="res-tag">₦3,000 guide</span><h3>Five Ways to Ace UTME</h3><p>What to study, how to use past questions, how to beat the CBT clock, with a 12-week plan and an exam-day checklist.</p></div>
     <a class="btn btn-ink" href="store#p-five-ways-to-ace-utme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Buy for ₦3,000</span></a></div>
@@ -255,15 +333,16 @@
     <a class="btn btn-ink" href="store#p-credit-in-every-paper"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Buy for ₦3,000</span></a></div>
 </div></section>
 
-<section class="sec">
-  <div class="wrap">
-    <div class="cta-box reveal">
-      <h2>See what the first attempt can look like.</h2>
-      <p>Read how Academy students scored in UTME, or start your prep today.</p>
-      <div class="acts">
-        <a href="enroll?programme=academy" class="btn btn-ink lift">Start prep now</a>
-        <a href="success-stories" class="btn btn-line lift">Read success stories</a>
-      </div>
+<!-- ============ Call to action ============ -->
+<section class="h-cta" aria-label="Get started">
+  <div class="h-cta-aura" aria-hidden="true"></div>
+  <div class="h-wrap">
+    <h2><span>See what the first attempt can look like.</span></h2>
+    <p>Read how Academy students scored in UTME, or start your prep today.</p>
+    <div class="h-acts h-acts-c">
+      <a href="enroll?programme=academy" class="h-btn h-btn-light">Start prep now<span class="h-go"><svg width="14" height="14" aria-hidden="true"><use href="#go"/></svg></span></a>
+      <a href="success-stories" class="h-btn h-btn-glass">Read success stories</a>
+      <a href="contact" class="h-btn h-btn-glass">Talk to us</a>
     </div>
   </div>
 </section>
@@ -272,12 +351,13 @@
   <div class="h-wrap">
     <div class="h-foot-top">
       <div class="h-foot-brand">
-        <a class="h-brand" href="./"><svg width="20" height="25" viewBox="0 0 377.21 459.6" aria-hidden="true"><path fill="currentColor" d="M0.14 280.14c4.28,65.12 98.42,133.97 163.39,172.42 15.86,9.39 34.24,9.39 50.11,-0.01 52.97,-31.37 159.02,-102.63 163.43,-172.41l-376.92 0zm302.67 -162.41l74.4 105.8 0 -126.48c0,-20.52 -11.85,-38.03 -30.9,-45.66l-125.46 -50.22 81.96 116.56zm-228.42 0l82.79 -117.73 -126.49 51.28c-18.95,7.68 -30.7,25.13 -30.7,45.57l0 126.67 74.4 -105.8zm114.21 -8.75c35.22,0 63.77,28.55 63.77,63.77 0,35.22 -28.55,63.77 -63.77,63.77 -35.22,0 -63.77,-28.55 -63.77,-63.77 0,-35.22 28.55,-63.77 63.77,-63.77z"/></svg>Himaayah Schools</a>
+        <a class="h-brand" href="./"><svg width="20" height="25" aria-hidden="true"><use href="#lg"/></svg>Himaayah Schools</a>
         <p>Raising the next generation with deen, knowledge, and purpose.</p>
-        <a href="enroll" class="h-btn h-btn-light">Enroll now<span class="h-go"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a>
+        <a href="enroll" class="h-btn h-btn-light">Enroll now<span class="h-go"><svg width="14" height="14" aria-hidden="true"><use href="#go"/></svg></span></a>
       </div>
       <div class="h-foot-cols">
         <div><h4>Programmes</h4>
+          <a href="programmes">All programmes</a>
           <a href="teenagers-building-circle">Teenagers Building Circle</a>
           <a href="madrasah">Madrasah</a>
           <a href="academy">Academy</a>
@@ -289,6 +369,7 @@
           <a href="about">About</a>
           <a href="about#anthem">Our anthem</a>
           <a href="articles">Articles</a>
+          <a href="library">E-Library</a>
           <a href="journal">Literary Journal</a>
           <a href="resources">Resources</a>
           <a href="dictionary">Student Dictionary</a>
@@ -305,70 +386,82 @@
           <a href="policies">Policies</a>
           <a href="enroll">Enroll</a>
           <a href="pay">Pay fees</a>
-          <a href="academy-dashboard">Student Login</a>
-          <a href="academy-tutor">Mentor Login</a>
         </div>
         <div><h4>Contact</h4>
           <a href="mailto:hello@himaayahschools.com">hello@himaayahschools.com</a>
           <a href="tel:+2348066043320">+234 806 604 3320</a>
           <a href="tel:+2347025842849">+234 702 584 2849</a>
+          <a href="tel:+2347047226487">+234 704 722 6487</a>
           <span>Ado-Ekiti, Nigeria</span>
         </div>
       </div>
     </div>
-    <div class="h-mark" aria-hidden="true"><span>Himaayah</span></div>
+    <div class="h-mark" id="mark" aria-hidden="true"><span>Himaayah</span></div>
     <div class="h-foot-bar">
       <span>© 2026 Himaayah Schools.</span>
-      <div class="h-social"><a href="https://instagram.com/himaayahschools" target="_blank" rel="noopener" aria-label="Himaayah Schools on Instagram"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor"/></svg></a><a href="https://x.com/himaayahschools" target="_blank" rel="noopener" aria-label="Himaayah Schools on X"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.24 2H21.5l-7.3 8.34L22.8 22h-6.73l-5.27-6.9L4.7 22H1.4l7.8-8.92L1 2h6.9l4.76 6.3L18.24 2zm-1.18 18h1.86L7.03 3.9H5.03L17.06 20z"/></svg></a><a href="https://ng.linkedin.com/company/himaaayah" target="_blank" rel="noopener" aria-label="Himaayah Schools on LinkedIn"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.45 20.45h-3.56v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45z"/></svg></a></div>
+      <div class="h-social">
+        <a href="https://instagram.com/himaayahschools" target="_blank" rel="noopener" aria-label="Himaayah Schools on Instagram"><svg width="15" height="15" aria-hidden="true"><use href="#ig"/></svg></a>
+        <a href="https://x.com/himaayahschools" target="_blank" rel="noopener" aria-label="Himaayah Schools on X"><svg width="13" height="13" aria-hidden="true"><use href="#x"/></svg></a>
+        <a href="https://ng.linkedin.com/company/himaaayah" target="_blank" rel="noopener" aria-label="Himaayah Schools on LinkedIn"><svg width="13" height="13" aria-hidden="true"><use href="#li"/></svg></a>
+      </div>
       <span>Ado-Ekiti, Nigeria</span>
     </div>
   </div>
 </footer>
 
+<div class="wa-widget" id="waWidget">
+  <div class="wa-menu" id="waMenu">
+    <a href="https://wa.me/2348066043320?text=Assalaamu%20alaykum.%20I%27d%20like%20to%20ask%20about%20Himaayah%20Schools." target="_blank" rel="noopener">Academy <small>+234 806 604 3320</small></a>
+    <a href="https://wa.me/2347025842849?text=Assalaamu%20alaykum.%20I%27d%20like%20to%20ask%20about%20Himaayah%20Schools." target="_blank" rel="noopener">Madrasah <small>+234 702 584 2849</small></a>
+    <a href="https://wa.me/2347047226487?text=Assalaamu%20alaykum.%20I%27d%20like%20to%20ask%20about%20Himaayah%20Schools." target="_blank" rel="noopener">General <small>+234 704 722 6487</small></a>
+  </div>
+  <button type="button" class="wa-fab" id="waBtn" aria-expanded="false" aria-controls="waMenu" aria-label="Chat with us on WhatsApp">
+    <svg width="20" height="20" aria-hidden="true"><use href="#wa"/></svg>
+    <span>Chat with us</span>
+  </button>
+</div>
+
 <script>
   const t = document.getElementById('navToggle'), l = document.getElementById('navLinks');
   t.addEventListener('click', () => { const o = l.classList.toggle('open'); t.setAttribute('aria-expanded', o); });
   document.querySelectorAll('.dd').forEach((dd) => {
-    const b = dd.querySelector('.dd-btn');
-    b.addEventListener('click', () => { const o = dd.classList.toggle('open'); b.setAttribute('aria-expanded', o); });
+    const ddb = dd.querySelector('.dd-btn');
+    ddb.addEventListener('click', () => { const o = dd.classList.toggle('open'); ddb.setAttribute('aria-expanded', o); });
   });
-  // Scroll reveal
-  (function () {
-    const items = document.querySelectorAll('.reveal');
-    if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const io = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; e.target.classList.add('in'); io.unobserve(e.target); }), { threshold: .15, rootMargin: '0px 0px -40px 0px' });
-      items.forEach((el) => io.observe(el));
-    } else { items.forEach((el) => el.classList.add('in')); }
-  })();
-</script>
+  const nav = document.querySelector('.h-nav');
+  const solid = () => nav.classList.toggle('h-solid', window.scrollY > 40);
+  solid(); window.addEventListener('scroll', solid, { passive: true });
 
-<div class="wa-widget" id="waWidget">
-  <div class="wa-menu" id="waMenu">
-    <a href="https://wa.me/2348066043320?text=Assalaamu%20alaykum.%20I%27d%20like%20to%20ask%20about%20Himaayah%20Schools." target="_blank" rel="noopener">Chat on WhatsApp <small>+234 806 604 3320</small></a>
-    <a href="https://wa.me/2347025842849?text=Assalaamu%20alaykum.%20I%27d%20like%20to%20ask%20about%20Himaayah%20Schools." target="_blank" rel="noopener">Chat on WhatsApp <small>+234 702 584 2849</small></a>
-  </div>
-  <button type="button" class="wa-fab" id="waBtn" aria-expanded="false" aria-controls="waMenu" aria-label="Chat with us on WhatsApp">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.7-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
-    <span>Chat with us</span>
-  </button>
-</div>
-<script>
+  // The footer wordmark: a soft spotlight follows the pointer
+  (function () {
+    const m = document.getElementById('mark');
+    if (!m) return;
+    m.addEventListener('pointermove', (e) => { const r = m.getBoundingClientRect(); m.style.setProperty('--sx', ((e.clientX - r.left) / r.width * 100) + '%'); });
+    m.addEventListener('pointerleave', () => m.style.removeProperty('--sx'));
+  })();
+
+  // Count-up on the success rate when it comes into view
+  (function () {
+    const el = document.querySelector('[data-count]');
+    if (!el || !('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ring = el.closest('.h-ring');
+    ring.classList.add('h-ring-wait');
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (!e.isIntersecting) return;
+      io.disconnect(); ring.classList.remove('h-ring-wait');
+      const end = +el.dataset.count, s = el.dataset.suffix || '', t0 = performance.now();
+      const tick = (n) => { const p = Math.min((n - t0) / 1300, 1); el.textContent = Math.round((1 - Math.pow(1 - p, 3)) * end) + s; if (p < 1) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }), { threshold: .4 });
+    io.observe(ring);
+  })();
+
+  // WhatsApp menu
   (function () {
     const w = document.getElementById('waWidget'), b = document.getElementById('waBtn');
     b.addEventListener('click', () => { const o = w.classList.toggle('open'); b.setAttribute('aria-expanded', o); });
     document.addEventListener('click', (e) => { if (!w.contains(e.target)) { w.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); } });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { w.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); b.focus(); } });
-  })();
-</script>
-<script>
-  // Glass nav turns solid after scrolling; the footer wordmark follows the pointer
-  (function () {
-    const nav = document.querySelector('.h-nav'), mark = document.querySelector('.h-mark');
-    if (nav) { const s = () => nav.classList.toggle('h-solid', scrollY > 40); s(); addEventListener('scroll', s, { passive: true }); }
-    if (mark) {
-      mark.addEventListener('pointermove', (e) => { const r = mark.getBoundingClientRect(); mark.style.setProperty('--sx', ((e.clientX - r.left) / r.width * 100) + '%'); });
-      mark.addEventListener('pointerleave', () => mark.style.removeProperty('--sx'));
-    }
   })();
 </script>
 </body>
