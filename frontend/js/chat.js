@@ -8,8 +8,10 @@
    On pages with the green "Chat with us" button, live chat is added to that menu and the Tawk bubble
    stays hidden until a chat is open or staff reply. On other pages the Tawk bubble shows normally. */
 (function () {
-  var PROPERTY_ID = '6adbb5ba40fa183474c62b87';
-  var WIDGET_EN = '1k5l3rp1h';
+  // Switched off 5 Dec 2026: Tawk.to answers 404 for this widget (embed.tawk.to/<property>/<widget>), so every page logged an error.
+  // To turn live chat back on, paste the current IDs from Tawk.to (Administration > Chat Widget > Direct Chat Link).
+  var PROPERTY_ID = '';           // was '6adbb5ba40fa183474c62b87'
+  var WIDGET_EN = '';             // was '1k5l3rp1h'
   var WIDGET_AR = '';            // optional; leave empty to use the English widget for both languages
 
   if (!PROPERTY_ID || !WIDGET_EN) return;

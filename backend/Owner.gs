@@ -28,6 +28,7 @@ function ownerSetup() {
   if (!t.rows.some(function (r) { return r.OwnerID; })) {
     const code = Utilities.getUuid().replace(/-/g, '').slice(0, 12).toUpperCase();
     append_(t, { OwnerID: 'OW-001', Name: 'Owner', AccessCode: code, Email: Session.getEffectiveUser().getEmail(), Active: 'TRUE' }, ['OwnerID', 'AccessCode']);
+    try { rs_mcAdd_('owner', 'OW-001'); } catch (e) { console.error(e); }   // asked to choose his own code on first sign-in (Resets.gs)
     msg = 'Owner dashboard ready.\n\nOpen https://www.himaayahschools.com/owner.html\nOwner ID: OW-001\nAccess code: ' + code + '\n\nChange the code after signing in (Account).';
   } else msg = 'The Owners tab already has a login. Add a row there for another owner.';
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { console.log(msg); }
@@ -55,10 +56,12 @@ function ownerFromRequest(p) {
     else if (a === 'ow_enrolconfirm') r = ow_enrolConfirm_(who, p);
     else if (a === 'ow_enrolreject') r = ow_enrolReject_(who, p);
     else if (a === 'ow_enquiry') r = ow_enquiry_(p);
+    else if (a === 'ow_setactive') r = dean_setActive_(who, p);   // mark a student as left, or bring them back (Dean.gs)
     else if (a === 'ow_password') r = acd_setCode_(au.t, au.row, p.newCode);
     else if (a !== 'ow_login') r = { ok: false, error: 'Unknown action.' };
     if (!r.ok) return r;
     const out = Object.assign(ow_payload_(au.row), { message: r.message || '' });
+    try { out.students = dean_students_(); } catch (e) { console.error(e); out.students = []; }
     try { out.salaries = sal_payload_(p); } catch (e) { console.error(e); out.salaries = null; }
     try { out.projection = typeof pj_payload_ === 'function' ? pj_payload_(out, out.salaries) : null; } catch (e) { console.error(e); out.projection = null; }
     return out;
@@ -183,12 +186,29 @@ function ow_payload_(me) {
     },
     months: months.map(function (m) { return { Month: m, Total: money[m].total, Card: money[m].card, ByProg: money[m].byProg }; }),
     enquiries: ow_enquiries_(), active: active, enrol: enr, overdue: overdue, referrals: ref, waitlist: wl, newsletter: nl, mail: mail, attention: attention,
+    sources: ow_sources_(),
     reports: typeof rp_status_ === 'function' ? rp_status_() : null,
     sponsors: typeof sp_summary_ === 'function' ? sp_summary_() : null,
     testimonials: typeof tm_summary_ === 'function' ? tm_summary_() : null,
     trials: typeof tr_summary_ === 'function' ? tr_summary_() : null,
     placement: typeof pt_summary_ === 'function' ? pt_summary_() : null
   };
+}
+
+/* ===== where enrolments come from (Enrolments tab, Source column; filled by js/source-track.js) ===== */
+function ow_sources_() {
+  const out = {}, month = today_().slice(0, 7);
+  let total = 0, tagged = 0;
+  ow_try_(EN_TAB).rows.forEach(function (r) {
+    if (!r.Ref || /^(rejected|cancelled)/i.test(String(r.Status || ''))) return;
+    const src = String(r.Source || '').trim() || 'Direct or not recorded';
+    const o = out[src] || (out[src] = { Source: src, Enquiries: 0, Paid: 0, ThisMonth: 0 });
+    o.Enquiries++; total++; if (String(r.Source || '').trim()) tagged++;
+    if (/^(confirmed|account created|card paid)/i.test(String(r.Status || ''))) o.Paid++;
+    if (iso_(r.Submitted).slice(0, 7) === month) o.ThisMonth++;
+  });
+  const list = Object.keys(out).map(function (k) { return out[k]; }).sort(function (a, b) { return b.Paid - a.Paid || b.Enquiries - a.Enquiries; }).slice(0, 25);
+  return { list: list, total: total, tagged: tagged };
 }
 
 /* ===== mark a referral payout as paid ===== */

@@ -36,8 +36,9 @@ function deanSetup() {
   if (!t.rows.some(function (r) { return r.DeanID; })) {
     const code = Utilities.getUuid().replace(/-/g, '').slice(0, 12).toUpperCase();
     append_(t, { DeanID: 'DN-001', Name: 'DSA', AccessCode: code, Email: '', Active: 'TRUE', Telegram: '1411831250' }, ['DeanID', 'AccessCode', 'Telegram']);
+    try { rs_mcAdd_('dean', 'DN-001'); } catch (e) { console.error(e); }   // he is asked to choose his own code the first time he signs in (Resets.gs)
     msg = 'Dean of Students panel ready.\n\nOpen https://www.himaayahschools.com/dean.html\nDean ID: DN-001\nAccess code: ' + code +
-      '\n\nNow type his email address in the Email column of the Deans tab, so he gets the emails. He should change the code in Account.';
+      '\n\nNow type his email address in the Email column of the Deans tab, so he gets the emails. On his first sign-in he is asked to choose his own code.';
   } else msg = 'The Deans tab already has a login. Add a row there for another person.';
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { console.log(msg); }
 }

@@ -253,3 +253,59 @@ test('results cannot be published while someone can still be writing a windowed 
   const env = windowWorld(10, '');
   assert.ok(env.run("ex_end_({ Start: ex_fmt_(ex_now_() - 10 * 3600000, true), Minutes: 45 })") > env.run('ex_now_()'));
 });
+
+/* ===== owner: students tab, mark as left, where enrolments come from, first-login code change ===== */
+const ocall = (env, p) => env.call('ownerFromRequest', Object.assign({ id: 'OW-001', code: 'owner-code-1' }, p));
+
+test('the Owner sees every student and can mark one as left and bring them back', () => {
+  const env = world();
+  const login = ocall(env, { action: 'ow_login' });
+  assert.equal(login.ok, true, JSON.stringify(login).slice(0, 200));
+  assert.ok(login.students.some((s) => s.StudentID === 'HM-0001' && s.Active === true));
+  const left = ocall(env, { action: 'ow_setactive', studentId: 'HM-0001', active: false, reason: 'Moved away' });
+  assert.equal(left.ok, true);
+  assert.equal(left.students.find((s) => s.StudentID === 'HM-0001').Active, false);
+  assert.ok(env.sheets['Status changes'].data.some((r) => r.includes('HM-0001') && r.includes('Marked as left') && r.includes('Owner')));
+  const back = ocall(env, { action: 'ow_setactive', studentId: 'HM-0001', active: true });
+  assert.equal(back.students.find((s) => s.StudentID === 'HM-0001').Active, true);
+  assert.equal(env.call('deanFromRequest', { id: 'DN-001', code: 'dean-code-1', action: 'ow_setactive', studentId: 'HM-0001', active: false }).ok, false);
+});
+
+test('an enrolment keeps where the visitor came from, and the Owner sees it by source', () => {
+  const env = world();
+  env.run("ss_().insertSheet('Enrolments')"); env.sheets.Enrolments.data = [env.run('EN_HEADERS')];
+  const base = { studentName: 'Maryam Bello', dob: '2015-01-01', gradeLevel: 'Primary 3', programme: 'Madrasah', plan: 'Madrasah — Idaadiyyah', kinName: 'Mr Bello', kinRelationship: 'Father', kinPhone: '08031234567', kinEmail: 'bello@example.com', payMethod: 'Bank transfer', periods: 1 };
+  assert.equal(env.call('enrolFromRequest', Object.assign({ ref: 'ENR-AAAA11', source: 'instagram / bio / dec-launch' }, base)).ok, true);
+  assert.equal(env.call('enrolFromRequest', Object.assign({ ref: 'ENR-BBBB22', studentName: 'Yusuf Bello', kinEmail: 'bello2@example.com' }, base, { studentName: 'Yusuf Bello', kinEmail: 'bello2@example.com' })).ok, true);
+  const head = env.sheets.Enrolments.data[0];
+  assert.ok(head.includes('Source'));
+  const row = env.sheets.Enrolments.data.find((r) => r.includes('ENR-AAAA11'));
+  assert.equal(row[head.indexOf('Source')], 'instagram / bio / dec-launch');
+  const s = ocall(env, { action: 'ow_login' }).sources;
+  assert.equal(s.total, 2); assert.equal(s.tagged, 1);
+  assert.ok(s.list.some((x) => x.Source === 'instagram / bio / dec-launch' && x.Enquiries === 1));
+  assert.ok(s.list.some((x) => /Direct/.test(x.Source)));
+});
+
+test('the source script remembers a tagged link and the enrol page sends it', () => {
+  const fs = require('fs'), path = require('path');
+  const js = fs.readFileSync(path.join(__dirname, '../frontend/js/source-track.js'), 'utf8');
+  const store = {};
+  const win = {}; const loc = { search: '?programme=academy&utm_source=Instagram&utm_medium=bio&utm_campaign=dec-launch' };
+  new Function('window', 'location', 'localStorage', 'document', 'URLSearchParams', 'URL', js)(win, loc, { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } }, { referrer: '' }, URLSearchParams, URL);
+  assert.equal(win.HSSource.get(), 'instagram / bio / dec-launch');
+  const win2 = {};   // a later visit without tags keeps the first tag
+  new Function('window', 'location', 'localStorage', 'document', 'URLSearchParams', 'URL', js)(win2, { search: '' }, { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } }, { referrer: 'https://google.com/' }, URLSearchParams, URL);
+  assert.equal(win2.HSSource.get(), 'instagram / bio / dec-launch');
+  assert.match(fs.readFileSync(path.join(__dirname, '../frontend/enroll.html'), 'utf8'), /source: \(window\.HSSource/);
+});
+
+test('a new Dean login is asked to choose his own code, and a month-start owner page shows last month instead of a percentage', () => {
+  const fs = require('fs'), path = require('path');
+  const dean = fs.readFileSync(path.join(__dirname, '../backend/Dean.gs'), 'utf8'), owner = fs.readFileSync(path.join(__dirname, '../frontend/owner.html'), 'utf8');
+  assert.match(dean, /rs_mcAdd_\('dean', 'DN-001'\)/);
+  assert.match(owner, /getDate\(\) <= 10\) return b \? 'last month: '/);
+  const env = world();
+  env.run("rs_mcAdd_('dean', 'DN-001')");
+  assert.equal(env.call('rs_mcCheck_', { kind: 'dean', id: 'DN-001', code: 'dean-code-1' }).mustChange, true);
+});

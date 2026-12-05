@@ -55,6 +55,7 @@ window.PORTAL_SHELL = {
 <script src="js/portal-help.js" defer></script>
 <script src="js/i18n.js"></script>
 <script src="js/cookie-notice.js" defer></script>
+<script src="js/source-track.js" defer></script>
 <!-- Vercel Analytics: counts visits once enabled in the Vercel dashboard -->
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
@@ -91,10 +92,14 @@ const short = (n) => { n = Number(n) || 0; return n >= 1e6 ? '₦' + (Math.round
 const fdate = (iso, t) => { if (!iso) return '–'; const d = new Date(iso); return isNaN(d) ? esc(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + (t && /T/.test(iso) ? ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''); };
 const mname = (m) => new Date(m + '-01T00:00').toLocaleDateString('en-GB', { month: 'short' });
 const plural = (n, w) => n + ' ' + (n === 1 ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : /(s|sh|ch|x)$/.test(w) ? w + 'es' : w + 's');
-const change = (a, b) => b ? (a >= b ? '+' : '') + Math.round(100 * (a - b) / b) + '% on last month' : a ? 'none last month' : '';
-const TABS = [['overview', 'Overview'], ['fees', 'Fees'], ['exams', 'Exam results'], ['placement', 'Placement tests'], ['referrals', 'Referrals'], ['pay', 'Staff pay'], ['projection', 'Projection'], ['sponsors', 'Sponsors'], ['stories', 'Stories'], ['growth', 'Growth'], ['reset', 'Reset code'], ['account', 'Account']];
+// In the first 10 days of a month a part-month is compared with a whole one, so a percentage only misleads: show last month's own figure instead.
+const change = (a, b, fmt) => {
+  if (new Date().getDate() <= 10) return b ? 'last month: ' + (fmt ? fmt(b) : b) : '';
+  return b ? (a >= b ? '+' : '') + Math.round(100 * (a - b) / b) + '% on last month' : a ? 'none last month' : '';
+};
+const TABS = [['overview', 'Overview'], ['fees', 'Fees'], ['students', 'Students'], ['exams', 'Exam results'], ['placement', 'Placement tests'], ['referrals', 'Referrals'], ['pay', 'Staff pay'], ['projection', 'Projection'], ['sponsors', 'Sponsors'], ['stories', 'Stories'], ['growth', 'Growth'], ['reset', 'Reset code'], ['account', 'Account']];
 let D = null;
-const S = { tab: 'overview', open: {}, month: '', exl: undefined, exd: null };
+const S = { tab: 'overview', open: {}, month: '', exl: undefined, exd: null, q: '', prog: '' };
 
 /* ---------- talking to the school server ---------- */
 const creds = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; } };
@@ -120,6 +125,7 @@ async function act(action, extra, btn) {
 
 /* ---------- small pieces ---------- */
 const tile = (b, s, warn, sub) => `<div class="tile${warn ? ' warn' : ''}"><b>${b}</b><span>${s}</span>${sub ? `<small class="ow-sub">${sub}</small>` : ''}</div>`;
+const tbl = (head, rows) => `<div class="acx-scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 const empty = (t) => `<p class="empty">${t}</p>`;
 const wa = (href, label) => href ? `<a class="btn btn-line btn-sm" href="${esc(href)}" target="_blank" rel="noopener">${label || 'WhatsApp'}</a>` : '';
 function moneyBars() {
@@ -150,7 +156,7 @@ function vOverview() {
     <article class="c w12"><h2>This month</h2>
       <div class="tiles acx-tiles6">
         ${tile(D.kpi.enrolMonth, 'new enrolments', false, change(k.enrolMonth, k.enrolLast))}
-        ${tile(naira(k.moneyMonth), 'fees collected', false, change(k.moneyMonth, k.moneyLast))}
+        ${tile(naira(k.moneyMonth), 'fees collected', false, change(k.moneyMonth, k.moneyLast, naira))}
         ${tile(k.active, 'active students', false, k.paidUp + ' paid up')}
         ${tile(k.overdue, 'fees overdue', k.overdue > 0, k.overdue ? naira(k.overdueAmount) + ' outstanding' : '')}
         ${tile(naira(k.referralDue), 'referral payouts due', k.referralDue > 0)}
@@ -270,9 +276,24 @@ function mailCard(m) {
     <div role="img" aria-label="${pct}% of today’s email allowance used" style="height:10px;border-radius:999px;background:#e3ecf3;overflow:hidden;margin:12px 0 4px"><i style="display:block;height:100%;width:${pct}%;background:${warn ? '#B42318' : '#094570'};border-radius:999px"></i></div>
     <p class="sub">Receipts, newsletters, reminders and monthly reports all share this allowance. It refills about 24 hours after it is used. Reports and newsletters that hit the limit wait and are sent automatically.</p></article>`;
 }
+function vStudents() {
+  const q = (S.q || '').trim().toLowerCase(), all = D.students || [];
+  const list = all.filter((s) => (!S.prog || s.Programme === S.prog) && (!q || (s.Name + ' ' + s.StudentID + ' ' + s.Plan + ' ' + s.Teacher + ' ' + s.Email).toLowerCase().includes(q))).slice(0, 80);
+  const progs = Array.from(new Set(all.map((s) => s.Programme)));
+  return `<div class="grid"><article class="c w12"><h2>Find a student</h2>
+    <div class="row3"><div><label class="fl" for="sq">Name, ID, teacher or email</label><input class="in" id="sq" data-input="q" value="${esc(S.q || '')}" autocomplete="off"></div>
+      <div><label class="fl" for="sp">Programme</label><select class="in" id="sp" data-change="prog"><option value="">All programmes</option>${progs.map((p) => `<option${p === S.prog ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></div></div>
+    <div id="slist">${studentRows(list, all.length)}</div></article></div>`;
+}
+const leaveBtn = (s) => s.Active === false ? `<button type="button" class="btn btn-line btn-sm" data-act="restore" data-id="${esc(s.StudentID)}" data-name="${esc(s.Name)}">Bring back</button>` : `<button type="button" class="btn btn-line btn-sm" data-act="left" data-id="${esc(s.StudentID)}" data-name="${esc(s.Name)}">Mark as left</button>`;
+function studentRows(list, total) {
+  if (!list.length) return empty('Nobody matches.');
+  return tbl(['Student', 'Programme', 'Teacher', 'Fees', 'Contact', ''], list.map((s) => `<tr><td><b>${esc(s.Name)}</b>${s.Active ? '' : ' <span class="pill p-wash">not active</span>'}<br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td>${esc(s.Programme)}<br><span class="sub">${esc(s.Plan)}${s.Level ? ' · ' + esc(s.Level) : ''}</span></td><td>${esc(s.Teacher || '–')}</td><td><span class="pill ${s.Status === 'Overdue' ? 'p-red' : s.Status === 'Due' ? 'p-sky' : 'p-ink'}">${esc(s.Status)}</span>${s.NextDue ? `<br><span class="sub">Next due ${fdate(s.NextDue)}</span>` : ''}</td><td>${esc(s.Email || '–')}</td><td>${wa(s.WhatsApp)} ${leaveBtn(s)}</td></tr>`)) + `<p class="sub">Showing ${list.length}${total > list.length ? ' of ' + total : ''}. Type to narrow the list.</p>`;
+}
 function vGrowth() {
   const n = D.newsletter, w = D.waitlist, r = D.reports;
   return `<div class="grid">
+    <article class="c w12"><h2>Where enrolments come from</h2>${D.sources && D.sources.list.length ? tbl(['Source', 'Enrolments started', 'Paid', 'This month'], D.sources.list.map((x) => `<tr><td><b>${esc(x.Source)}</b></td><td>${x.Enquiries}</td><td>${x.Paid}</td><td>${x.ThisMonth}</td></tr>`)) + `<p class="sub">${D.sources.tagged} of ${D.sources.total} enrolments carry a source. Share links with tags, for example <span translate="no">himaayahschools.com/enroll?utm_source=instagram&amp;utm_medium=bio&amp;utm_campaign=dec-launch</span>.</p>` : empty('No enrolments yet.')}</article>
     <article class="c w6"><h2>Newsletter</h2><div class="tiles">${tile(n.active, 'subscribers')}${tile(n.month, 'joined this month', false, change(n.month, n.last))}</div>
       <p class="sub">${n.lastCampaign ? 'Last sent: ' + esc(n.lastCampaign.Subject) + ' (' + fdate(n.lastCampaign.Date) + ')' : 'No newsletter sent yet.'}</p></article>
     ${mailCard(D.mail)}
@@ -416,7 +437,7 @@ function vExams() {
   return `<div class="grid"><article class="c w12"><h2>Exam results</h2><p class="sub">Open an exam to see every student's score, who passed, who missed it, and what is still waiting to be marked.</p>
     ${L.length ? xtbl(['Exam', 'Starts', 'Sat', 'To mark', 'State', ''], L.map((e) => `<tr><td><b>${esc(e.Title)}</b><br><span class="sub">${esc(e.Level)} · ${esc(e.Kind)}</span></td><td>${fdate(e.Start, 1)}</td><td>${e.Sat} of ${e.Students}</td><td>${e.ToMark ? `<span class="pill p-red">${e.ToMark}</span>` : '–'}</td><td><span class="pill ${e.State === 'Live' ? 'p-sky' : 'p-ink'}">${esc(e.State)}</span></td><td><button type="button" class="btn btn-ink btn-sm" data-act="exam" data-id="${esc(e.ExamID)}">View results</button></td></tr>`)) : empty('No exams yet.')}</article></div>`;
 }
-const VIEWS = { exams: vExams, overview: vOverview, fees: vFees, placement: vPlacementTab, stories: vStories, referrals: vReferrals, pay: vPay, projection: vProjection, sponsors: vSponsors, growth: vGrowth, reset: () => ResetPanel.view(), account: vAccount };
+const VIEWS = { exams: vExams, students: vStudents, overview: vOverview, fees: vFees, placement: vPlacementTab, stories: vStories, referrals: vReferrals, pay: vPay, projection: vProjection, sponsors: vSponsors, growth: vGrowth, reset: () => ResetPanel.view(), account: vAccount };
 function render() {
   document.querySelectorAll('details[data-k]').forEach((x) => { S.open[x.dataset.k] = x.open; });
   const k = D.kpi;
@@ -437,6 +458,14 @@ app.addEventListener('click', async (e) => {
   if (a === 'tab') { S.tab = b.dataset.t; render(); window.scrollTo(0, 0); if (S.tab === 'exams' && S.exl === undefined) loadExams(); }
   else if (a === 'exam') openExam(b.dataset.id);
   else if (a === 'exams-back') { S.exd = null; render(); }
+  else if (a === 'left') {
+    const why = prompt('Mark ' + b.dataset.name + ' as left? Their login will be closed and they will stop appearing under overdue fees. You can bring them back later.\n\nReason (optional, kept in the Status changes tab):'); if (why === null) return;
+    act('ow_setactive', { studentId: b.dataset.id, active: false, reason: why }, b);
+  }
+  else if (a === 'restore') {
+    if (!confirm('Bring ' + b.dataset.name + ' back as an active student?')) return;
+    act('ow_setactive', { studentId: b.dataset.id, active: true, reason: 'Restored' }, b);
+  }
   else if (a === 'resit') {
     const hrs = prompt('Allow ' + b.dataset.name + ' to sit this exam again.\n\nHow many hours do they have to begin? (1 to 168)', '4'); if (hrs === null) return;
     const mins = prompt('How many minutes will they have once they press Start?', b.dataset.min); if (mins === null) return;
@@ -463,8 +492,15 @@ app.addEventListener('click', async (e) => {
   else if (a === 'copy') { try { await navigator.clipboard.writeText(b.dataset.v); toast('Account number copied.'); } catch (x) { toast(b.dataset.v); } }
 });
 app.addEventListener('change', (e) => {
+  const pg = e.target.closest('[data-change=prog]'); if (pg) { S.prog = pg.value; render(); return; }
   const el = e.target.closest('[data-change=salmonth]'); if (el) { S.month = el.value; act('ow_login', {}); return; }
   const q = e.target.closest('[data-change=enquiry]'); if (q) act('ow_enquiry', { row: q.dataset.row, time: q.dataset.time, status: q.value });
+});
+app.addEventListener('input', (e) => {
+  const q = e.target.closest('[data-input=q]'); if (!q) return;
+  S.q = q.value; const all = D.students || [], t = S.q.trim().toLowerCase();
+  const list = all.filter((s) => (!S.prog || s.Programme === S.prog) && (!t || (s.Name + ' ' + s.StudentID + ' ' + s.Plan + ' ' + s.Teacher + ' ' + s.Email).toLowerCase().includes(t))).slice(0, 80);
+  $('slist').innerHTML = studentRows(list, all.length);
 });
 app.addEventListener('submit', (e) => {
   e.preventDefault();
