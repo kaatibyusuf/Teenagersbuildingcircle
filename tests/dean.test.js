@@ -311,6 +311,19 @@ test('a question bank gives each student a different fixed set, scored out of th
   assert.equal(env.run("ex_drawn_({ Draw: 0, ExamID: 'X' }, ex_questions_('EXW'), 'HM-0001').length"), 10);
 });
 
+test('a student can save a profile photo, and teachers see it with the exam camera photos', () => {
+  const env = windowWorld(10, '');
+  const jpg = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  const ph = (act, extra) => env.call('photoRequest', Object.assign({ action: act, id: 'HM-0001', code: 'child-code-1', programme: 'madrasah' }, extra || {}));
+  assert.equal(ph('photo_get').photo, '');
+  assert.equal(ph('photo_set', { photo: 'data:text/html;base64,AAAA' }).ok, false);
+  assert.equal(ph('photo_set', { photo: jpg }).ok, true);
+  assert.equal(ph('photo_get').photo, jpg);
+  assert.equal(env.call('photoRequest', { action: 'photo_get', id: 'HM-0001', code: 'wrong', programme: 'madrasah' }).ok, false);
+  assert.equal(env.run("ph_photoOf_('HM-0001')"), jpg);
+  assert.equal(ph('photo_clear').ok, true); assert.equal(ph('photo_get').photo, '');
+});
+
 test('staff see the warning count, and the Dean still sees no scores', () => {
   const env = examWorld();
   const sh = env.sheets.ExamSittings; env.run("ex_table_('ExamSittings')"); const hh = env.sheets.ExamSittings.data[0];

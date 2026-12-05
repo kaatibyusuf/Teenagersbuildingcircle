@@ -452,7 +452,7 @@ function ex_tSnaps_(me, p) {
   const e = ex_tExamFor_(me, p.examId), sid = key_(p.studentId);
   const s = ex_tStudents_(me, e).filter(function (r) { return key_(r.StudentID) === sid; })[0];
   if (!s) ex_fail_('That student was not found.');
-  return { ok: true, snaps: ex_table_('ExamSnaps').rows.filter(function (r) { return key_(r.ExamID) === key_(e.ExamID) && key_(r.StudentID) === sid; })
+  return { ok: true, profile: ph_photoOf_(s.StudentID), snaps: ex_table_('ExamSnaps').rows.filter(function (r) { return key_(r.ExamID) === key_(e.ExamID) && key_(r.StudentID) === sid; })
     .map(function (r) { return { At: String(r.At || ''), Img: String(r.Img || '') }; }) };
 }
 

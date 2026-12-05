@@ -22,7 +22,7 @@
 (function () {
   'use strict';
   var cfg = window.PORTAL_SHELL;
-  if (!cfg) return;
+  if (!cfg || cfg.off) return;
   var de = document.documentElement, built = false, side, bar, pop, scrim, navEls = [], timer = null;
 
   var MARK = 'M0.14 280.14c4.28,65.12 98.42,133.97 163.39,172.42 15.86,9.39 34.24,9.39 50.11,-0.01 52.97,-31.37 159.02,-102.63 163.43,-172.41l-376.92 0zm302.67 -162.41l74.4 105.8 0 -126.48c0,-20.52 -11.85,-38.03 -30.9,-45.66l-125.46 -50.22 81.96 116.56zm-228.42 0l82.79 -117.73 -126.49 51.28c-18.95,7.68 -30.7,25.13 -30.7,45.57l0 126.67 74.4 -105.8zm114.21 -8.75c35.22,0 63.77,28.55 63.77,63.77 0,35.22 -28.55,63.77 -63.77,63.77 -35.22,0 -63.77,-28.55 -63.77,-63.77 0,-35.22 28.55,-63.77 63.77,-63.77z';
@@ -162,7 +162,8 @@
   function refreshUser(d) {
     var s = (d && d.student) || {}, name = String(s.Name || '').trim() || 'Student';
     var parts = name.split(/\s+/), ini = (parts[0][0] || '') + (parts.length > 1 ? parts[parts.length - 1][0] : '');
-    $('psAv').textContent = ini.toUpperCase(); $('psNm').textContent = name;
+    var av = $('psAv'); av.textContent = ini.toUpperCase(); av.removeAttribute('data-ini'); av.classList.remove('has-photo'); av.style.backgroundImage = ''; $('psNm').textContent = name;
+    if (window.StudentPhoto) { StudentPhoto.attach(av); if (!refreshUser.loaded) { refreshUser.loaded = true; StudentPhoto.load(); } else StudentPhoto.paint(); }
     var wa = document.querySelector('.greet a[href*="wa.me"]'), link = $('psHelp').querySelector('a');
     if (wa && safeUrl(wa.href)) { link.href = wa.href; link.hidden = false; } else link.hidden = true;
     var n = document.querySelectorAll('#app .remind a').length, em = $('psBell').querySelector('em');
@@ -184,6 +185,7 @@
     } else {
       var s = (d && d.student) || {};
       if (s.StudentID) pop.appendChild(el('p', { text: String(s.StudentID) }));
+      if (window.StudentPhoto) pop.appendChild(el('button', { type: 'button', text: 'Change photo', onclick: function () { pop.hidden = true; StudentPhoto.choose(); } }));
       if ($('account')) pop.appendChild(el('button', { type: 'button', text: 'Change access code', onclick: function () { pop.hidden = true; scrollTo($('account')); } }));
       pop.appendChild(el('a', { href: 'my-card', text: 'My cards' }));
       pop.appendChild(el('a', { href: './', text: 'Himaayah home' }));

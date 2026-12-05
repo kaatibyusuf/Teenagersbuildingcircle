@@ -143,7 +143,34 @@
     var side = el('aside', { 'class': 'sf-side', id: 'sfSide' }, [logo, navEl, help]);
     var veil = el('div', { 'class': 'sf-veil', id: 'sfVeil', hidden: '' }); veil.addEventListener('click', function () { side.classList.remove('open'); veil.hidden = true; });
     var menu = el('button', { 'class': 'sf-menu', type: 'button', 'aria-label': 'Menu' }, [svg('M4 7h16M4 12h16M4 17h16', 24)]); menu.addEventListener('click', function () { side.classList.add('open'); veil.hidden = false; });
-    var user = el('div', { 'class': 'sf-user' }, [el('span', { 'class': 'sf-av', text: String(s.Name || '?').trim().charAt(0).toUpperCase() }), el('div', {}, [el('b', { text: s.Name || '' }), el('small', { text: [s.StudentID, s.Level].filter(Boolean).join(' · ') })]), out]);
+    /* the bell: reminders, the latest announcements and the latest results, with a count of what is new since it was last opened */
+    var items = [];
+    [].forEach.call(remind ? remind.querySelectorAll('a') : [], function (a) { var tx = (a.firstChild ? a.firstChild.textContent : a.textContent).replace(/\s+/g, ' ').trim(); items.push({ k: 'r:' + tx, t: tx, go: function () { a.click(); } }); });
+    (d.announcements || []).slice(0, 3).forEach(function (a) { items.push({ k: 'a:' + (a.Date || '') + (a.Title || ''), t: 'Announcement: ' + (a.Title || ''), go: function () { show('news'); } }); });
+    (d.results || []).slice(-3).reverse().forEach(function (r) { items.push({ k: 'x:' + (r.Date || '') + (r.Subject || '') + r.Score, t: 'Result: ' + (r.Subject || r.Type || 'Test') + ' ' + r.Score + '/' + r.OutOf, go: function () { show('exams'); } }); });
+    var seenKey = 'hs-bell-' + String(s.StudentID || ''), seen = [];
+    try { seen = JSON.parse(localStorage.getItem(seenKey) || '[]'); } catch (e) { seen = []; }
+    var fresh = items.filter(function (x) { return seen.indexOf(x.k) < 0; }).length;
+    var bell = el('button', { 'class': 'sf-bell', type: 'button', 'aria-label': fresh ? fresh + ' new notifications' : 'Notifications', 'aria-haspopup': 'true' }, [svg(IC.bell, 22), fresh ? el('em', { text: String(fresh) }) : null]);
+    var pop = el('div', { 'class': 'sf-pop', hidden: '', role: 'menu' });
+    function fillPop() {
+      pop.textContent = ''; pop.appendChild(el('h4', { text: 'Notifications' }));
+      if (!items.length) pop.appendChild(el('p', { 'class': 'sf-sub', text: 'Nothing new. You are all caught up.' }));
+      items.slice(0, 8).forEach(function (x) {
+        var b = el('button', { type: 'button', role: 'menuitem', 'class': seen.indexOf(x.k) < 0 ? 'new' : '', text: x.t }); b.addEventListener('click', function () { pop.hidden = true; x.go(); }); pop.appendChild(b);
+      });
+    }
+    bell.addEventListener('click', function (e) {
+      e.stopPropagation(); if (!pop.hidden) { pop.hidden = true; return; }
+      fillPop(); pop.hidden = false;
+      seen = items.map(function (x) { return x.k; }); try { localStorage.setItem(seenKey, JSON.stringify(seen.slice(-60))); } catch (er) {}
+      var em = bell.querySelector('em'); if (em) em.remove(); bell.setAttribute('aria-label', 'Notifications');
+    });
+    document.addEventListener('click', function (e) { if (!pop.hidden && !pop.contains(e.target)) pop.hidden = true; });
+    var av = el('button', { 'class': 'sf-av', type: 'button', title: 'Change your photo', 'aria-label': 'Change your profile photo', text: String(s.Name || '?').trim().charAt(0).toUpperCase() });
+    av.addEventListener('click', function () { if (window.StudentPhoto) StudentPhoto.choose(); });
+    if (window.StudentPhoto) { StudentPhoto.attach(av); StudentPhoto.load(); }
+    var user = el('div', { 'class': 'sf-user' }, [el('span', { 'class': 'sf-bw' }, [bell, pop]), av, el('div', {}, [el('b', { text: s.Name || '' }), el('small', { text: [s.StudentID, s.Level].filter(Boolean).join(' · ') })]), out]);
     var top = el('header', { 'class': 'sf-top' }, [menu, el('span', { 'class': 'sf-title', id: 'sfTitle' }), user]);
     var tabs = el('nav', { 'class': 'sf-tabs', 'aria-label': 'Quick links' }); PAGES.filter(function (p) { return p.tab; }).forEach(function (p) { tabs.appendChild(navLink(p, 'sf-tab')); });
     var main = el('main', { 'class': 'sf-main' }, [top, el('div', { 'class': 'sf-wrap' }, PAGES.map(function (p) { return pages[p.id]; }).concat([foot]))]);

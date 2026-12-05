@@ -323,6 +323,7 @@ function doPost(e) {
     if (p.action === 'waChat') return json_(waChatFromRequest(p));                      // WhatsApp assistant (WhatsApp.gs)
     if (p.action === 'cardPayment') return json_(cardPaymentFromRequest(p));             // Bachs card payments from the website (CardPayments.gs)
     if (/^adm_/.test(String(p.action || ''))) return json_(admissionsFromRequest(p));       // admissions tracker (Admissions.gs)
+    if (/^photo_/.test(String(p.action || ''))) return json_(photoRequest(p));           // student profile photos (Photos.gs)
     if (/^ha_/.test(String(p.action || ''))) return json_(haarisFromRequest(p));            // Haaris account help and Telegram linking (Haaris.gs)
     if (/^par_/.test(String(p.action || ''))) return json_(parentsFromRequest(p));         // parent view (Parents.gs)
     if (/^grp_/.test(String(p.action || ''))) return json_(groupsFromRequest(p));          // class groups (Groups.gs)
