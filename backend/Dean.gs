@@ -186,12 +186,13 @@ function exam_panel_(person, a, p) {
       if (!owner) {   // the Dean sees attendance and can allow a resit, but never scores, grades or marks
         return { ok: true, exam: d.exam, students: d.students.map(function (s) {
           const st = ['Absent', 'Resit allowed', 'Not yet'].indexOf(s.Status) >= 0 ? s.Status : 'Sat';
-          return { StudentID: s.StudentID, Name: s.Name, Level: s.Level, Status: st, Submitted: !!s.Submitted }; }) };
+          return { StudentID: s.StudentID, Name: s.Name, Level: s.Level, Status: st, Submitted: !!s.Submitted, Strikes: s.Strikes, Auto: !!s.Auto, Flags: s.Flags }; }) };
       }
       return { ok: true, exam: d.exam, totals: d.totals, students: d.students.map(function (s) {
         return { StudentID: s.StudentID, Name: s.Name, Level: s.Level, Status: s.Status, Submitted: !!s.Submitted, Complete: !!s.Complete, Percent: s.Percent, Grade: s.Grade,
-          Mcq: s.Mcq, Written: s.Written, Oral: s.Oral, Started: s.Started }; }) };
+          Mcq: s.Mcq, Written: s.Written, Oral: s.Oral, Started: s.Started, Strikes: s.Strikes, Auto: !!s.Auto, Flags: s.Flags }; }) };
     }
+    if (a === 'examsnaps') { if (!owner) return { ok: false, error: 'Unknown action.' }; return ex_tSnaps_(me, p); }
     if (a !== 'examgrant') return { ok: false, error: 'Unknown action.' };
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {

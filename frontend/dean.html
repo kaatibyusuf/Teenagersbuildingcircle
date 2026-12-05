@@ -205,6 +205,7 @@ async function openExam(id) {
   catch (e) { toast('Could not reach the school server. Please try again.', true); }
 }
 const xscore = (s) => s.Submitted && s.Complete ? `<b>${Math.round(s.Percent)}%</b> · ${esc(s.Grade)}` : s.Submitted ? '<span class="sub">Not fully marked</span>' : '–';
+const xflag = (s) => !s.Strikes ? '' : ` <span class="pill p-red" title="${esc((s.Flags||[]).map((f) => f.t + ' ' + f.k).join(', '))}">${s.Auto ? 'Auto-submitted · ' : ''}${s.Strikes} warning${s.Strikes === 1 ? '' : 's'}</span>`;
 const xpart = (v, on) => on ? (v == null || v === '' ? '–' : esc(v)) : '–';
 function vExams() {
   if (S.exl === undefined || S.exl === 'loading') return `<article class="c w12">${empty('Loading the exams…')}</article>`;
@@ -215,7 +216,7 @@ function vExams() {
     return `<div class="grid"><article class="c w12"><button class="btn btn-line btn-sm" type="button" data-act="exams-back">← All exams</button>
       <h2 style="margin-top:12px">${esc(x.Title)}</h2><p class="sub">${esc(x.Level)} · ${fdate(x.Start, 1)} · ${x.Minutes} minutes · <span class="pill ${live ? 'p-sky' : 'p-ink'}">${esc(x.State)}</span></p>
       <p class="sub">A student marked Absent can be given a resit while the exam is Live.</p>
-      ${rows.length ? xtbl(['Student', 'Status', ''], sorted.map((s) => `<tr><td><b>${esc(s.Name)}</b><br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td><span class="pill ${EXS[s.Status] || 'p-wash'}">${esc(s.Status)}</span></td><td>${can(s) ? `<button type="button" class="btn btn-ink btn-sm" data-act="resit" data-id="${esc(x.ExamID)}" data-sid="${esc(s.StudentID)}" data-name="${esc(s.Name)}" data-min="${x.Minutes}">${s.Status === 'Absent' ? 'Allow resit' : 'Extend resit'}</button>` : ''}</td></tr>`)) : empty('No students are assigned to this exam.')}</article></div>`;
+      ${rows.length ? xtbl(['Student', 'Status', ''], sorted.map((s) => `<tr><td><b>${esc(s.Name)}</b><br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td><span class="pill ${EXS[s.Status] || 'p-wash'}">${esc(s.Status)}</span>${xflag(s)}</td><td>${can(s) ? `<button type="button" class="btn btn-ink btn-sm" data-act="resit" data-id="${esc(x.ExamID)}" data-sid="${esc(s.StudentID)}" data-name="${esc(s.Name)}" data-min="${x.Minutes}">${s.Status === 'Absent' ? 'Allow resit' : 'Extend resit'}</button>` : ''}</td></tr>`)) : empty('No students are assigned to this exam.')}</article></div>`;
   }
   const L = S.exl;
   return `<div class="grid"><article class="c w12"><h2>Exams</h2><p class="sub">See who sat each exam and who missed it, and allow a resit. Scores are seen by the owner only.</p>

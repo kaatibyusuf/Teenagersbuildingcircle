@@ -1,0 +1,8 @@
+Add exam proctoring: activity monitoring, one device, optional camera
+
+- Exams open full screen; leaving the tab, app or full screen gives a warning, and the third submits the exam automatically
+- Copy, cut, paste and right-click blocked and logged; reloads logged
+- One device at a time per sitting
+- Optional per-exam camera: student must allow it, a small photo is saved every few minutes, turning it off counts as leaving
+- Warning counts and camera photos shown to teachers and the Owner; Dean sees warnings only, never scores
+- New ExamSittings columns and ExamSnaps tab are created automatically

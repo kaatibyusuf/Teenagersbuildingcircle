@@ -157,6 +157,7 @@ function vEdit() {
       <div><label class="fl">Oral / recitation marks (0 for none)</label><input class="in" type="number" min="0" max="100" data-e="OralMarks" value="${esc(e.OralMarks)}"${dis}></div>
       <div class="full"><label class="fl">Instructions for students</label><textarea class="in" data-e="Instructions">${esc(e.Instructions)}</textarea></div>
       <div class="full"><label><input type="checkbox" data-e="Shuffle"${e.Shuffle ? ' checked' : ''}${dis}> Shuffle the questions and options for each student</label></div>
+      <div class="full"><label><input type="checkbox" data-e="Camera"${e.Camera ? ' checked' : ''}${dis}> Camera on (recommended). The student must allow it, and a small photo is saved every few minutes for you to review. Turning the camera off counts as leaving the exam.</label></div>
       <div class="full"><label><input type="checkbox" data-e="Instant"${e.Instant ? ' checked' : ''}> Show each student their score the moment they submit (and add it to their report card, without waiting for you to publish)</label></div>
     </div></div>
     <div class="panel"><h2>Questions <span class="sub">&middot; ${S.qs.length} question${S.qs.length === 1 ? '' : 's'}, ${total} marks in total${Number(e.OralMarks) ? ' (including oral)' : ''}</span></h2>
@@ -177,7 +178,7 @@ function vQ(q, i, dis) {
 }
 function payload() {
   const e = S.ex;
-  return { exam: { ExamID: e.ExamID || '', Title: e.Title, Subject: e.Subject, Level: e.Level, Start: e.Start, Minutes: Number(e.Minutes), PassMark: Number(e.PassMark), OralMarks: Number(e.OralMarks) || 0, Instructions: e.Instructions, Shuffle: !!e.Shuffle, Kind: e.Kind || '', Term: e.Term || '', Instant: !!e.Instant, Window: e.Window === '' || e.Window == null ? 24 : Number(e.Window) },
+  return { exam: { ExamID: e.ExamID || '', Title: e.Title, Subject: e.Subject, Level: e.Level, Start: e.Start, Minutes: Number(e.Minutes), PassMark: Number(e.PassMark), OralMarks: Number(e.OralMarks) || 0, Instructions: e.Instructions, Shuffle: !!e.Shuffle, Kind: e.Kind || '', Term: e.Term || '', Instant: !!e.Instant, Camera: !!e.Camera, Window: e.Window === '' || e.Window == null ? 24 : Number(e.Window) },
     questions: S.locked ? undefined : S.qs.map((q) => Object.assign({}, q, { marks: Number(q.marks) })) };
 }
 async function saveExam(live, btn) {
@@ -189,6 +190,14 @@ async function saveExam(live, btn) {
 }
 
 /* ---------- one exam ---------- */
+const xflag = (s) => !s.Strikes ? '' : ` <span class="pill p-red" title="${esc((s.Flags||[]).map((f) => f.t + ' ' + f.k).join(', '))}">${s.Auto ? 'Auto-submitted · ' : ''}${s.Strikes} warning${s.Strikes === 1 ? '' : 's'}</span>`;
+function showSnaps(d, name) {
+  const old = document.getElementById('snapm'); if (old) old.remove();
+  const m = document.createElement('div'); m.id = 'snapm'; m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(20,20,20,.75);display:flex;align-items:center;justify-content:center;padding:16px';
+  const list = (d.snaps || []).map((x) => `<figure style="margin:0"><img src="${esc(x.Img)}" alt="" style="width:160px;height:120px;object-fit:cover;border-radius:8px;background:#eee"><figcaption class="sub" style="font-size:12px">${esc(String(x.At).slice(-8))}</figcaption></figure>`).join('');
+  m.innerHTML = `<div style="background:#fff;border-radius:14px;max-width:760px;width:100%;max-height:86vh;overflow:auto;padding:20px"><h2 style="margin:0 0 4px">${esc(name)}</h2><p class="sub">Camera photos taken during the exam.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">${list || '<p class="sub">No photos were taken.</p>'}</div><button class="btn btn-ink btn-sm" type="button" id="snapx">Close</button></div>`;
+  document.body.appendChild(m); m.querySelector('#snapx').onclick = () => m.remove();
+}
 const canResit = (e, s, t) => e.CanEdit && e.State === 'Live' && t.all - (t.oral || 0) > 0 && ['Absent', 'Marked', 'To mark', 'Resit allowed'].includes(s.Status);
 function vDetail() {
   const d = S.detail, e = d.exam, t = d.totals, st = d.students;
@@ -203,10 +212,10 @@ function vDetail() {
     ${e.State === 'Live' && e.Ended && st.some((s) => !s.Complete && s.Status !== 'Absent') ? '<div class="banner">Some students are not fully marked yet. You can publish now, but they will see &ldquo;marking in progress&rdquo; until you finish.</div>' : ''}
     ${e.State === 'Published' ? '<div class="banner okb">Results are published. Students can see their marks, grades and answers.</div>' : ''}
     <div class="panel"><h2>Students</h2><div class="scroll"><table class="tbl"><thead><tr><th>Name</th><th>Status</th><th>MCQ</th><th>Written</th>${t.oral ? '<th>Oral</th>' : ''}<th>Total</th><th>Grade</th><th></th></tr></thead><tbody>
-    ${st.map((s) => `<tr><td><b>${esc(s.Name)}</b><div class="sub">${esc(s.StudentID)}</div></td><td><span class="pill ${STU[s.Status] || 'p-wash'}">${esc(s.Status)}</span></td>
+    ${st.map((s) => `<tr><td><b>${esc(s.Name)}</b><div class="sub">${esc(s.StudentID)}</div></td><td><span class="pill ${STU[s.Status] || 'p-wash'}">${esc(s.Status)}</span>${xflag(s)}</td>
       <td>${s.Submitted ? s.Mcq + '/' + t.mcq : '-'}</td><td>${t.written ? (s.Status === 'Marked' ? s.Written + '/' + t.written : '-') : '&ndash;'}</td>${t.oral ? `<td>${s.OralScored ? s.Oral + '/' + t.oral : '-'}${s.OralSlot ? `<div class="sub">${esc(s.OralSlot)}</div>` : ''}</td>` : ''}
       <td>${s.Complete ? s.Percent + '%' : '-'}</td><td>${s.Complete ? `<span class="g ${s.Grade}">${s.Grade}</span>` : ''}</td>
-      <td style="white-space:nowrap">${t.written && s.Submitted ? `<button class="btn btn-ink btn-sm" data-mark="${esc(s.StudentID)}">${s.Status === 'Marked' ? 'Re-mark' : 'Mark'}</button> ` : ''}${t.oral ? `<button class="btn btn-line btn-sm" data-oral="${esc(s.StudentID)}">Oral</button> ` : ''}${canResit(e, s, t) ? `<button class="btn btn-line btn-sm" data-grant="${esc(s.StudentID)}">Resit</button>` : ''}</td></tr>
+      <td style="white-space:nowrap">${t.written && s.Submitted ? `<button class="btn btn-ink btn-sm" data-mark="${esc(s.StudentID)}">${s.Status === 'Marked' ? 'Re-mark' : 'Mark'}</button> ` : ''}${t.oral ? `<button class="btn btn-line btn-sm" data-oral="${esc(s.StudentID)}">Oral</button> ` : ''}${e.Camera && s.Started ? `<button class="btn btn-line btn-sm" data-snaps="${esc(s.StudentID)}" data-nm="${esc(s.Name)}">Photos</button> ` : ''}${canResit(e, s, t) ? `<button class="btn btn-line btn-sm" data-grant="${esc(s.StudentID)}">Resit</button>` : ''}</td></tr>
       ${S.grant[s.StudentID] ? `<tr><td colspan="8"><div class="oo" data-gf="${esc(s.StudentID)}"><div><label>Time allowed (minutes)</label><input class="in" type="number" min="5" max="300" data-g="minutes" value="${e.Minutes}" style="max-width:120px"></div><div><label>Must begin within (hours)</label><input class="in" type="number" min="1" max="168" data-g="hours" value="48" style="max-width:120px"></div><div style="flex:1;min-width:220px" class="sub">${s.Submitted ? 'Their saved answers stay and they carry on. Written answers will need marking again.' : 'They get a fresh attempt, starting when they press Start.'} The clock runs from the moment they start.</div><button class="btn btn-ink btn-sm" data-grantsave="${esc(s.StudentID)}">Allow</button></div></td></tr>` : ''}
       ${S.oral[s.StudentID] ? `<tr><td colspan="8"><div class="oo" data-of="${esc(s.StudentID)}"><div><label>Slot (day and time)</label><input class="in" data-o="slot" value="${esc(s.OralSlot)}" placeholder="Sat 12 Dec, 10:00"></div><div><label>Score (out of ${t.oral})</label><input class="in" type="number" min="0" max="${t.oral}" step="0.5" data-o="score" value="${s.OralScored ? s.Oral : ''}" style="max-width:110px"></div><div style="flex:1;min-width:200px"><label>Comment (tajweed, fluency, memorisation)</label><input class="in" data-o="comment" value="${esc(s.OralComment)}"></div><button class="btn btn-ink btn-sm" data-oralsave="${esc(s.StudentID)}">Save</button></div></td></tr>` : ''}`).join('') || '<tr><td colspan="8"><div class="empty">No students in this level are assigned to you.</div></td></tr>'}
     </tbody></table></div></div>`;
@@ -304,7 +313,7 @@ app.addEventListener('click', async (e) => {
   else if (t('[data-addsub]')) { const v = $('gnew').value.trim(); if (v) { if (subjectsNow().indexOf(v) < 0) GB.extra.push(v); GB.sub = v; render(); } }
   else if (t('[data-csv]')) csvBook();
   else if (t('[data-print]')) window.print();
-  else if (t('[data-new]')) { S.ex = { ExamID: '', Title: '', Subject: '', Level: D.levels[0] || '', Start: '', Minutes: 45, PassMark: 50, OralMarks: 0, Instructions: '', Shuffle: true, State: 'Draft', Kind: '', Term: (D.term && D.term.Key) || D.terms[0] || '', Window: 24 }; S.qs = [blankQ('mcq')]; S.locked = false; S.view = 'edit'; render(); }
+  else if (t('[data-new]')) { S.ex = { ExamID: '', Title: '', Subject: '', Level: D.levels[0] || '', Start: '', Minutes: 45, PassMark: 50, OralMarks: 0, Instructions: '', Shuffle: true, Camera: true, State: 'Draft', Kind: '', Term: (D.term && D.term.Key) || D.terms[0] || '', Window: 24 }; S.qs = [blankQ('mcq')]; S.locked = false; S.view = 'edit'; render(); }
   else if (t('[data-back]')) { await refresh(); S.view = 'list'; render(); }
   else if (t('[data-open]')) { if (await openDetail(t('[data-open]').dataset.open)) render(); }
   else if (t('[data-edit]')) { if (await openEdit(t('[data-edit]').dataset.edit)) render(); }
@@ -328,6 +337,7 @@ app.addEventListener('click', async (e) => {
     const d = await run('mark', { examId: S.detail.exam.ExamID, studentId: S.mark.student.StudentID, scores, comment: $('mc').value }, 'Marks saved.', t('[data-savemark]'));
     if (d) { await openDetail(S.detail.exam.ExamID); render(); }
   }
+  else if (t('[data-snaps]')) { const b = t('[data-snaps]'), d = await run('snaps', { examId: S.detail.exam.ExamID, studentId: b.dataset.snaps }); if (d) showSnaps(d, b.dataset.nm); }
   else if (t('[data-grant]')) { const id = t('[data-grant]').dataset.grant; S.grant[id] = !S.grant[id]; render(); }
   else if (t('[data-grantsave]')) {
     const id = t('[data-grantsave]').dataset.grantsave, box = app.querySelector(`[data-gf="${id}"]`), v = (k) => box.querySelector(`[data-g="${k}"]`).value;

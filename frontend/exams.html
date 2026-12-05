@@ -132,8 +132,11 @@ function dayOnly(iso) { const s = when(iso); return s.split(',')[0]; }
 const mmss = (n) => { n = Math.max(0, Math.round(n)); const h = Math.floor(n / 3600), m = Math.floor(n % 3600 / 60), s = n % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 const left = (x) => Math.max(0, Math.round(x - (performance.now() - ST.listAt) / 1000));   // seconds left, from the server's figure and this phone's own stopwatch
 
+function devId() {                                // one id per browser, so the school can tell when an exam is opened on a second device
+  try { let d = localStorage.getItem('hs-dev'); if (!d) { d = 'd' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('hs-dev', d); } return d; } catch (e) { return window.__dev || (window.__dev = 'd' + Math.random().toString(36).slice(2, 12)); }
+}
 async function call(body) {
-  const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: 'exams', id: ST.id, code: ST.code }, body)) });
+  const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: 'exams', id: ST.id, code: ST.code, device: devId() }, body)) });
   return r.json();
 }
 const fail = (m) => { const el = $('msg'); if (el) el.textContent = m || 'Something went wrong. Please try again.'; };
@@ -207,9 +210,11 @@ function introView(x) {
     ${x.Instructions ? `<p>${esc(x.Instructions)}</p>` : ''}
     <ul><li>The timer starts when you press <b>Begin</b>, but the exam always ends at the same time for everyone.</li>
     <li>Your answers save as you go. If you lose your connection, keep writing; it will save when it returns.</li>
+    <li><b>This exam is monitored.</b> It opens full screen. Leaving it (another tab, another app, or exiting full screen) gives you a warning, and the third time your exam is submitted automatically. Copy, paste and right-click are switched off. Use one device only.</li>
+    ${x.Camera ? '<li><b>Camera required.</b> You will be asked to allow your camera. A small photo is saved every few minutes for your teacher. Keep your face visible and the camera on.</li>' : ''}
     <li>You can only sit this exam once. When time is up your answers are sent automatically.</li>
     <li>${x.Instant ? 'Your score appears the moment you submit, and it is added to your report card.' : 'You will see your marks after your teacher releases the results.'}</li></ul>
-    <button class="btn btn-ink" data-begin="${esc(x.ExamID)}">Begin exam</button> <button class="btn btn-line" data-list>Back</button>
+    <button class="btn btn-ink" data-begin="${esc(x.ExamID)}" data-cam="${x.Camera ? 1 : 0}">Begin exam</button> <button class="btn btn-line" data-list>Back</button>
     <div class="msg" id="msg" role="alert"></div></section>`;
 }
 
@@ -292,18 +297,82 @@ function markNav(j) {                              // tick one number in the nav
   b.setAttribute('aria-label', 'Question ' + (j + 1) + (isDone(r, q) ? ', answered' : ''));
   const blk = document.getElementById('q-' + j), st = blk && blk.querySelector('.qstate'); if (st) st.textContent = isDone(r, q) ? 'Answer saved' : 'Not yet answered';
 }
-function stopRun() { clearInterval(ST.timer); clearInterval(ST.saveT); ST.timer = ST.saveT = 0; }
+function stopRun() { PX.stop(); clearInterval(ST.timer); clearInterval(ST.saveT); ST.timer = ST.saveT = 0; }
+
+/* ---------- activity monitoring ---------- */
+const PX = {
+  on: false, since: 0, last: 0, strikes: 0, max: 3, logT: {}, entered: false,
+  full() { const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen; try { if (f && !document.fullscreenElement) { const p = f.call(el); PX.entered = true; if (p && p.catch) p.catch(() => { PX.entered = false; }); } } catch (e) { PX.entered = false; } },
+  unfull() { try { if (document.fullscreenElement) { PX.entered = false; document.exitFullscreen(); } } catch (e) {} PX.entered = false; },
+  start(d) {
+    PX.on = true; PX.since = Date.now(); PX.last = 0; PX.strikes = d.strikes || 0; PX.max = d.maxStrikes || 3;
+    try { const k = 'hx-live'; if (sessionStorage.getItem(k) === d.exam.ExamID) PX.send('reload'); sessionStorage.setItem(k, d.exam.ExamID); } catch (e) {}
+    if (PX.strikes > 0) PX.warn(PX.strikes, 'You already have ' + PX.strikes + ' of ' + PX.max + ' warnings on this exam.');
+  },
+  stream: null, snapT: 0,
+  async cam() {
+    try { PX.stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' }, audio: false }); } catch (e) { PX.stream = null; return false; }
+    const v = document.createElement('video'); v.id = 'pxv'; v.muted = true; v.playsInline = true; v.srcObject = PX.stream; v.style.cssText = 'position:fixed;right:8px;bottom:8px;width:84px;height:63px;border-radius:8px;object-fit:cover;z-index:50;background:#222;opacity:.9';
+    document.body.appendChild(v); try { await v.play(); } catch (e) {}
+    PX.stream.getVideoTracks().forEach((t) => { t.onended = () => PX.flag('camera'); });
+    return true;
+  },
+  camOff() { clearInterval(PX.snapT); PX.snapT = 0; if (PX.stream) PX.stream.getTracks().forEach((t) => t.stop()); PX.stream = null; const v = document.getElementById('pxv'); if (v) v.remove(); },
+  snap() {
+    const v = document.getElementById('pxv'), r = ST.run; if (!v || !r || !v.videoWidth) return;
+    const c = document.createElement('canvas'); c.width = 160; c.height = 120; c.getContext('2d').drawImage(v, 0, 0, 160, 120);
+    call({ op: 'snap', examId: r.exam.ExamID, img: c.toDataURL('image/jpeg', 0.5) }).catch(() => {});
+  },
+  snapLoop() { setTimeout(() => PX.snap(), 3000); PX.snapT = setInterval(() => PX.snap(), 150000); },
+  stop() { PX.camOff(); PX.on = false; const m = document.getElementById('pxm'); if (m) m.remove(); try { sessionStorage.removeItem('hx-live'); } catch (e) {} PX.unfull(); },
+  async send(kind) {
+    const r = ST.run; if (!r) return null;
+    for (let i = 0; i < 3; i++) { try { const d = await call({ op: 'flag', examId: r.exam.ExamID, kind, answers: r.ans }); if (d && d.ok) return d; } catch (e) {} await new Promise((res) => setTimeout(res, 1500)); }
+    return null;
+  },
+  async flag(kind) {
+    if (!PX.on || !ST.run) return;
+    const now = Date.now(), strike = kind === 'tab' || kind === 'app' || kind === 'fullscreen' || kind === 'camera';
+    if (now - PX.since < 4000) return;                                   // ignore the fullscreen switch at the start
+    if (strike) { if (now - PX.last < 2500) return; if (kind === 'fullscreen' && !PX.entered) return; if (kind === 'camera' && (!PX.stream || PX.stream.getVideoTracks().every((t) => t.readyState === 'live'))) return; PX.last = now; }
+    else { if (now - (PX.logT[kind] || 0) < 10000) return; PX.logT[kind] = now; }
+    const d = await PX.send(kind);
+    if (!d || !strike) return;
+    PX.strikes = d.strikes;
+    if (d.submitted) return PX.ended();
+    PX.warn(d.strikes, 'Warning ' + d.strikes + ' of ' + PX.max + '. You left the exam. If this happens ' + d.left + ' more time' + (d.left === 1 ? '' : 's') + ', your exam will be submitted automatically.');
+  },
+  warn(n, text) {
+    let m = document.getElementById('pxm'); if (m) m.remove();
+    m = document.createElement('div'); m.id = 'pxm'; m.setAttribute('role', 'alertdialog');
+    m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(20,20,20,.72);display:flex;align-items:center;justify-content:center;padding:20px';
+    m.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:420px;padding:24px;text-align:center"><div style="font-size:34px;color:#B3261E">&#9888;</div><h2 style="margin:8px 0">Stay on the exam</h2><p></p><button class="btn btn-ink" type="button">Continue the exam</button></div>';
+    m.querySelector('p').textContent = text;
+    m.querySelector('button').onclick = () => { m.remove(); PX.full(); };
+    document.body.appendChild(m);
+  },
+  ended() {
+    const r = ST.run, id = r && r.exam.ExamID; try { sessionStorage.removeItem(bk(id)); } catch (e) {}
+    stopRun(); ST.run = null;
+    $('app').innerHTML = '<section class="panel" style="text-align:center"><div class="g big" style="background:#FBE4E2;color:#B3261E">!</div><h2 style="margin-top:14px">Your exam was submitted automatically</h2><p>You left the exam three times, so it was ended and your answers were sent. Your teacher can see this.</p><p style="margin-top:16px"><button class="btn btn-ink" data-list>Back to my exams</button></p></section>';
+    window.scrollTo(0, 0);
+  }
+};
 
 async function begin(id, btn) {
   btn.disabled = true;
+  PX.full();                                         // must run straight from the click, before any waiting
   try {
+    const need = btn.dataset.cam === '1';
+    if (need && !(await PX.cam())) { btn.disabled = false; PX.unfull(); return fail('This exam needs your camera. Please allow camera access and press Begin again.'); }
     const d = await call({ op: 'start', examId: id });
-    if (!d.ok) { btn.disabled = false; return fail(d.error); }
+    if (!d.ok) { btn.disabled = false; PX.unfull(); PX.camOff(); return fail(d.error); }
     let ans = d.answers || {}, flag = {};
     try { const b = JSON.parse(sessionStorage.getItem(bk(id)) || 'null'); if (b) { ans = Object.assign({}, b.ans || {}, ans); flag = b.flag || {}; } } catch (e) {}
     ST.run = { exam: d.exam, qs: d.questions, ans, flag, pg: 0, rem: d.remainingSec, maxChars: d.maxChars || 3000, ending: false };
     run(); startClock(); window.scrollTo(0, 0);
-  } catch (e) { btn.disabled = false; fail('Could not reach the school server. Please try again.'); }
+    PX.start(d); if (d.exam.Camera) PX.snapLoop(); else PX.camOff();
+  } catch (e) { btn.disabled = false; PX.unfull(); fail('Could not reach the school server. Please try again.'); }
 }
 async function submit(auto) {
   const r = ST.run; if (!r) return;
@@ -425,7 +494,10 @@ document.addEventListener('input', (e) => {
   const j = +e.target.dataset.i; r.ans[r.qs[j].id] = e.target.value; remember(); const c = $('cn' + j); if (c) c.textContent = e.target.value.length; markNav(j);
 });
 document.addEventListener('focusout', (e) => { if (ST.run && e.target.classList && e.target.classList.contains('wa')) save(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && ST.run) save(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && ST.run) { save(); PX.flag('tab'); } });
+window.addEventListener('blur', () => { setTimeout(() => { if (ST.run && !document.hidden && !document.hasFocus()) PX.flag('app'); }, 400); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) PX.flag('fullscreen'); });
+['copy', 'cut', 'paste', 'contextmenu'].forEach((k) => document.addEventListener(k, (e) => { if (!ST.run) return; e.preventDefault(); PX.flag(k === 'contextmenu' ? 'menu' : k); }));
 window.addEventListener('beforeunload', (e) => { if (ST.run && !ST.run.ending) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- sign in (shares the dashboard's session) ---------- */

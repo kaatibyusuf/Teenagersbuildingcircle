@@ -249,6 +249,56 @@ test('an exam closes when the 24 hours are over, and Window 0 keeps the old stri
   assert.equal(stu(strict, 'list').exams.find((e) => e.ExamID === 'EXW').Status, 'missed');
 });
 
+/* ===== proctoring: activity monitoring, three strikes, one device ===== */
+test('leaving the exam gives warnings, and the third submits it with the saved answers', () => {
+  const env = windowWorld(10, '');
+  assert.equal(stu(env, 'start', { examId: 'EXW', device: 'dA' }).ok, true);
+  stu(env, 'save', { examId: 'EXW', answers: { 1: 'A' }, device: 'dA' });
+  const f1 = stu(env, 'flag', { examId: 'EXW', kind: 'tab', answers: { 1: 'A' }, device: 'dA' });
+  assert.equal(f1.strikes, 1); assert.equal(f1.left, 2); assert.equal(f1.submitted, false);
+  const c = stu(env, 'flag', { examId: 'EXW', kind: 'copy', device: 'dA' });
+  assert.equal(c.strikes, 1, 'copy is logged but is not a strike');
+  assert.equal(stu(env, 'flag', { examId: 'EXW', kind: 'app', device: 'dA' }).strikes, 2);
+  assert.equal(stu(env, 'start', { examId: 'EXW', device: 'dA' }).strikes, 2, 'strikes survive a reload');
+  const f3 = stu(env, 'flag', { examId: 'EXW', kind: 'fullscreen', answers: { 1: 'A' }, device: 'dA' });
+  assert.equal(f3.submitted, true); assert.equal(f3.auto, true);
+  assert.equal(stu(env, 'start', { examId: 'EXW', device: 'dA' }).ok, false);
+  const sit = env.sheets.ExamSittings, h = sit.data[0], r = sit.data[1];
+  assert.equal(r[h.indexOf('AutoSubmit')], 'TRUE'); assert.ok(String(r[h.indexOf('Submitted')]).length > 0);
+  assert.equal(JSON.parse(r[h.indexOf('Answers')])['1'], 'A');
+  assert.equal(stu(env, 'flag', { examId: 'EXW', kind: 'bogus', device: 'dA' }).ok, true);
+});
+
+test('a second device is refused while the first is active', () => {
+  const env = windowWorld(10, '');
+  assert.equal(stu(env, 'start', { examId: 'EXW', device: 'dA' }).ok, true);
+  const b = stu(env, 'start', { examId: 'EXW', device: 'dB' });
+  assert.equal(b.ok, false); assert.match(b.error, /another device/);
+  assert.equal(stu(env, 'save', { examId: 'EXW', answers: {}, device: 'dB' }).ok, false);
+  assert.equal(stu(env, 'save', { examId: 'EXW', answers: {}, device: 'dA' }).ok, true);
+});
+
+test('camera exams save small photos for the teacher, and only when the exam asks for the camera', () => {
+  const env = windowWorld(10, '');
+  const jpg = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  stu(env, 'start', { examId: 'EXW', device: 'dA' });
+  env.sheets.Exams.data[1][env.sheets.Exams.data[0].indexOf('Camera')] = 'FALSE';
+  assert.equal(stu(env, 'snap', { examId: 'EXW', img: jpg, device: 'dA' }).saved, false, 'teacher turned the camera off, nothing stored');
+  env.sheets.Exams.data[1][env.sheets.Exams.data[0].indexOf('Camera')] = '';
+  assert.equal(stu(env, 'snap', { examId: 'EXW', img: jpg, device: 'dA' }).saved, true, 'blank means on');
+  assert.equal(stu(env, 'snap', { examId: 'EXW', img: 'data:text/html;base64,AAAA' }).ok, false);
+  assert.equal(env.sheets.ExamSnaps.data.length, 2);
+  assert.equal(stu(env, 'flag', { examId: 'EXW', kind: 'camera', device: 'dA' }).strikes, 1);
+});
+
+test('staff see the warning count, and the Dean still sees no scores', () => {
+  const env = examWorld();
+  const sh = env.sheets.ExamSittings; env.run("ex_table_('ExamSittings')"); const hh = env.sheets.ExamSittings.data[0];
+  env.sheets.ExamSittings.data[1][hh.indexOf('Strikes')] = 2; env.sheets.ExamSittings.data[1][hh.indexOf('FlagLog')] = '[{"t":"10:01:00","k":"tab","s":1}]';
+  const d = call(env, { action: 'dean_examdetail', examId: 'EX1' }).students.find((s) => s.StudentID === 'HM-0001');
+  assert.equal(d.Strikes, 2); assert.equal(d.Percent, undefined); assert.equal(d.Mcq, undefined);
+});
+
 test('results cannot be published while someone can still be writing a windowed exam', () => {
   const env = windowWorld(10, '');
   assert.ok(env.run("ex_end_({ Start: ex_fmt_(ex_now_() - 10 * 3600000, true), Minutes: 45 })") > env.run('ex_now_()'));

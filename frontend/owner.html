@@ -414,6 +414,14 @@ async function openExam(id) {
   catch (e) { toast('Could not reach the school server. Please try again.', true); }
 }
 const xscore = (s) => s.Submitted && s.Complete ? `<b>${Math.round(s.Percent)}%</b> · ${esc(s.Grade)}` : s.Submitted ? '<span class="sub">Not fully marked</span>' : '–';
+function showSnaps(d, name) {
+  const old = document.getElementById('snapm'); if (old) old.remove();
+  const m = document.createElement('div'); m.id = 'snapm'; m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(20,20,20,.75);display:flex;align-items:center;justify-content:center;padding:16px';
+  const list = (d.snaps || []).map((x) => `<figure style="margin:0"><img src="${esc(x.Img)}" alt="" style="width:160px;height:120px;object-fit:cover;border-radius:8px;background:#eee"><figcaption class="sub" style="font-size:12px">${esc(String(x.At).slice(-8))}</figcaption></figure>`).join('');
+  m.innerHTML = `<div style="background:#fff;border-radius:14px;max-width:760px;width:100%;max-height:86vh;overflow:auto;padding:20px"><h2 style="margin:0 0 4px">${esc(name)}</h2><p class="sub">Camera photos taken during the exam.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">${list || '<p class="sub">No photos were taken.</p>'}</div><button class="btn btn-ink btn-sm" type="button" id="snapx">Close</button></div>`;
+  document.body.appendChild(m); m.querySelector('#snapx').onclick = () => m.remove();
+}
+const xflag = (s) => !s.Strikes ? '' : ` <span class="pill p-red" title="${esc((s.Flags||[]).map((f) => f.t + ' ' + f.k).join(', '))}">${s.Auto ? 'Auto-submitted · ' : ''}${s.Strikes} warning${s.Strikes === 1 ? '' : 's'}</span>`;
 const xpart = (v, on) => on ? (v == null || v === '' ? '–' : esc(v)) : '–';
 function vExams() {
   if (S.exl === undefined || S.exl === 'loading') return `<article class="c w12">${empty('Loading the exams…')}</article>`;
@@ -430,7 +438,7 @@ function vExams() {
       <h2 style="margin-top:12px">${esc(x.Title)}</h2><p class="sub">${esc(x.Level)} · ${fdate(x.Start, 1)} · ${x.Minutes} minutes · pass mark ${x.PassMark}% · <span class="pill ${live ? 'p-sky' : 'p-ink'}">${esc(x.State)}</span></p>
       <div class="tiles acx-tiles6">${tile(sat.length, 'sat the exam', false, 'of ' + rows.length)}${tile(avg == null ? '–' : avg + '%', 'class average')}${tile(done.length ? passed + ' of ' + done.length : '–', 'passed')}${tile(best ? Math.round(best.Percent) + '%' : '–', 'highest score', false, best ? best.Name : '')}${tile(toMark, 'waiting to be marked', toMark > 0)}${tile(absent, 'absent', absent > 0)}</div>
       ${live ? '<p class="sub">Students cannot see these marks until the teacher publishes the results. A student marked Absent can be given a resit.</p>' : '<p class="sub">Results are published. Students can see their marks.</p>'}
-      ${rows.length ? xtbl(['Student', 'Status', 'Score', 'Multiple choice', 'Written', 'Oral', ''], sorted.map((s) => `<tr><td><b>${esc(s.Name)}</b><br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td><span class="pill ${EXS[s.Status] || 'p-wash'}">${esc(s.Status)}</span></td><td>${xscore(s)}</td><td>${xpart(s.Mcq, s.Submitted && t.mcq > 0)}</td><td>${xpart(s.Written, s.Submitted && t.written > 0)}</td><td>${xpart(s.Oral, t.oral > 0)}</td><td>${can(s) ? `<button type="button" class="btn btn-ink btn-sm" data-act="resit" data-id="${esc(x.ExamID)}" data-sid="${esc(s.StudentID)}" data-name="${esc(s.Name)}" data-min="${x.Minutes}">${s.Status === 'Absent' ? 'Allow resit' : 'Extend resit'}</button>` : ''}</td></tr>`)) : empty('No students are assigned to this exam.')}
+      ${rows.length ? xtbl(['Student', 'Status', 'Score', 'Multiple choice', 'Written', 'Oral', ''], sorted.map((s) => `<tr><td><b>${esc(s.Name)}</b><br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td><span class="pill ${EXS[s.Status] || 'p-wash'}">${esc(s.Status)}</span>${xflag(s)}</td><td>${xscore(s)}</td><td>${xpart(s.Mcq, s.Submitted && t.mcq > 0)}</td><td>${xpart(s.Written, s.Submitted && t.written > 0)}</td><td>${xpart(s.Oral, t.oral > 0)}</td><td>${x.Camera && s.Started ? `<button type="button" class="btn btn-line btn-sm" data-act="snaps" data-id="${esc(s.StudentID)}" data-nm="${esc(s.Name)}">Photos</button> ` : ''}${can(s) ? `<button type="button" class="btn btn-ink btn-sm" data-act="resit" data-id="${esc(x.ExamID)}" data-sid="${esc(s.StudentID)}" data-name="${esc(s.Name)}" data-min="${x.Minutes}">${s.Status === 'Absent' ? 'Allow resit' : 'Extend resit'}</button>` : ''}</td></tr>`)) : empty('No students are assigned to this exam.')}
       <p class="sub">Scores are out of ${t.all || '–'} marks. Highest scores are listed first.</p></article></div>`;
   }
   const L = S.exl;
@@ -457,6 +465,7 @@ app.addEventListener('click', async (e) => {
   const a = b.dataset.act;
   if (a === 'tab') { S.tab = b.dataset.t; render(); window.scrollTo(0, 0); if (S.tab === 'exams' && S.exl === undefined) loadExams(); }
   else if (a === 'exam') openExam(b.dataset.id);
+  else if (a === 'snaps') { const d = await api('ow_examsnaps', { examId: S.exd.exam.ExamID, studentId: b.dataset.id }); if (d.ok) showSnaps(d, b.dataset.nm); else toast(d.error || 'Could not load the photos.', true); }
   else if (a === 'exams-back') { S.exd = null; render(); }
   else if (a === 'left') {
     const why = prompt('Mark ' + b.dataset.name + ' as left? Their login will be closed and they will stop appearing under overdue fees. You can bring them back later.\n\nReason (optional, kept in the Status changes tab):'); if (why === null) return;
