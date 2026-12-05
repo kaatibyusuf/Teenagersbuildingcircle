@@ -55,6 +55,45 @@
 .page-exams table.tr{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}.page-exams table.tr th{text-align:start;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--sky-d);padding:8px 10px;border-bottom:1.5px solid var(--line)}.page-exams table.tr td{padding:10px;border-bottom:1px solid var(--line)}
 .page-exams .sect{font-family:var(--d);color:var(--deep);font-size:22px;margin:28px 0 4px}
 .page-exams .item p{flex:none}.page-exams .cd{display:block;width:100%;font-size:13.5px;color:var(--muted);line-height:1.5}.page-exams .cd b{color:var(--ink)}
+.page-exams .xtabs{display:flex;gap:26px;border-bottom:1.5px solid var(--line);margin:22px 0 20px}
+.page-exams .xtabs button{padding:10px 2px 12px;font-weight:600;font-size:16px;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1.5px}
+.page-exams .xtabs button.on{color:var(--ink);font-weight:700;border-color:var(--ink)}
+.page-exams .xgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.page-exams .xcard{background:#fff;border-radius:18px;padding:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:14px}
+.page-exams .xcard .xin{background:#F6F8FA;border-radius:14px;padding:18px 16px;text-align:center;flex:1}
+.page-exams .xcard h3{font-family:var(--d);font-size:19px;color:var(--deep);margin:14px 0 12px;line-height:1.25}
+.page-exams .xwhen{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--text)}
+.page-exams .xwhen span{display:inline-flex;align-items:center;gap:7px}
+.page-exams .xcard .vb{width:100%;justify-content:center}
+.page-exams .xdet{max-width:960px;margin:0 auto}
+.page-exams .xhead{display:flex;align-items:center;gap:18px;margin:8px 0 22px}
+.page-exams .xhead h1{font-family:var(--d);color:var(--deep);font-size:clamp(24px,4vw,36px);line-height:1.15}
+.page-exams .xback{width:42px;height:42px;border-radius:12px;background:#fff;box-shadow:var(--shadow);font-size:20px;flex:none}
+.page-exams .xtiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.page-exams .xt{background:#fff;border-radius:16px;padding:16px 18px;box-shadow:var(--shadow);position:relative;min-height:104px}
+.page-exams .xt small{display:block;font-size:13px;color:var(--muted);line-height:1.3;max-width:70%}
+.page-exams .xt b{display:block;font-family:var(--d);font-size:clamp(20px,2.6vw,27px);color:var(--deep);margin-top:12px}
+.page-exams .xt .ti{position:absolute;right:16px;bottom:16px;color:var(--ink);opacity:.8}
+.page-exams .xbh{font-family:var(--d);color:var(--deep);text-align:center;font-size:28px;margin:34px 0 4px}
+.page-exams .xbs{text-align:center;color:var(--muted);margin-bottom:18px}
+.page-exams .xbox{background:#fff;border-radius:20px;box-shadow:var(--shadow);padding:8px 28px;max-width:760px;margin:0 auto}
+.page-exams .brow{display:flex;gap:16px;padding:20px 0;border-bottom:1px solid var(--line)}
+.page-exams .brow:last-child{border-bottom:0}
+.page-exams .brow h4{font-size:16.5px;color:var(--deep);margin-bottom:4px}
+.page-exams .brow p{font-size:14.5px;line-height:1.55;color:var(--text)}
+.page-exams .bic{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none}
+.page-exams .bic.b{background:var(--sky-l);color:var(--ink)}.page-exams .bic.r{background:#FEE4E2;color:#B42318}.page-exams .bic.g{background:#DDF3E4;color:#1B6B3A}.page-exams .bic.p{background:#EDE7FA;color:#5B3FA8}
+.page-exams .xgo{max-width:760px;margin:22px auto 10px;display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:820px){.page-exams .xtiles{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.page-exams .xbox{padding:4px 16px}.page-exams .xtabs{gap:18px}}
+.page-exams,.page-exams body{background:#fff}
+.page-exams .hero{background:#fff!important;background-image:none!important;color:var(--deep);box-shadow:none!important;border-radius:0;padding:26px 0 6px}
+.page-exams .hero::before,.page-exams .hero::after{display:none}
+.page-exams .hero small{color:var(--sky-d)!important}.page-exams .hero small::before{background:var(--sky-d)}
+.page-exams .hero h1{color:var(--deep)!important}.page-exams .hero p{color:var(--text)!important}
+.page-exams .hero p b{color:var(--deep)!important;background:var(--sky-l)!important}
+.page-exams .login{background:#fff}
+.page-exams .panel,.page-exams .xcard,.page-exams .xt,.page-exams .xbox,.page-exams .xback{box-shadow:none;border:1.5px solid var(--line)}
 .page-exams .ro{display:none}
 @media(max-width:560px){.page-exams .top nav a[href="quiz"]{display:none}}
 @media(max-width:640px){.page-exams .grid{grid-template-columns:1fr}.page-exams .parts{grid-template-columns:1fr}.page-exams .tbar{top:60px}}
@@ -145,37 +184,45 @@ const fail = (m) => { const el = $('msg'); if (el) el.textContent = m || 'Someth
 const STATUS = { open: ['now', 'Open now'], upcoming: ['soon', 'Upcoming'], inprogress: ['now', 'In progress'], submitted: ['wait', 'Submitted · awaiting results'], missed: ['miss', 'Missed'], oral: ['soon', 'Oral exam'], published: ['out', 'Results out'] };
 function card(x, i) {
   const [cls, label] = STATUS[x.Status] || ['soon', x.Status];
-  let action = '';
-  if (x.Status === 'open') action = `<button class="btn btn-ink btn-sm" data-intro="${esc(x.ExamID)}">Start exam</button>`;
-  else if (x.Status === 'inprogress') action = `<button class="btn btn-ink btn-sm" data-intro="${esc(x.ExamID)}">Continue</button>`;
-  else if (x.Status === 'published') action = `<button class="btn btn-ink btn-sm" data-result="${esc(x.ExamID)}">View result</button>`;
+  const t = when(x.Start), day = dayOnly(x.Start), time = (t.split(', ')[1] || '').toUpperCase();
+  let action = `<button class="btn btn-line vb" data-intro="${esc(x.ExamID)}">View exam</button>`;
+  if (x.Status === 'published') action = `<button class="btn btn-line vb" data-result="${esc(x.ExamID)}">View result</button>`;
+  else if (x.Status === 'missed' || x.Status === 'submitted') action = '';
   const res = x.Result && !x.Result.pending ? `<span class="g ${esc(x.Result.grade)}">${esc(x.Result.grade)}</span>` : '';
   let note = '';
   if (x.Status === 'upcoming') note = `<div class="cd" data-s="${x.StartsInSec}" data-k="Starts in ">Starts in ${mmss(left(x.StartsInSec))}</div>`;
-  else if (x.Status === 'open' && x.Granted) note = `<div class="cd">Your teacher has allowed you to sit this exam. You will have ${x.Minutes} minutes from when you press Start.</div>`;
-  else if (x.Status === 'open' && x.Window > 0) note = `<div class="cd">Open any time until ${when(x.OpenUntil)}. You will have ${x.Minutes} minutes from when you press Start.</div>`;
-  else if (x.Status === 'open') note = `<div class="cd" data-s="${x.LateSec}" data-k="You can begin for another ">You can begin for another ${mmss(left(x.LateSec))}</div>`;
+  else if (x.Status === 'open' && x.Window <= 0) note = `<div class="cd" data-s="${x.LateSec}" data-k="You can begin for another ">You can begin for another ${mmss(left(x.LateSec))}</div>`;
   else if (x.Status === 'missed') note = '<div class="cd">You did not sit this exam. Please speak to your teacher.</div>';
   else if (x.Status === 'published' && x.Result && x.Result.pending) note = '<div class="cd">Some marking is still to be finished.</div>';
   const oral = x.HasOral ? `<div class="cd">Oral part: ${x.OralMarks} marks${x.OralSlot ? ' &middot; <b>' + esc(x.OralSlot) + '</b>' : ' &middot; your teacher will give you a time'}</div>` : '';
-  return `<article class="item" style="--i:${Math.min(i, 10)}"><div><span class="pill t">${x.Kind ? ({ CA1: 'CA 1', CA2: 'CA 2', Exam: 'Exam' })[x.Kind] + ' &middot; ' : ''}${esc(x.Subject)}</span> <span class="st ${cls}">${label}</span></div>
-    <h3>${esc(x.Title)}</h3><p>${when(x.Start)}${x.Questions ? ` &middot; ${x.Minutes} min &middot; ${x.Questions} questions` : ''} &middot; ${x.Marks} marks</p>${note}${oral}
-    <div class="foot"><span>${res}</span>${action}</div></article>`;
+  return `<article class="xcard" style="--i:${Math.min(i, 10)}"><div class="xin"><span class="st ${cls}">${label}</span>
+    <h3>${esc(x.Title)}</h3><div class="xwhen"><span>${IC.cal}${esc(day)}</span><span>${IC.clock}${esc(time)}</span></div>${note}${oral}${res ? `<div style="margin-top:8px">${res}</div>` : ''}</div>${action}</article>`;
 }
+const IC = {
+  cal: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  q: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.8 9.6a2.3 2.3 0 114 1.5c-.8.7-1.8 1.1-1.8 2.2M12 16.6v.1"/></svg>',
+  hour: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h10M7 20.5h10M8 3.5c0 4 3 5 4 8.5-1 3.500-4 4.500-4 8.500M16 3.5c0 4-3 5-4 8.500 1 3.500 4 4.500 4 8.500"/></svg>',
+  wifi: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 9.500a12 12 0 0117 0M6.500 13a8 8 0 0111 0M9.500 16.500a4 4 0 015 0M12 20v.1"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500C7.500 19.500 4.500 16 4.500 11.500V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6.500" width="13" height="11" rx="2.500"/><path d="M16 10.500l5-3v9l-5-3z"/></svg>',
+  dev: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="5" width="17" height="11.500" rx="2"/><path d="M9 20h6M12 16.500V20"/></svg>',
+  score: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>',
+  flag: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4M6 4.500h11l-2 4 2 4H6"/></svg>'
+};
 function listView() {
   stopTimers();
   const ex = ST.exams, first = esc(String(ST.student.name).split(' ')[0]);
   const live = ex.filter((x) => ['open', 'inprogress', 'upcoming', 'oral'].includes(x.Status));
-  const wait = ex.filter((x) => ['submitted', 'missed'].includes(x.Status));
   const out = ex.filter((x) => x.Status === 'published');
+  const past = ex.filter((x) => ['submitted', 'missed', 'published'].includes(x.Status));
   const avg = ST.average == null ? '' : `<span class="st out" style="margin-inline-start:8px">Average ${ST.average}% &middot; ${esc(ST.averageGrade)}</span>`;
   $('app').innerHTML = `<div class="not-t"><section class="hero"><small>Assalaamu alaykum</small><h1>${first}, your exams.</h1>
     <p>${ST.term ? esc(ST.term.Label) + '. ' : ''}Exams start at the same time for everyone. Your teacher releases results once marking is done.${avg}</p></section>
     ${ST.blocked ? '<div class="panel"><b>Your fees are overdue.</b> You cannot start an exam until your fees are up to date. Please pay, then ask the office to confirm your payment.</div>' : ''}
     ${ex.some((x) => x.Kind === 'Exam' && ['upcoming', 'open'].includes(x.Status)) ? `<div class="panel">The final exams begin on <b>${esc(ST.examsFromText || '20 January 2027')}</b>.</div>` : ''}
-    ${live.length ? `<h2 class="sect">Coming up</h2><div class="grid">${live.map(card).join('')}</div>` : ''}
-    ${wait.length ? `<h2 class="sect">Waiting for results</h2><div class="grid">${wait.map(card).join('')}</div>` : ''}
-    ${out.length ? `<h2 class="sect">Results</h2><div class="grid">${out.map(card).join('')}</div>` : ''}
+    ${ex.length ? `<div class="xtabs" role="tablist"><button role="tab" class="${ST.tab === 'past' ? '' : 'on'}" data-tab="up">Upcoming exams${live.length ? ' (' + live.length + ')' : ''}</button><button role="tab" class="${ST.tab === 'past' ? 'on' : ''}" data-tab="past">Past exams${past.length ? ' (' + past.length + ')' : ''}</button></div>
+    ${(ST.tab === 'past' ? past : live).length ? `<div class="xgrid">${(ST.tab === 'past' ? past : live).map(card).join('')}</div>` : `<div class="empty">${ST.tab === 'past' ? 'No past exams yet.' : 'No upcoming exams right now.'}</div>`}` : ''}
     ${ex.length ? '' : '<div class="empty">No exams for your level yet. Please check again soon.</div>'}
     <p style="margin-top:18px" class="no-print"><button class="btn btn-ink btn-sm" data-report>Semester report card</button>${out.length ? ' <button class="btn btn-line btn-sm" data-print-t>Print exam results</button>' : ''}</p>
     <div class="msg" id="msg" role="alert"></div></div>
@@ -205,17 +252,27 @@ async function loadList() {
 /* ---------- before the exam ---------- */
 function introView(x) {
   stopTimers();
-  $('app').innerHTML = `<section class="panel"><span class="pill t">${esc(x.Subject)}</span><h2>${esc(x.Title)}</h2>
-    <div class="facts"><span>${x.Minutes} minutes</span><span>${x.Questions} questions</span><span>${x.Marks} marks</span><span>Pass mark ${x.PassMark}%</span></div>
-    ${x.Instructions ? `<p>${esc(x.Instructions)}</p>` : ''}
-    <ul><li>The timer starts when you press <b>Begin</b>, but the exam always ends at the same time for everyone.</li>
-    <li>Your answers save as you go. If you lose your connection, keep writing; it will save when it returns.</li>
-    <li><b>This exam is monitored.</b> It opens full screen. Leaving it (another tab, another app, or exiting full screen) gives you a warning, and the third time your exam is submitted automatically. Copy, paste and right-click are switched off. Use one device only.</li>
-    ${x.Camera ? '<li><b>Camera required.</b> You will be asked to allow your camera. A small photo is saved every few minutes for your teacher. Keep your face visible and the camera on.</li>' : ''}
-    <li>You can only sit this exam once. When time is up your answers are sent automatically.</li>
-    <li>${x.Instant ? 'Your score appears the moment you submit, and it is added to your report card.' : 'You will see your marks after your teacher releases the results.'}</li></ul>
-    <button class="btn btn-ink" data-begin="${esc(x.ExamID)}" data-cam="${x.Camera ? 1 : 0}">Begin exam</button> <button class="btn btn-line" data-list>Back</button>
-    <div class="msg" id="msg" role="alert"></div></section>`;
+  const t = when(x.Start), day = dayOnly(x.Start), time = (t.split(', ')[1] || '').toUpperCase();
+  const can = x.Status === 'open' || x.Status === 'inprogress';
+  const row = (ic, tone, h, p) => `<div class="brow"><span class="bic ${tone}">${ic}</span><div><h4>${h}</h4><p>${p}</p></div></div>`;
+  const rows = [
+    row(IC.wifi, 'b', 'Stable connection &amp; navigation', 'Make sure your internet is steady. Move between pages of questions with the <b>Next</b> and <b>Previous</b> buttons. Your answers save as you go, and if the connection drops, keep writing: it saves when it returns. The exam is sent automatically when time runs out.'),
+    row(IC.shield, 'r', 'This exam is monitored', 'It opens full screen. Leaving it (another tab, another app, or exiting full screen) gives you a warning, and the third time your exam is submitted automatically. Copy, paste and right-click are switched off.'),
+    x.Camera ? row(IC.cam, 'p', 'Stay visible to the camera', 'You will be asked to allow your camera. A small photo is saved every few minutes for your teacher. Keep your face visible and the camera on. Turning it off counts as leaving the exam.') : '',
+    row(IC.dev, 'g', 'One sitting, one device', 'You can only sit this exam once, on one device. Close other tabs and apps before you begin. The timer starts when you press Begin, but the exam always ends at the same time for everyone.'),
+    row(IC.score, 'b', 'Your result', x.Instant ? 'Your score appears the moment you submit, and it is added to your report card.' : 'You will see your marks after your teacher releases the results.'),
+    x.Instructions ? row(IC.q, 'g', 'From your teacher', esc(x.Instructions)) : ''
+  ].join('');
+  const go = can ? `<button class="btn btn-ink" data-begin="${esc(x.ExamID)}" data-cam="${x.Camera ? 1 : 0}">${x.Status === 'inprogress' ? 'Continue exam' : 'Begin exam'}</button>`
+    : `<button class="btn btn-ink" disabled>${x.Status === 'upcoming' ? 'Opens ' + esc(when(x.Start)) : 'Not available'}</button>`;
+  $('app').innerHTML = `<div class="xdet"><div class="xhead"><button class="xback" data-list aria-label="Back to my exams">&larr;</button><h1>${esc(x.Title)}</h1></div>
+    <div class="xtiles"><div class="xt"><small>Examination date</small><b>${esc(day)}</b><span class="ti">${IC.cal}</span></div>
+      <div class="xt"><small>Examination time</small><b>${esc(time)}</b><span class="ti">${IC.clock}</span></div>
+      <div class="xt"><small>Number of questions</small><b>${x.Questions}</b><span class="ti">${IC.q}</span></div>
+      <div class="xt"><small>Duration (minutes)</small><b>${x.Minutes}</b><span class="ti">${IC.hour}</span></div></div>
+    <h2 class="xbh">Before you begin</h2><p class="xbs">Please read these instructions carefully before starting this exam. ${x.Marks} marks &middot; pass mark ${x.PassMark}%.</p>
+    <div class="xbox">${rows}<div class="brow"><span class="bic b">${IC.flag}</span><div><h4>When you are ready</h4><p>Press <b>${x.Status === 'inprogress' ? 'Continue exam' : 'Begin exam'}</b> to start. Good luck.</p></div></div></div>
+    <p class="xgo">${go} <button class="btn btn-line" data-list>Back</button></p><div class="msg" id="msg" role="alert"></div></div>`;
 }
 
 /* ---------- the exam ---------- */
@@ -476,6 +533,7 @@ document.addEventListener('click', async (e) => {
     try { const d = await call({ op: 'result', examId: b.dataset.result }); b.disabled = false; if (!d.ok) return fail(d.error); if (d.pending) return fail('Some marking is still to be finished. Please check again soon.'); resultView(d); } catch (x) { b.disabled = false; fail('Could not reach the school server.'); }
   }
   else if (t('[data-report]')) loadReport('', t('[data-report]'));
+  else if (t('[data-tab]')) { ST.tab = t('[data-tab]').dataset.tab; listView(); }
   else if (t('[data-list]')) { document.body.classList.remove('pr-t'); loadList(); }
   else if (t('[data-print]')) window.print();
   else if (t('[data-print-t]')) { document.body.classList.add('pr-t'); window.print(); setTimeout(() => document.body.classList.remove('pr-t'), 500); }
