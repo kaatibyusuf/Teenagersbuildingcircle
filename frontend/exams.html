@@ -59,6 +59,36 @@
 @media(max-width:560px){.page-exams .top nav a[href="quiz"]{display:none}}
 @media(max-width:640px){.page-exams .grid{grid-template-columns:1fr}.page-exams .parts{grid-template-columns:1fr}.page-exams .tbar{top:60px}}
 @media(max-width:640px){.page-exams table.rep th,.page-exams table.rep td{padding:8px 4px;font-size:12.5px}.page-exams table.rep th{letter-spacing:0;text-transform:none;font-size:11.5px}}
+
+.page-exams .qx{display:grid;grid-template-columns:268px minmax(0,1fr);gap:20px;align-items:start}
+.page-exams .qnav{position:sticky;top:84px;background:#fff;border-radius:18px;box-shadow:var(--shadow);padding:18px}
+.page-exams .qnav h3{font-family:var(--d);font-size:16px;color:var(--deep);margin-bottom:12px}
+.page-exams .qgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.page-exams .qgrid button{aspect-ratio:1;border-radius:8px;border:1.5px solid var(--line);background:#fff;font-weight:600;font-size:12.5px;color:var(--muted);position:relative;padding:0}
+.page-exams .qgrid button.done{background:var(--sky-l);color:var(--ink);border-color:var(--sky-d);box-shadow:inset 0 -4px 0 var(--sky-d)}
+.page-exams .qgrid button.cur{border-color:var(--ink);color:var(--ink);border-width:2px}
+.page-exams .qgrid button.flag::after{content:'';position:absolute;top:0;inset-inline-end:0;border-style:solid;border-width:0 10px 10px 0;border-color:transparent #B7791F transparent transparent;border-start-end-radius:6px}
+.page-exams .qfin{display:block;margin:16px 0 4px;font-weight:600;font-size:14px;color:var(--ink);text-decoration:underline;background:none;padding:0}
+.page-exams .qtime{margin-top:10px;font-size:14px;color:var(--muted)}.page-exams .qtime b{color:var(--ink);font-variant-numeric:tabular-nums;font-size:15px}.page-exams .qtime b.low{color:#B42318}
+.page-exams .qtitle{font-family:var(--d);color:var(--deep);font-size:clamp(20px,2.4vw,26px);margin:2px 0 14px}
+.page-exams .qlist{display:grid;gap:16px}
+.page-exams .qq{display:grid;grid-template-columns:132px minmax(0,1fr);gap:12px;align-items:start}
+.page-exams .qinfo{background:var(--wash);border-radius:14px;padding:14px;display:grid;gap:6px;font-size:12.5px;color:var(--muted);line-height:1.35}
+.page-exams .qinfo .qn{font-size:15px;color:var(--deep);font-family:var(--d)}.page-exams .qinfo .qstate{font-weight:600;color:var(--ink)}
+.page-exams .qinfo .pen{color:#B4341E;font-weight:600}.page-exams .qinfo .flagbtn{margin-top:4px;text-align:start;background:#fff}
+.page-exams .qbox{background:var(--sky-l);border-radius:14px;padding:18px 20px}
+.page-exams .qtext{font-size:16.5px;line-height:1.6;color:var(--text);font-weight:500;margin-bottom:12px}.page-exams .qtext.ar{font-size:26px;line-height:1.5}
+.page-exams .sel{font-size:13px;color:var(--muted);margin-bottom:8px}
+.page-exams .qopt{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;cursor:pointer;margin-bottom:6px;border:1.5px solid transparent}
+.page-exams .qopt:hover{background:rgba(255,255,255,.7)}.page-exams .qopt.on{background:#fff;border-color:var(--ink)}
+.page-exams .qopt input{width:18px;height:18px;flex:none;accent-color:var(--ink);padding:0;margin:0;appearance:auto;-webkit-appearance:radio;border:0;box-shadow:none;background:none}
+.page-exams .qopt .kk{font-weight:700;font-size:13px;color:var(--ink);width:18px;flex:none}
+.page-exams .qopt .tx{font-size:15.5px;font-weight:500}.page-exams .qopt .tx.ar{font-size:26px}
+.page-exams .qbox textarea{background:#fff}
+.page-exams .qmain .nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px}.page-exams .pgno{font-size:13px;color:var(--muted)}
+@media(min-width:901px){.page-exams .tbar.mob{display:none}}
+@media(max-width:900px){.page-exams .qx{grid-template-columns:1fr}.page-exams .qnav{position:static;order:2}.page-exams .qgrid{grid-template-columns:repeat(8,1fr)}}
+@media(max-width:560px){.page-exams .qq{grid-template-columns:1fr}.page-exams .qinfo{grid-template-columns:repeat(2,auto);align-items:center;justify-content:start;gap:4px 14px}.page-exams .qinfo .qn{grid-column:1/-1}.page-exams .qgrid{grid-template-columns:repeat(6,1fr)}}
 @media print{.top,.hero,.no-print,.toast{display:none!important}.page-exams .panel,.page-exams .item{box-shadow:none;border:1px solid #ccc}body.pr-t .not-t{display:none!important}body.pr-t .ro{display:block}}
 </style>
 <link rel="stylesheet" href="css/signin.css">
@@ -185,27 +215,50 @@ function introView(x) {
 
 /* ---------- the exam ---------- */
 const bk = (id) => 'hx-' + id;
-function run() {
-  const r = ST.run, q = r.qs[r.i], n = r.qs.length;
-  const answered = (qq) => { const v = r.ans[qq.id]; return v != null && String(v).trim() !== ''; };
-  const doneCount = r.qs.filter(answered).length;
+const PER = 10;                                   // questions on each page, like a classroom quiz
+const isDone = (r, q) => { const v = r.ans[q.id]; return v != null && String(v).trim() !== ''; };
+function qBlock(r, q, j) {
+  const done = isDone(r, q), mk = (+q.marks).toFixed(2);
   const body = q.type === 'written'
-    ? `<textarea id="wa" maxlength="${r.maxChars}" aria-labelledby="qt" placeholder="Write your answer here" dir="auto">${esc(r.ans[q.id] || '')}</textarea><div class="cnt"><span id="cn">${(r.ans[q.id] || '').length}</span> / ${r.maxChars}</div>`
-    : `<div role="radiogroup" aria-labelledby="qt">${q.options.map((o, k) => `<button class="opt" role="radio" aria-checked="${r.ans[q.id] === o.k}" data-k="${esc(o.k)}"><span class="k">${LBL[k]}</span><span class="tx${arCls(o.t)}">${esc(o.t)}</span></button>`).join('')}</div>`;
-  const last = r.i === n - 1;
-  $('app').innerHTML = `<div class="tbar"><b>${esc(r.exam.Title)}</b><span class="clock${r.rem <= 300 ? ' low' : ''}" id="clock" role="timer">${mmss(r.rem)}</span></div>
-    <section class="q"><div class="pmeta"><b>Question ${r.i + 1} of ${n}</b><span>${q.marks} mark${q.marks === 1 ? '' : 's'}${q.type === 'written' ? ' &middot; written' : ''}${q.penalty ? ` &middot; <b style="color:#B4341E">&minus;${+(q.penalty * q.marks).toFixed(2)} if wrong</b>` : ''}</span></div>
-    <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${doneCount}"><i style="width:${doneCount / n * 100}%"></i></div>
-    <h2 id="qt" class="${arCls(q.question)}">${esc(q.question)}</h2>${body}
-    <div style="margin-top:10px"><button class="flagbtn${r.flag[q.id] ? ' on' : ''}" data-flag>${r.flag[q.id] ? '&#9873; Flagged for review' : '&#9872; Flag for review'}</button></div>
-    <div class="nav"><button class="btn btn-line" data-back ${r.i === 0 ? 'disabled' : ''}>Back</button>
-    ${last ? `<button class="btn btn-ink" data-review>Review and submit</button>` : `<button class="btn btn-ink" data-next>Next</button>`}</div>
-    <div class="dots" aria-label="Jump to a question">${r.qs.map((qq, j) => `<button class="${answered(qq) ? 'done ' : ''}${j === r.i ? 'cur ' : ''}${r.flag[qq.id] ? 'flag' : ''}" data-go="${j}" aria-label="Question ${j + 1}${answered(qq) ? ', answered' : ''}">${j + 1}</button>`).join('')}</div>
-    <div class="msg" id="msg" role="alert"></div></section>`;
+    ? `<textarea class="wa" data-i="${j}" maxlength="${r.maxChars}" aria-labelledby="qt${j}" placeholder="Write your answer here" dir="auto">${esc(r.ans[q.id] || '')}</textarea><div class="cnt"><span id="cn${j}">${(r.ans[q.id] || '').length}</span> / ${r.maxChars}</div>`
+    : `<div class="sel">Select one:</div><div role="radiogroup" aria-labelledby="qt${j}">${q.options.map((o, k) => `<label class="qopt${r.ans[q.id] === o.k ? ' on' : ''}"><input type="radio" name="q${j}" data-i="${j}" data-k="${esc(o.k)}"${r.ans[q.id] === o.k ? ' checked' : ''}><span class="kk">${LBL[k]}</span><span class="tx${arCls(o.t)}">${esc(o.t)}</span></label>`).join('')}</div>`;
+  const pen = q.penalty ? `<span class="pen">&minus;${+(q.penalty * q.marks).toFixed(2)} if wrong</span>` : '';
+  return `<article class="qq" id="q-${j}" data-q="${j}">
+    <aside class="qinfo"><b class="qn">Question <span>${j + 1}</span></b><span class="qstate">${done ? 'Answer saved' : 'Not yet answered'}</span><span>Marked out of ${mk}</span>${q.type === 'written' ? '<span>Written answer</span>' : ''}${pen}
+    <button class="flagbtn${r.flag[q.id] ? ' on' : ''}" data-flag="${j}">${r.flag[q.id] ? '&#9873; Flagged' : '&#9872; Flag question'}</button></aside>
+    <div class="qbox"><div id="qt${j}" class="qtext${arCls(q.question)}">${esc(q.question)}</div>${body}</div></article>`;
+}
+function navBtns(r) {
+  const from = (r.pg || 0) * PER, to = Math.min(r.qs.length, from + PER);
+  return r.qs.map((q, j) => `<button class="${isDone(r, q) ? 'done ' : ''}${j >= from && j < to ? 'cur ' : ''}${r.flag[q.id] ? 'flag' : ''}" data-go="${j}" aria-label="Question ${j + 1}${isDone(r, q) ? ', answered' : ''}">${j + 1}</button>`).join('');
+}
+function run() {
+  const r = ST.run, n = r.qs.length, pages = Math.ceil(n / PER);
+  r.pg = Math.max(0, Math.min(r.pg || 0, pages - 1));
+  const from = r.pg * PER, to = Math.min(n, from + PER), last = r.pg === pages - 1;
+  $('app').innerHTML = `<div class="tbar mob"><b>${esc(r.exam.Title)}</b><span class="clock clk${r.rem <= 300 ? ' low' : ''}" role="timer">${mmss(r.rem)}</span></div>
+    <div class="qx"><aside class="qnav"><h3>Quiz navigation</h3><div class="qgrid" id="qgrid" aria-label="Jump to a question">${navBtns(r)}</div>
+      <button class="qfin" data-review>Finish attempt &hellip;</button>
+      <div class="qtime">Time left <b class="clk${r.rem <= 300 ? ' low' : ''}">${mmss(r.rem)}</b></div></aside>
+    <section class="qmain"><h2 class="qtitle">${esc(r.exam.Title)}</h2>
+      <div class="qlist">${r.qs.slice(from, to).map((q, k) => qBlock(r, q, from + k)).join('')}</div>
+      <div class="nav"><button class="btn btn-line" data-prevp ${r.pg === 0 ? 'disabled' : ''}>Previous page</button><span class="pgno">Page ${r.pg + 1} of ${pages}</span>
+      ${last ? `<button class="btn btn-ink" data-review>Finish attempt &hellip;</button>` : `<button class="btn btn-ink" data-nextp>Next page</button>`}</div>
+      <div class="msg" id="msg" role="alert"></div></section></div>`;
+}
+/* after an answer or a flag, update only that question and the navigation, so the page never jumps */
+function refresh(j) {
+  const r = ST.run, q = r.qs[j], blk = document.getElementById('q-' + j);
+  if (blk) {
+    const st = blk.querySelector('.qstate'); if (st) st.textContent = isDone(r, q) ? 'Answer saved' : 'Not yet answered';
+    blk.querySelectorAll('.qopt').forEach((l) => l.classList.toggle('on', l.querySelector('input').dataset.k === r.ans[q.id]));
+    const fb = blk.querySelector('[data-flag]'); if (fb) { fb.classList.toggle('on', !!r.flag[q.id]); fb.innerHTML = r.flag[q.id] ? '&#9873; Flagged' : '&#9872; Flag question'; }
+  }
+  markNav(j);
 }
 function reviewView() {
   const r = ST.run, un = r.qs.filter((q) => { const v = r.ans[q.id]; return v == null || String(v).trim() === ''; }), fl = r.qs.filter((q) => r.flag[q.id]);
-  $('app').innerHTML = `<div class="tbar"><b>${esc(r.exam.Title)}</b><span class="clock${r.rem <= 300 ? ' low' : ''}" id="clock" role="timer">${mmss(r.rem)}</span></div>
+  $('app').innerHTML = `<div class="tbar"><b>${esc(r.exam.Title)}</b><span class="clock clk${r.rem <= 300 ? ' low' : ''}" role="timer">${mmss(r.rem)}</span></div>
     <section class="panel"><h2>Ready to submit?</h2>
     <p>You answered <b>${r.qs.length - un.length} of ${r.qs.length}</b> questions.${un.length ? ` Not answered: <b>${un.map((q) => r.qs.indexOf(q) + 1).join(', ')}</b>.` : ''}${fl.length ? ` Flagged: <b>${fl.map((q) => r.qs.indexOf(q) + 1).join(', ')}</b>.` : ''}</p>
     <p style="margin-top:8px">After you submit you cannot change your answers.</p>
@@ -217,7 +270,7 @@ function startClock() {
   clearInterval(ST.timer);
   ST.timer = setInterval(() => {
     r.rem = Math.max(0, Math.round(r.rem0 - (performance.now() - r.t0) / 1000));
-    const c = $('clock'); if (c) { c.textContent = mmss(r.rem); c.classList.toggle('low', r.rem <= 300); }
+    document.querySelectorAll('.clk').forEach((c) => { c.textContent = mmss(r.rem); c.classList.toggle('low', r.rem <= 300); });
     if (r.rem <= 0 && !r.ending) { r.ending = true; submit(true); }
   }, 500);
   clearInterval(ST.saveT);
@@ -232,6 +285,13 @@ async function save() {
   catch (e) { /* offline: keep writing, it saves on the next tick */ }
   saving = false;
 }
+function markNav(j) {                              // tick one number in the navigation without redrawing it, so a click on it is never lost
+  const r = ST.run, g = $('qgrid'); if (!r || !g || !g.children[j]) return;
+  const q = r.qs[j], b = g.children[j];
+  b.classList.toggle('done', isDone(r, q)); b.classList.toggle('flag', !!r.flag[q.id]);
+  b.setAttribute('aria-label', 'Question ' + (j + 1) + (isDone(r, q) ? ', answered' : ''));
+  const blk = document.getElementById('q-' + j), st = blk && blk.querySelector('.qstate'); if (st) st.textContent = isDone(r, q) ? 'Answer saved' : 'Not yet answered';
+}
 function stopRun() { clearInterval(ST.timer); clearInterval(ST.saveT); ST.timer = ST.saveT = 0; }
 
 async function begin(id, btn) {
@@ -241,7 +301,7 @@ async function begin(id, btn) {
     if (!d.ok) { btn.disabled = false; return fail(d.error); }
     let ans = d.answers || {}, flag = {};
     try { const b = JSON.parse(sessionStorage.getItem(bk(id)) || 'null'); if (b) { ans = Object.assign({}, b.ans || {}, ans); flag = b.flag || {}; } } catch (e) {}
-    ST.run = { exam: d.exam, qs: d.questions, ans, flag, i: 0, rem: d.remainingSec, maxChars: d.maxChars || 3000, ending: false };
+    ST.run = { exam: d.exam, qs: d.questions, ans, flag, pg: 0, rem: d.remainingSec, maxChars: d.maxChars || 3000, ending: false };
     run(); startClock(); window.scrollTo(0, 0);
   } catch (e) { btn.disabled = false; fail('Could not reach the school server. Please try again.'); }
 }
@@ -350,21 +410,21 @@ document.addEventListener('click', async (e) => {
   else if (t('[data-list]')) { document.body.classList.remove('pr-t'); loadList(); }
   else if (t('[data-print]')) window.print();
   else if (t('[data-print-t]')) { document.body.classList.add('pr-t'); window.print(); setTimeout(() => document.body.classList.remove('pr-t'), 500); }
-  else if (r && t('[data-k]')) { r.ans[r.qs[r.i].id] = t('[data-k]').dataset.k; remember(); run(); save(); }
-  else if (r && t('[data-next]')) { r.i++; run(); window.scrollTo(0, 0); save(); }
-  else if (r && t('[data-back]')) { r.i--; run(); window.scrollTo(0, 0); }
-  else if (r && t('[data-go]')) { r.i = +t('[data-go]').dataset.go; run(); window.scrollTo(0, 0); }
-  else if (r && t('[data-flag]')) { const id = r.qs[r.i].id; r.flag[id] = !r.flag[id]; remember(); run(); }
+  else if (r && t('[data-k]')) { const j = +t('[data-k]').dataset.i; r.ans[r.qs[j].id] = t('[data-k]').dataset.k; remember(); refresh(j); save(); }
+  else if (r && t('[data-nextp]')) { r.pg++; run(); window.scrollTo(0, 0); save(); }
+  else if (r && t('[data-prevp]')) { r.pg--; run(); window.scrollTo(0, 0); }
+  else if (r && t('[data-go]')) { const j = +t('[data-go]').dataset.go; if (Math.floor(j / PER) !== r.pg) { r.pg = Math.floor(j / PER); run(); } const el = document.getElementById('q-' + j); if (el) el.scrollIntoView({ block: 'center' }); }
+  else if (r && t('[data-flag]')) { const j = +t('[data-flag]').dataset.flag, id = r.qs[j].id; r.flag[id] = !r.flag[id]; remember(); refresh(j); }
   else if (r && t('[data-review]')) { save(); reviewView(); window.scrollTo(0, 0); }
   else if (r && t('[data-resume]')) { run(); }
   else if (t('[data-final]') && !ST.busy) submit(false);
 });
 document.addEventListener('change', (e) => { if (e.target.id === 'rterm') loadReport(e.target.value); });
 document.addEventListener('input', (e) => {
-  const r = ST.run; if (!r || e.target.id !== 'wa') return;
-  r.ans[r.qs[r.i].id] = e.target.value; remember(); const c = $('cn'); if (c) c.textContent = e.target.value.length;
+  const r = ST.run; if (!r || !e.target.classList.contains('wa')) return;
+  const j = +e.target.dataset.i; r.ans[r.qs[j].id] = e.target.value; remember(); const c = $('cn' + j); if (c) c.textContent = e.target.value.length; markNav(j);
 });
-document.addEventListener('focusout', (e) => { if (ST.run && e.target.id === 'wa') save(); });
+document.addEventListener('focusout', (e) => { if (ST.run && e.target.classList && e.target.classList.contains('wa')) save(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && ST.run) save(); });
 window.addEventListener('beforeunload', (e) => { if (ST.run && !ST.run.ending) { e.preventDefault(); e.returnValue = ''; } });
 
