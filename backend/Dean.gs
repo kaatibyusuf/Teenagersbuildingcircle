@@ -192,6 +192,12 @@ function exam_panel_(person, a, p) {
         return { StudentID: s.StudentID, Name: s.Name, Level: s.Level, Status: s.Status, Submitted: !!s.Submitted, Complete: !!s.Complete, Percent: s.Percent, Grade: s.Grade,
           Mcq: s.Mcq, Written: s.Written, Oral: s.Oral, Started: s.Started, Strikes: s.Strikes, Auto: !!s.Auto, Flags: s.Flags }; }) };
     }
+    if (a === 'examresits') { if (!owner) return { ok: false, error: 'Unknown action.' }; return { ok: true, requests: ex_resitList_() }; }
+    if (a === 'examresitdecide') {
+      if (!owner) return { ok: false, error: 'Unknown action.' };
+      const lk = LockService.getScriptLock(); lk.waitLock(20000);
+      try { return ex_resitDecide_(me, p); } finally { lk.releaseLock(); }
+    }
     if (a === 'examsnaps') { if (!owner) return { ok: false, error: 'Unknown action.' }; return ex_tSnaps_(me, p); }
     if (a !== 'examgrant') return { ok: false, error: 'Unknown action.' };
     const lock = LockService.getScriptLock(); lock.waitLock(20000);

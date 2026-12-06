@@ -392,3 +392,48 @@ test('a new Dean login is asked to choose his own code, and a month-start owner 
   env.run("rs_mcAdd_('dean', 'DN-001')");
   assert.equal(env.call('rs_mcCheck_', { kind: 'dean', id: 'DN-001', code: 'dean-code-1' }).mustChange, true);
 });
+
+const own = (env, p) => env.call('ownerFromRequest', Object.assign({ id: 'OW-001', code: 'owner-code-1' }, p));
+function autoSubmitted() {
+  const env = windowWorld(10, '');
+  stu(env, 'start', { examId: 'EXW', device: 'dA' });
+  stu(env, 'flag', { examId: 'EXW', kind: 'tab', device: 'dA' }); stu(env, 'flag', { examId: 'EXW', kind: 'app', device: 'dA' }); stu(env, 'flag', { examId: 'EXW', kind: 'fullscreen', device: 'dA' });
+  return env;
+}
+test('a student submitted automatically can ask for a resit, once, and the Owner approves it', () => {
+  const env = autoSubmitted();
+  const ex = stu(env, 'list', {}).exams.find((x) => x.ExamID === 'EXW');
+  assert.equal(ex.Resit.CanAsk, true); assert.equal(ex.Resit.Auto, true);
+  assert.equal(stu(env, 'resit', { examId: 'EXW', reason: 'x' }).ok, false, 'a reason is needed');
+  const r = stu(env, 'resit', { examId: 'EXW', reason: 'My phone lost the connection and the screen changed.' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(stu(env, 'resit', { examId: 'EXW', reason: 'Please, again.' }).ok, false, 'one request per exam');
+  const after = stu(env, 'list', {}).exams.find((x) => x.ExamID === 'EXW');
+  assert.equal(after.Resit.CanAsk, false); assert.equal(after.Resit.Status, 'Pending');
+  assert.equal(own(env, { action: 'ow_login' }).resits, 1);
+  const list = own(env, { action: 'ow_examresits' }).requests;
+  assert.equal(list.length, 1); assert.match(list[0].Reason, /connection/); assert.equal(list[0].Status, 'Pending');
+  assert.equal(call(env, { action: 'dean_examresits' }).ok, false, 'the Dean does not decide resit requests');
+  const d = own(env, { action: 'ow_examresitdecide', examId: 'EXW', studentId: 'HM-0001', decision: 'approve', hours: 24, minutes: 30 });
+  assert.equal(d.ok, true, JSON.stringify(d));
+  assert.equal(own(env, { action: 'ow_examresits' }).requests[0].Status, 'Approved');
+  const h = env.sheets.ExamSittings.data[0], row = env.sheets.ExamSittings.data[1];
+  assert.equal(Number(row[h.indexOf('Strikes')]), 0); assert.equal(row[h.indexOf('AutoSubmit')], '');
+  const again = stu(env, 'start', { examId: 'EXW', device: 'dB' });
+  assert.equal(again.ok, true, JSON.stringify(again)); assert.equal(again.strikes, 0);
+  assert.equal(own(env, { action: 'ow_examresitdecide', examId: 'EXW', studentId: 'HM-0001', decision: 'decline' }).ok, false, 'already answered');
+});
+test('a declined resit request stays declined and cannot be asked again', () => {
+  const env = autoSubmitted();
+  stu(env, 'resit', { examId: 'EXW', reason: 'I would like to sit it again.' });
+  assert.equal(own(env, { action: 'ow_examresitdecide', examId: 'EXW', studentId: 'HM-0001', decision: 'decline' }).ok, true);
+  const ex = stu(env, 'list', {}).exams.find((x) => x.ExamID === 'EXW');
+  assert.equal(ex.Resit.Status, 'Declined'); assert.equal(ex.Resit.CanAsk, false);
+  assert.equal(stu(env, 'resit', { examId: 'EXW', reason: 'Please reconsider.' }).ok, false);
+});
+test('a student still writing cannot ask for a resit', () => {
+  const env = windowWorld(10, '');
+  stu(env, 'start', { examId: 'EXW', device: 'dA' });
+  assert.equal(stu(env, 'resit', { examId: 'EXW', reason: 'Just in case I need it.' }).ok, false);
+  assert.equal(stu(env, 'list', {}).exams.find((x) => x.ExamID === 'EXW').Resit.CanAsk, false);
+});

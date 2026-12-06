@@ -79,6 +79,7 @@ window.PORTAL_SHELL = {
 <style>.note p { margin: 0 0 12px; line-height: 1.75; max-width: 72ch; } .note .note-hi { font-weight: 700; color: var(--deep); } .note .note-focus { margin: 4px 0 14px; } .note .note-focus b { display: block; margin-top: 2px; font-size: 16px; font-weight: 600; line-height: 1.5; } .note .note-end { margin: 0; }</style>
 <script src="js/fee-lock.js"></script>
 <link rel="stylesheet" href="css/signin.css">
+<link rel="stylesheet" href="css/student-signin.css">
 </head>
 <body>
 <header class="top"><div>
@@ -86,7 +87,13 @@ window.PORTAL_SHELL = {
 <nav><a class="btn btn-line" href="my-card">My cards</a><a class="btn btn-line" href="./">Home</a><button class="btn btn-ink" id="out" hidden>Log out</button></nav>
 </div></header>
 
-<main id="login" class="login"><form class="lbox" id="lf" novalidate>
+<main id="login" class="login sl">
+<aside class="sl-side"><div class="sl-mark"><svg viewBox="0 0 377.21 459.6" width="22" height="27" fill="#062F4D" aria-hidden="true"><path d="M0.14 280.14c4.28,65.12 98.42,133.97 163.39,172.42 15.86,9.39 34.24,9.39 50.11,-0.01 52.97,-31.37 159.02,-102.63 163.43,-172.41l-376.92 0zm302.67 -162.41l74.4 105.8 0 -126.48c0,-20.52 -11.85,-38.03 -30.9,-45.66l-125.46 -50.22 81.96 116.56zm-228.42 0l82.79 -117.73 -126.49 51.28c-18.95,7.68 -30.7,25.13 -30.7,45.57l0 126.67 74.4 -105.8zm114.21 -8.75c35.22,0 63.77,28.55 63.77,63.77 0,35.22 -28.55,63.77 -63.77,63.77 -35.22,0 -63.77,-28.55 -63.77,-63.77 0,-35.22 28.55,-63.77 63.77,-63.77z"/></svg></div>
+<h2>Your classes, results and fees in one place.</h2><p>Everything your teachers set for you, from the first class of the day to your latest result.</p>
+<ul><li>See today’s timetable and join class</li><li>Hand in assignments and follow your results</li><li>Pay fees and follow your progress</li></ul>
+<small>Ado-Ekiti · Himaayah Schools</small></aside>
+<form class="lbox" id="lf" novalidate>
+<div class="sl-kick">Teenagers Building Circle</div>
 <h1>Teenagers Building Circle</h1><p>Sign in with the Student ID and access code the school gave you.</p>
 <div class="demo" id="demoNote" hidden><b>Demo mode.</b> Use ID <b>DEMO</b> and code <b>demo</b> to see sample data.</div>
 <div class="f"><label for="sid">Student ID</label><input id="sid" autocomplete="username" autocapitalize="characters" placeholder="e.g. HM-0001" required></div>

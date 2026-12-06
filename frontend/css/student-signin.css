@@ -15,7 +15,7 @@ html body main.login.sl > .sl-side { flex: 0 0 38%; max-width: 480px; background
 html body main.login.sl > .lbox:not(.phelp) { flex: 1; max-width: none; min-height: 0; padding: 40px 56px; align-items: center; justify-content: center; }
 html body main.login.sl > .lbox:not(.phelp)::before, html body main.login.sl > .lbox:not(.phelp)::after { display: none !important; }
 html body main.login.sl > .lbox:not(.phelp) > * { max-width: 400px; }
-html body main.login.sl > .lbox:not(.phelp) .sl-kick { color: #094570; font-size: 12.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
+html body main.login.sl > .lbox:not(.phelp) :is(.sl-kick, .kick) { color: #094570; font-size: 12.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
 html body main.login.sl > .lbox:not(.phelp) h1 { text-align: left; font-size: 30px; font-weight: 700; color: #0E2A3D; margin-bottom: 8px; }
 html body main.login.sl > .lbox:not(.phelp) > p { text-align: left; color: #5B6E7F; font-size: 15px; margin-bottom: 22px; }
 html body main.login.sl > .lbox:not(.phelp) :is(input, select) { height: 48px; border-radius: 10px; border: 1.5px solid #D5DEE7; }
@@ -46,3 +46,8 @@ body:has(#login:not([hidden])) .grp-fab { display: none !important; }
   .sl-tiles div { border: 1px solid #E3EAF0; background: #F4F8FB; border-radius: 12px; padding: 11px 10px; font-size: 12px; line-height: 1.35; color: #5B6E7F; }
   .sl-tiles b { display: block; color: #0E2A3D; font-size: 13px; margin-bottom: 2px; }
 }
+
+/* the other portals' sign-in pages already carry a small crest and label: the panel replaces the crest, the label becomes the heading label */
+html body main.login.sl > .lbox:not(.phelp) .crest { display: none; }
+html body main.login.sl > .lbox:not(.phelp) .kick::before { display: none; }
+html body main.login.sl > .lbox:not(.phelp) .lnote { text-align: left; color: #5B6E7F; font-size: 14px; margin-top: 16px; }

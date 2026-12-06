@@ -41,7 +41,7 @@ function ownerFromRequest(p) {
     if (au.error) return { ok: false, error: au.error };
     const a = String(p.action || ''), who = String(au.row.Name || au.row.OwnerID);
     p._panel = 'owner';
-    if (a === 'ow_exams' || a === 'ow_examdetail' || a === 'ow_examgrant' || a === 'ow_examsnaps') return exam_panel_(au.row, a, p);   // exam scores and resits (Dean.gs)
+    if (a === 'ow_exams' || a === 'ow_examdetail' || a === 'ow_examgrant' || a === 'ow_examsnaps' || a === 'ow_examresits' || a === 'ow_examresitdecide') return exam_panel_(au.row, a, p);   // exam scores and resits (Dean.gs)
     let r = { ok: true };
     if (a === 'ow_payout') r = ow_payout_(p);
     else if (a === 'ow_salpay') r = sal_pay_(who, p);
@@ -53,8 +53,7 @@ function ownerFromRequest(p) {
     else if (a === 'ow_request') r = typeof sp_saveRequest_ === 'function' ? sp_saveRequest_(p) : { ok: false, error: 'Sponsorships are not set up yet.' };
     else if (a === 'ow_testimonial') r = typeof tm_save_ === 'function' ? tm_save_(p) : { ok: false, error: 'Testimonials are not set up yet.' };
     else if (a === 'ow_trial') r = typeof tr_save_ === 'function' ? tr_save_(p) : { ok: false, error: 'Trial classes are not set up yet.' };
-    else if (a === 'ow_enrolconfirm') r = ow_enrolConfirm_(who, p);
-    else if (a === 'ow_enrolreject') r = ow_enrolReject_(who, p);
+    else if (a === 'ow_enrolconfirm' || a === 'ow_enrolreject') r = { ok: false, error: 'Payments are confirmed by the Dean or in the admin, not on the Owner page.' };
     else if (a === 'ow_enquiry') r = ow_enquiry_(p);
     else if (a === 'ow_setactive') r = dean_setActive_(who, p);   // mark a student as left, or bring them back (Dean.gs)
     else if (a === 'ow_password') r = acd_setCode_(au.t, au.row, p.newCode);
@@ -114,11 +113,16 @@ function ow_payload_(me) {
   // enrolments
   const E = ow_try_(typeof EN_TAB === 'string' ? EN_TAB : 'Enrolments');
   const enr = { month: 0, last: 0, byProg: {}, pending: [] };
+  const paidRefs = {};   // an enrolment whose payment is already confirmed anywhere (Payments, AcademyPayments, SkillsPayments) is not waiting any more
+  ['Payments', 'AcademyPayments', 'SkillsPayments'].forEach(function (tab) {
+    ow_try_(tab).rows.forEach(function (x) { const ok = tab !== 'Payments' || String(x.Status).trim().toLowerCase() === 'confirmed'; if (ok && x.Reference) paidRefs[String(x.Reference).trim()] = true; });
+  });
   E.rows.forEach(function (r) {
     if (!r.Ref) return;
     const m = iso_(r.Submitted).slice(0, 7), st = String(r.Status || '');
     if (m === month) { enr.month++; enr.byProg[r.Programme || 'Other'] = (enr.byProg[r.Programme || 'Other'] || 0) + 1; }
     if (m === last) enr.last++;
+    if (String(r.StudentID || '').trim() || paidRefs[String(r.Ref).trim()]) return;   // already confirmed or has an account
     if (['Receipt sent', 'Card paid'].indexOf(st) >= 0 || (st === 'Awaiting card payment' && dn_(today) - dn_(iso_(r.Submitted) || today) <= 7)) {
       enr.pending.push({ Ref: String(r.Ref), Submitted: iso_(r.Submitted, true), Name: String(r.StudentName || ''), Programme: String(r.Programme || ''), Plan: String(r.Plan || ''), Status: st,
         Amount: Number(r.Amount) || 0, Phone: String(r.KinPhone || ''), WhatsApp: waLink_(r.KinPhone, 'Assalaamu alaykum. This is Himaayah Schools about the enrolment for ' + String(r.StudentName || '').split(' ')[0] + ' (' + r.Ref + ').') });
@@ -185,6 +189,7 @@ function ow_payload_(me) {
       dueSoon: dueSoon, paidUp: paidUp, referralDue: ref.dueTotal, waitlist: wl.total, subscribers: nl.active
     },
     months: months.map(function (m) { return { Month: m, Total: money[m].total, Card: money[m].card, ByProg: money[m].byProg }; }),
+    resits: typeof ex_resitPending_ === 'function' ? ex_resitPending_() : 0,
     enquiries: ow_enquiries_(), active: active, enrol: enr, overdue: overdue, referrals: ref, waitlist: wl, newsletter: nl, mail: mail, attention: attention,
     sources: ow_sources_(),
     reports: typeof rp_status_ === 'function' ? rp_status_() : null,

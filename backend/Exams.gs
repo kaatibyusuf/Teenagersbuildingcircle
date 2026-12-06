@@ -46,6 +46,7 @@
 const EX_TABS = {
   Exams: ['ExamID', 'Title', 'Subject', 'Level', 'Start', 'Minutes', 'PassMark', 'OralMarks', 'Instructions', 'Shuffle', 'State', 'CreatedBy', 'Created', 'Kind', 'Term', 'Instant', 'Window', 'Camera', 'Draw'],
   ExamSnaps: ['ExamID', 'StudentID', 'At', 'Img'],
+  ExamResits: ['ExamID', 'StudentID', 'Reason', 'At', 'Status', 'DecidedBy', 'DecidedAt'],
   ExamQuestions: ['ExamID', 'QID', 'Type', 'Question', 'A', 'B', 'C', 'D', 'Correct', 'Marks', 'Explanation', 'ModelAnswer', 'Penalty'],
   ExamSittings: ['ExamID', 'StudentID', 'Started', 'Deadline', 'Submitted', 'Answers', 'McqScore', 'WrittenScores', 'WrittenMarked', 'Comment', 'MarkedBy', 'GrantUntil', 'GrantMinutes', 'GrantedBy', 'Device', 'Seen', 'Strikes', 'FlagLog', 'AutoSubmit'],
   ExamOral: ['ExamID', 'StudentID', 'Slot', 'Score', 'Comment', 'MarkedBy'],
@@ -263,6 +264,7 @@ function examsRequest(p) {
         return ex_studentSave_(st, p, op === 'submit');
       } finally { lock.releaseLock(); }
     }
+    if (op === 'resit') { const lock = LockService.getScriptLock(); lock.waitLock(20000); try { return ex_studentResit_(st, p); } finally { lock.releaseLock(); } }
     if (op === 'result') return ex_studentResult_(st, p);
     if (op === 'report') return ex_studentReport_(st, p);
     return ex_studentList_(st);
@@ -282,7 +284,7 @@ function ex_visibleExams_(st) {
 
 function ex_studentList_(st) {
   const sid = key_(st.StudentID), now = ex_now_();
-  const sittings = ex_table_('ExamSittings'), oral = ex_table_('ExamOral'), allQs = ex_table_('ExamQuestions');
+  const sittings = ex_table_('ExamSittings'), oral = ex_table_('ExamOral'), allQs = ex_table_('ExamQuestions'), resits = ex_table_('ExamResits');
   const exams = ex_visibleExams_(st).map(function (e) {
     const qs = ex_drawn_(e, allQs.rows.filter(function (q) { return key_(q.ExamID) === key_(e.ExamID) && String(q.Question || '').trim() && (ex_isWritten_(q) || ex_options_(q).length >= 2); }), sid);
     let sit = ex_sitting_(sittings, e.ExamID, sid); const or = ex_oralRow_(oral, e.ExamID, sid);
@@ -308,6 +310,7 @@ function ex_studentList_(st) {
     }
     out.Instant = ex_instant_(e);
     out.Camera = ex_camera_(e);
+    out.Resit = ex_resitInfo_(e, sit, status, resits, sid);
     if (status === 'published') {
       const c = ex_compute_(e, qs, sit, or);
       out.Result = c.complete ? { percent: c.percent, grade: c.grade, remark: EX_REMARK[c.grade], passed: c.passed, score: c.score, outOf: c.outOf, absent: c.absent } : { pending: true };
@@ -319,6 +322,59 @@ function ex_studentList_(st) {
   const avg = done.length ? Math.round(done.reduce(function (s, x) { return s + x.Result.percent; }, 0) / done.length) : null;
   return { ok: true, term: schoolTerm_(), student: { name: st.Name, level: st.Level }, exams: exams, average: avg, averageGrade: avg == null ? '' : ex_grade_(avg),
     blocked: EX_BLOCK_OVERDUE && payStatus_(st) === 'Overdue', examsFrom: EX_EXAMS_FROM, examsFromText: ex_nice_(EX_EXAMS_FROM) };
+}
+
+/* ===== RESIT REQUESTS =====
+   A student who missed an exam, or was submitted automatically after three warnings, can ask for a resit while the exam is still Live. The Owner approves or declines
+   (Dean.gs, exam_panel_). Approving allows the resit through ex_tGrant_, and for an automatic submission also clears the warnings and the device lock. One request per student per exam. */
+const EX_RESIT_MAX_CHARS = 300;
+function ex_resitRow_(resits, examId, sid) { return resits.rows.filter(function (r) { return key_(r.ExamID) === key_(examId) && key_(r.StudentID) === key_(sid); })[0]; }
+function ex_resitInfo_(e, sit, status, resits, sid) {
+  const r = ex_resitRow_(resits, e.ExamID, sid), auto = !!sit && key_(sit.AutoSubmit) === 'TRUE';
+  const eligible = ex_state_(e) === 'Live' && (status === 'missed' || (status === 'submitted' && auto));
+  const s = r ? String(r.Status || 'Pending') : '';
+  return { CanAsk: eligible && !r, Status: s, Auto: auto && status === 'submitted' };
+}
+function ex_studentResit_(st, p) {
+  const e = ex_studentExam_(st, p.examId), sid = key_(st.StudentID);
+  const reason = String(p.reason || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, EX_RESIT_MAX_CHARS);
+  if (reason.length < 5) ex_fail_('Please say briefly why you need a resit.');
+  const sittings = ex_table_('ExamSittings'), resits = ex_table_('ExamResits'), sit = ex_sitting_(sittings, e.ExamID, sid), now = ex_now_();
+  const start = ex_start_(e), auto = !!sit && key_(sit.AutoSubmit) === 'TRUE';
+  const submitted = !!sit && !!String(sit.Submitted || '').trim();
+  const missed = !sit || !sit.Started ? (now > ex_beginBy_(e) && !(sit && String(sit.GrantUntil || '').trim() && now <= ex_epoch_(String(sit.GrantUntil)))) : false;
+  if (ex_state_(e) !== 'Live') ex_fail_('Results are already published, so a resit can no longer be requested.');
+  if (!(missed || (submitted && auto))) ex_fail_('A resit can be requested only after you miss an exam or are submitted automatically.');
+  if (ex_resitRow_(resits, e.ExamID, sid)) ex_fail_('You have already asked for a resit for this exam.');
+  append_(resits, { ExamID: String(e.ExamID).trim(), StudentID: String(st.StudentID).trim(), Reason: reason, At: ex_fmt_(now, true), Status: 'Pending' }, ['ExamID', 'StudentID', 'Reason', 'At']);
+  return { ok: true, message: 'Your request has been sent. The school will reply here.' };
+}
+/* The Owner's list of requests, newest first. */
+function ex_resitList_() {
+  const resits = ex_table_('ExamResits'), exams = ex_table_('Exams'), studs = table_('Students'), byEx = {}, byStu = {};
+  exams.rows.forEach(function (e) { byEx[key_(e.ExamID)] = e; });
+  studs.rows.forEach(function (s) { byStu[key_(s.StudentID)] = s; });
+  return resits.rows.filter(function (r) { return r.ExamID && r.StudentID; }).map(function (r) {
+    const e = byEx[key_(r.ExamID)] || {}, s = byStu[key_(r.StudentID)] || {};
+    return { ExamID: String(r.ExamID), Exam: String(e.Title || ''), Subject: String(e.Subject || ''), StudentID: String(r.StudentID), Name: String(s.Name || r.StudentID), Level: String(s.Level || ''),
+      Reason: String(r.Reason || ''), At: String(r.At || ''), Status: String(r.Status || 'Pending'), DecidedBy: String(r.DecidedBy || ''), Live: ex_state_(e) === 'Live' };
+  }).sort(function (a, b) { return a.At < b.At ? 1 : -1; });
+}
+function ex_resitPending_() { return ex_table_('ExamResits').rows.filter(function (r) { return r.ExamID && String(r.Status || 'Pending') === 'Pending'; }).length; }
+function ex_resitDecide_(me, p) {
+  const resits = ex_table_('ExamResits'), r = ex_resitRow_(resits, p.examId, p.studentId);
+  if (!r) ex_fail_('That request was not found.');
+  if (String(r.Status || 'Pending') !== 'Pending') ex_fail_('This request has already been answered.');
+  const by = String(me.Name || me.TeacherID), at = ex_fmt_(ex_now_(), true);
+  if (String(p.decision) === 'decline') {
+    put_(resits, r._row, 'Status', 'Declined'); put_(resits, r._row, 'DecidedBy', by, true); put_(resits, r._row, 'DecidedAt', at, true);
+    return { ok: true, message: 'Request declined.' };
+  }
+  const g = ex_tGrant_(me, p);   // allows the resit (reopens an automatic submission, or opens a late sitting)
+  const sittings = ex_table_('ExamSittings'), sit = ex_sitting_(sittings, p.examId, p.studentId);
+  if (sit && key_(sit.AutoSubmit) === 'TRUE') { put_(sittings, sit._row, 'Strikes', 0); put_(sittings, sit._row, 'AutoSubmit', '', true); put_(sittings, sit._row, 'Device', '', true); }
+  put_(resits, r._row, 'Status', 'Approved'); put_(resits, r._row, 'DecidedBy', by, true); put_(resits, r._row, 'DecidedAt', at, true);
+  return { ok: true, message: 'Resit approved. The student has ' + g.minutes + ' minutes once they press Start.' };
 }
 
 function ex_studentExam_(st, examId) {

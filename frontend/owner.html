@@ -60,6 +60,7 @@ window.PORTAL_SHELL = {
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
 <link rel="stylesheet" href="css/signin.css">
+<link rel="stylesheet" href="css/student-signin.css">
 </head>
 <body>
 <header class="top"><div>
@@ -67,7 +68,12 @@ window.PORTAL_SHELL = {
 <nav><a class="btn btn-line" href="./">Home</a><button class="btn btn-ink" id="out" hidden>Log out</button></nav>
 </div></header>
 
-<main id="login" class="login"><form class="lbox" id="lf" novalidate>
+<main id="login" class="login sl">
+<aside class="sl-side"><div class="sl-mark"><svg viewBox="0 0 377.21 459.6" width="22" height="27" fill="#062F4D" aria-hidden="true"><path d="M0.14 280.14c4.28,65.12 98.42,133.97 163.39,172.42 15.86,9.39 34.24,9.39 50.11,-0.01 52.97,-31.37 159.02,-102.63 163.43,-172.41l-376.92 0zm302.67 -162.41l74.4 105.8 0 -126.48c0,-20.52 -11.85,-38.03 -30.9,-45.66l-125.46 -50.22 81.96 116.56zm-228.42 0l82.79 -117.73 -126.49 51.28c-18.95,7.68 -30.7,25.13 -30.7,45.57l0 126.67 74.4 -105.8zm114.21 -8.75c35.22,0 63.77,28.55 63.77,63.77 0,35.22 -28.55,63.77 -63.77,63.77 -35.22,0 -63.77,-28.55 -63.77,-63.77 0,-35.22 28.55,-63.77 63.77,-63.77z"/></svg></div>
+<h2>The whole school at a glance.</h2><p>Fees, enrolments, exams and more, straight from the school sheet.</p>
+<ul><li>Fees collected and students active</li><li>Exam results, resit requests and referrals</li><li>Sponsorships, stories and enquiries</li></ul>
+<small>Ado-Ekiti · Himaayah Schools</small></aside>
+<form class="lbox" id="lf" novalidate>
 <div class="crest" aria-hidden="true"><svg width="26" height="32" viewBox="0 0 377.21 459.6" fill="#094570"><path d="M0.14 280.14c4.28,65.12 98.42,133.97 163.39,172.42 15.86,9.39 34.24,9.39 50.11,-0.01 52.97,-31.37 159.02,-102.63 163.43,-172.41l-376.92 0zm302.67 -162.41l74.4 105.8 0 -126.48c0,-20.52 -11.85,-38.03 -30.9,-45.66l-125.46 -50.22 81.96 116.56zm-228.42 0l82.79 -117.73 -126.49 51.28c-18.95,7.68 -30.7,25.13 -30.7,45.57l0 126.67 74.4 -105.8zm114.21 -8.75c35.22,0 63.77,28.55 63.77,63.77 0,35.22 -28.55,63.77 -63.77,63.77 -35.22,0 -63.77,-28.55 -63.77,-63.77 0,-35.22 28.55,-63.77 63.77,-63.77z"/></svg></div>
 <span class="kick">Himaayah Schools</span><h1>Owner login</h1><p>Sign in with your Owner ID and access code.</p>
 <div class="f"><label for="tid">Owner ID</label><input id="tid" autocomplete="username" autocapitalize="characters" placeholder="e.g. OW-001" required></div>
@@ -144,11 +150,10 @@ function vOverview() {
   const k = D.kpi, sp = D.sponsors, thisM = D.months[D.months.length - 1];
   const todo = [];
   if (D.enquiries && D.enquiries.open) todo.push([plural(D.enquiries.open, 'new enquiry') + ' to follow up', 'overview', '#enquiries']);
-  if (D.enrol.pending.length) todo.push([plural(D.enrol.pending.length, 'enrolment') + ' waiting to be confirmed', 'overview', '#pending']);
-  if (D.attention.length) todo.push([plural(D.attention.length, 'card payment') + ' to check by hand', 'overview', '#cards']);
   if (D.referrals.due.length) todo.push([plural(D.referrals.due.length, 'referral payout') + ' to send (' + naira(D.referrals.dueTotal) + ')', 'referrals']);
   if (sp && sp.requests.filter((r) => r.Status === 'New').length) todo.push([plural(sp.requests.filter((r) => r.Status === 'New').length, 'new sponsorship request'), 'sponsors']);
   if (sp && sp.held) todo.push([naira(sp.held) + ' of sponsorships waiting for a Student ID', 'sponsors']);
+  if (D.resits) todo.push([plural(D.resits, 'resit request') + ' from students', 'exams']);
   if (D.testimonials && D.testimonials.filter((t) => t.Status === 'New').length) todo.push([plural(D.testimonials.filter((t) => t.Status === 'New').length, 'new story') + ' to review', 'stories']);
   if (k.overdue) todo.push([plural(k.overdue, 'student') + ' with overdue fees', 'fees']);
   if (D.reports && D.reports.errors) todo.push([plural(D.reports.errors, 'progress report') + ' failed to send', 'growth']);
@@ -167,14 +172,9 @@ function vOverview() {
     <article class="c w5"><h2>Active students</h2>${hbars(D.active)}</article>
     <article class="c w6"><h2>Fees by programme this month</h2>${hbars(thisM.ByProg, true)}</article>
     <article class="c w6"><h2>Enrolments this month</h2>${hbars(D.enrol.byProg)}</article>
-    <article class="c w12" id="pending"><h2>Enrolments waiting</h2><p class="sub">Bank transfers waiting for a receipt check, and card payments that need a person.</p>
-      ${D.enrol.pending.length ? `<div class="acx-scroll"><table><thead><tr><th>Student</th><th>Plan</th><th>Status</th><th>Sent</th><th></th></tr></thead><tbody>${D.enrol.pending.map((r) => `<tr><td><b>${esc(r.Name)}</b><br><span class="sub" translate="no">${esc(r.Ref)}</span></td><td>${esc(r.Plan.split(' — ').pop())}<br><span class="sub">${esc(r.Programme)} · ${naira(r.Amount)}</span></td><td><span class="pill p-sky">${esc(r.Status)}</span></td><td>${fdate(r.Submitted, 1)}</td><td class="acts">${wa(r.WhatsApp)} <button type="button" class="btn btn-ink btn-sm" data-act="enrolconfirm" data-ref="${esc(r.Ref)}" data-name="${esc(r.Name)}" data-amount="${r.Amount}">Confirm payment</button> <button type="button" class="btn btn-line btn-sm" data-act="enrolreject" data-ref="${esc(r.Ref)}" data-name="${esc(r.Name)}">Reject</button></td></tr>`).join('')}</tbody></table></div>` : empty('None.')}
-      <p class="sub">Press <b>Confirm payment</b> only after you have seen the money in the bank account. It creates the student's account and emails the login. You can also still confirm in the Enrolments tab of the sheet.</p></article>
-    <article class="c w12" id="enquiries"><h2>Enquiries${D.enquiries && D.enquiries.open ? ` <span class="pill p-sky">${D.enquiries.open} new</span>` : ''}</h2><p class="sub">People who asked to enrol through the WhatsApp assistant or the website chat.</p>
+        <article class="c w12" id="enquiries"><h2>Enquiries${D.enquiries && D.enquiries.open ? ` <span class="pill p-sky">${D.enquiries.open} new</span>` : ''}</h2><p class="sub">People who asked to enrol through the WhatsApp assistant or the website chat.</p>
       ${D.enquiries && D.enquiries.items.length ? `<div class="acx-scroll"><table><thead><tr><th>Who</th><th>Wants</th><th>Received</th><th>Status</th><th></th></tr></thead><tbody>${D.enquiries.items.map((q) => `<tr><td><b>${esc(q.Name || 'No name')}</b><br><span class="sub" translate="no">${esc(q.Contact)}</span></td><td>${esc(q.Programme)}<br><span class="sub">${esc(q.Detail)}</span></td><td>${esc(q.Time)}</td><td><select data-change="enquiry" data-row="${q.Row}" data-time="${esc(q.Time)}" aria-label="Status of ${esc(q.Name)}">${['New', 'Contacted', 'Enrolled', 'Closed'].map((o) => `<option${o === q.Status ? ' selected' : ''}>${o}</option>`).join('')}</select></td><td>${wa(q.WhatsApp)}</td></tr>`).join('')}</tbody></table></div>` : empty('No enquiries yet.')}</article>
-    <article class="c w12" id="cards"><h2>Card payments to check</h2>
-      ${D.attention.length ? `<div class="acx-scroll"><table><thead><tr><th>Received</th><th>Reference</th><th>Student</th><th>Amount</th><th>What happened</th></tr></thead><tbody>${D.attention.map((c) => `<tr><td>${fdate(c.Received, 1)}</td><td translate="no">${esc(c.Reference)}</td><td>${esc(c.Student)}</td><td>${naira(c.Amount)}</td><td>${esc(c.Result)}</td></tr>`).join('')}</tbody></table></div><p class="sub">After you add or fix the Enrolments row, run Himaayah → Match card payments to enrolments.</p>` : empty('None in the last two months.')}</article>
-  </div>`;
+      </div>`;
 }
 function vFees() {
   const k = D.kpi;
@@ -405,6 +405,7 @@ const EXS = { 'To mark': 'p-red', Marked: 'p-ink', Writing: 'p-sky', Absent: 'p-
 const xtbl = (head, rows) => `<div class="acx-scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 async function loadExams() {
   S.exl = 'loading'; render();
+  try { const rr = await api('ow_examresits'); S.rsq = rr.ok ? rr.requests : []; } catch (e) { S.rsq = []; }
   try { const d = await api('ow_exams'); if (d.ok) S.exl = d.exams; else { S.exl = []; toast(d.error || 'Could not load the exams.', true); } }
   catch (e) { S.exl = []; toast('Could not reach the school server. Please try again.', true); }
   render();
@@ -441,8 +442,11 @@ function vExams() {
       ${rows.length ? xtbl(['Student', 'Status', 'Score', 'Multiple choice', 'Written', 'Oral', ''], sorted.map((s) => `<tr><td><b>${esc(s.Name)}</b><br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td><span class="pill ${EXS[s.Status] || 'p-wash'}">${esc(s.Status)}</span>${xflag(s)}</td><td>${xscore(s)}</td><td>${xpart(s.Mcq, s.Submitted && t.mcq > 0)}</td><td>${xpart(s.Written, s.Submitted && t.written > 0)}</td><td>${xpart(s.Oral, t.oral > 0)}</td><td>${x.Camera && s.Started ? `<button type="button" class="btn btn-line btn-sm" data-act="snaps" data-id="${esc(s.StudentID)}" data-nm="${esc(s.Name)}">Photos</button> ` : ''}${can(s) ? `<button type="button" class="btn btn-ink btn-sm" data-act="resit" data-id="${esc(x.ExamID)}" data-sid="${esc(s.StudentID)}" data-name="${esc(s.Name)}" data-min="${x.Minutes}">${s.Status === 'Absent' ? 'Allow resit' : 'Extend resit'}</button>` : ''}</td></tr>`)) : empty('No students are assigned to this exam.')}
       <p class="sub">Scores are out of ${t.all || '–'} marks. Highest scores are listed first.</p></article></div>`;
   }
-  const L = S.exl;
-  return `<div class="grid"><article class="c w12"><h2>Exam results</h2><p class="sub">Open an exam to see every student's score, who passed, who missed it, and what is still waiting to be marked.</p>
+  const L = S.exl, RQ = (S.rsq || []).filter((r) => r.Status === 'Pending');
+  const rq = RQ.length ? `<article class="c w12" id="resits"><h2>Resit requests <span class="pill p-sky">${RQ.length} waiting</span></h2><p class="sub">Students who missed an exam, or were submitted automatically after three warnings, ask here. Approving gives the student a fresh sitting; for an automatic submission it also clears the warnings.</p>
+    ${xtbl(['Student', 'Exam', 'Why', 'Asked', ''], RQ.map((r) => `<tr><td><b>${esc(r.Name)}</b><br><span class="sub" translate="no">${esc(r.StudentID)}</span></td><td>${esc(r.Exam)}${r.Live ? '' : '<br><span class="sub">Results published</span>'}</td><td style="max-width:320px">${esc(r.Reason)}</td><td>${esc(String(r.At).slice(0, 16).replace('T', ' '))}</td>
+      <td style="white-space:nowrap">${r.Live ? `<button class="btn btn-ink btn-sm" type="button" data-act="rsok" data-id="${esc(r.ExamID)}" data-sid="${esc(r.StudentID)}" data-name="${esc(r.Name)}">Approve</button> ` : ''}<button class="btn btn-line btn-sm" type="button" data-act="rsno" data-id="${esc(r.ExamID)}" data-sid="${esc(r.StudentID)}" data-name="${esc(r.Name)}">Decline</button></td></tr>`))}</article>` : '';
+  return `<div class="grid">${rq}<article class="c w12"><h2>Exam results</h2><p class="sub">Open an exam to see every student's score, who passed, who missed it, and what is still waiting to be marked.</p>
     ${L.length ? xtbl(['Exam', 'Starts', 'Sat', 'To mark', 'State', ''], L.map((e) => `<tr><td><b>${esc(e.Title)}</b><br><span class="sub">${esc(e.Level)} · ${esc(e.Kind)}</span></td><td>${fdate(e.Start, 1)}</td><td>${e.Sat} of ${e.Students}</td><td>${e.ToMark ? `<span class="pill p-red">${e.ToMark}</span>` : '–'}</td><td><span class="pill ${e.State === 'Live' ? 'p-sky' : 'p-ink'}">${esc(e.State)}</span></td><td><button type="button" class="btn btn-ink btn-sm" data-act="exam" data-id="${esc(e.ExamID)}">View results</button></td></tr>`)) : empty('No exams yet.')}</article></div>`;
 }
 const VIEWS = { exams: vExams, students: vStudents, overview: vOverview, fees: vFees, placement: vPlacementTab, stories: vStories, referrals: vReferrals, pay: vPay, projection: vProjection, sponsors: vSponsors, growth: vGrowth, reset: () => ResetPanel.view(), account: vAccount };
@@ -463,7 +467,7 @@ ResetPanel.init({ role: 'owner', api, toast, root: app });
 app.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
-  if (a === 'tab') { S.tab = b.dataset.t; render(); window.scrollTo(0, 0); if (S.tab === 'exams' && S.exl === undefined) loadExams(); }
+  if (a === 'tab') { S.tab = b.dataset.t; render(); window.scrollTo(0, 0); if (S.tab === 'exams' && (S.exl === undefined || D.resits)) loadExams(); }
   else if (a === 'exam') openExam(b.dataset.id);
   else if (a === 'snaps') { const d = await api('ow_examsnaps', { examId: S.exd.exam.ExamID, studentId: b.dataset.id }); if (d.ok) showSnaps(d, b.dataset.nm); else toast(d.error || 'Could not load the photos.', true); }
   else if (a === 'exams-back') { S.exd = null; render(); }
@@ -474,6 +478,12 @@ app.addEventListener('click', async (e) => {
   else if (a === 'restore') {
     if (!confirm('Bring ' + b.dataset.name + ' back as an active student?')) return;
     act('ow_setactive', { studentId: b.dataset.id, active: true, reason: 'Restored' }, b);
+  }
+  else if (a === 'rsok' || a === 'rsno') {
+    const ok = a === 'rsok';
+    if (!confirm((ok ? 'Approve a resit for ' : 'Decline the resit request from ') + b.dataset.name + '?')) return;
+    b.disabled = true;
+    api('ow_examresitdecide', { examId: b.dataset.id, studentId: b.dataset.sid, decision: ok ? 'approve' : 'decline' }).then((d) => { toast(d.ok ? d.message : (d.error || 'Could not save that.'), !d.ok); if (D.resits > 0 && d.ok) D.resits--; loadExams(); }).catch(() => { b.disabled = false; toast('Could not reach the school server. Please try again.', true); });
   }
   else if (a === 'resit') {
     const hrs = prompt('Allow ' + b.dataset.name + ' to sit this exam again.\n\nHow many hours do they have to begin? (1 to 168)', '4'); if (hrs === null) return;
@@ -489,14 +499,6 @@ app.addEventListener('click', async (e) => {
     const P = D.salaries, q = (x) => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"';
     const rows = [['Name', 'Role', 'Programme', 'Students', 'Rate', 'Amount', 'Bank', 'Account number', 'Account name', 'Status']].concat(P.staff.map((s) => [s.Name, s.Role, s.Programme, s.Count, s.Rate, s.Amount, s.Bank, s.AccountNumber, s.AccountName, s.Status]));
     const a2 = document.createElement('a'); a2.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map((r) => r.map(q).join(',')).join('\n')], { type: 'text/csv' })); a2.download = 'staff-pay-' + P.month + '.csv'; a2.click();
-  }
-  else if (a === 'enrolconfirm') {
-    if (!confirm('Confirm the payment for ' + b.dataset.name + ' (' + naira(b.dataset.amount) + ')? Only do this after you have seen the money in the bank account. This creates the account and emails the login.')) return;
-    act('ow_enrolconfirm', { ref: b.dataset.ref }, b);
-  }
-  else if (a === 'enrolreject') {
-    const why = prompt('Why are you rejecting ' + b.dataset.name + '? (optional, kept in the Notes column)'); if (why === null) return;
-    act('ow_enrolreject', { ref: b.dataset.ref, reason: why }, b);
   }
   else if (a === 'copy') { try { await navigator.clipboard.writeText(b.dataset.v); toast('Account number copied.'); } catch (x) { toast(b.dataset.v); } }
 });
