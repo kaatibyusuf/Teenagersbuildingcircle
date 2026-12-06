@@ -41,6 +41,7 @@ window.PORTAL_SHELL = {
     var s = d.student, tot = Number(s.AttendanceTotal) || 0, pre = Number(s.AttendancePresent) || 0, juz = Math.min(30, Number(s.Juz) || 0);
     return [
       { label: 'Attendance', value: tot ? Math.round(100 * pre / tot) + '%' : 'No data yet', lab: 'Attendance rate', alt: tot ? { value: tot, label: 'Classes held' } : null, foot: tot ? pre + ' present' : 'Your teacher marks attendance after each class.' },
+      (d.track && d.track.hifdh === false) ? { label: 'Level', value: s.Level || 'Not set yet', lab: 'Your class level', foot: s.Teacher ? 'Teacher: ' + s.Teacher : '' } :
       { label: 'Hifdh progress', value: juz, valueClass: 'good', lab: 'Juz memorised', alt: { value: 30, label: 'Whole Qur\u2019\u0101n' }, foot: s.CurrentSurah ? 'Now: ' + s.CurrentSurah + (s.CurrentAyah ? ', \u0101yah ' + s.CurrentAyah : '') : '' }
     ];
   },
@@ -117,7 +118,7 @@ function demo() {
   const day = (n, h = 0) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(h, 0, 0, 0); return d.toISOString().slice(0, 16); };
   const ymd = (n) => day(n).slice(0, 10);
   const lymd = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  demoData = { ok: true, student: { StudentID: 'DEMO', Name: 'Sample Student', Level: 'Thālithah Ibtidā’iyyah', Plan: 'Full Madrasah (Personal)', Teacher: 'Your teacher', PaymentStatus: 'Due', NextDue: ymd(4), MonthlyFee: 35000, AttendancePresent: 14, AttendanceTotal: 16, NextClass: day(1, 17), ClassLink: '#', Juz: 2, CurrentSurah: 'Al-Baqarah', CurrentAyah: 142 },
+  demoData = { ok: true, track: { hifdh: true, mode: 'private' }, student: { StudentID: 'DEMO', Name: 'Sample Student', Level: 'Thālithah Ibtidā’iyyah', Plan: 'Full Madrasah (Personal)', Teacher: 'Your teacher', PaymentStatus: 'Due', NextDue: ymd(4), MonthlyFee: 35000, AttendancePresent: 14, AttendanceTotal: 16, NextClass: day(1, 17), ClassLink: '#', Juz: 2, CurrentSurah: 'Al-Baqarah', CurrentAyah: 142 },
     hifdh: [['An-Nās','Memorised'],['Al-Falaq','Memorised'],['Al-Ikhlāṣ','Memorised'],['Al-Masad','Memorised'],['An-Naṣr','Revising'],['Al-Kāfirūn','Revising'],['Al-Baqarah','In progress'],['Āl ʿImrān','Not started']].map(([Surah, Status]) => ({ Surah, Status })),
     murajaah: [{Day:'Monday',Portion:'An-Nās to Al-Masad'},{Day:'Wednesday',Portion:'An-Naṣr and Al-Kāfirūn'},{Day:'Friday',Portion:'Al-Baqarah 1 to 141'}],
     results: [{Date:ymd(-42),Type:'Test',Subject:'Tajweed',Score:14,OutOf:20},{Date:ymd(-28),Type:'Hifdh test',Subject:'Juz ʿAmma',Score:17,OutOf:20},{Date:ymd(-14),Type:'Exam',Subject:'Aqeedah',Score:38,OutOf:50},{Date:ymd(-5),Type:'Hifdh test',Subject:'Al-Baqarah 1 to 141',Score:18,OutOf:20}],
@@ -301,7 +302,7 @@ function noteCard(d) {
 }
 if (window.HS_I18N && HS_I18N.add) HS_I18N.add({ 'A note for you': 'رسالة لك', 'This week': 'هذا الأسبوع' });
 function recCard(d) {
-  const R = d.recordings; if (!R || !R.enabled) return '';
+  const R = d.recordings; if (!R || !R.enabled || (d.track && d.track.hifdh === false)) return '';
   const f = REC.form, sur = window.SURAHS || [], cur = sur.find((x) => x[0] === f.surah), max = cur ? cur[2] : 286;
   const items = R.items || [], waiting = items.filter((x) => x.Status === 'Waiting').length;
   const openAsg = (d.assignments || []).filter((a) => a.Status !== 'Marked');   // a recording can be handed in as the answer to any assignment that is not marked yet
@@ -545,6 +546,7 @@ function rtBodyHtml(d) {
     <p class="rt-msg" role="status">${esc(RT.msg)}</p>`;
 }
 function rtCard(d) {
+  if (d.track && d.track.hifdh === false) return '';   // no hifdh, no routine
   rtLoad(d.routine);
   if (!RT.meta) return '';
   return `<article class="c w12" id="routine" style="--i:3"><h2>Today’s routine <span class="rt-date">${esc(rtDay(RT.date))}</span></h2>
@@ -652,12 +654,12 @@ function render(d) {
       <div class="asgs">${asg.map(assignmentHtml).join('') || '<p class="empty">No assignments yet. Your teacher will post them here.</p>'}</div></article>
     ${recCard(d)}
 
-    <article class="c w8" style="--i:4"><h2>Hifdh tracker</h2>
+    ${(d.track && d.track.hifdh === false) ? '' : `<article class="c w8" style="--i:4"><h2>Hifdh tracker</h2>
       <div class="row"><b style="color:var(--deep)">${juz} of 30 juz memorised</b><span>${Math.round(juz / 30 * 100)}%</span></div><div class="bar"><i data-w="${juz / 30 * 100}"></i></div>
       ${s.CurrentSurah ? `<p class="sub">Currently on <b>${esc(s.CurrentSurah)}</b>${s.CurrentAyah ? `, ayah ${esc(s.CurrentAyah)}` : ''}.</p>` : ''}
       <div class="leg">${groups.map((g) => `<span class="pill s-${g.replace(/ /g, '-')}" style="padding:4px 12px">${g}</span>`).join('')}</div>
       <div class="sur">${(d.hifdh || []).map((h) => `<span class="s-${esc(String(h.Status).replace(/ /g, '-'))}">${esc(h.Surah)}</span>`).join('') || '<span class="empty">Your teacher will add your surahs here.</span>'}</div></article>
-    <article class="c" style="--i:5"><h2>This week\u2019s murajaah</h2><ul class="list">${(d.murajaah || []).map((m) => `<li><b>${esc(m.Day)}</b><span>${esc(m.Portion)}</span></li>`).join('') || '<li class="empty">No revision plan yet.</li>'}</ul></article>
+    <article class="c" style="--i:5"><h2>This week\u2019s murajaah</h2><ul class="list">${(d.murajaah || []).map((m) => `<li><b>${esc(m.Day)}</b><span>${esc(m.Portion)}</span></li>`).join('') || '<li class="empty">No revision plan yet.</li>'}</ul></article>`}
 
     <article class="c w8" style="--i:6"><h2>Tests and exams</h2>${last.length ? `<div class="chart">${last.map((r) => `<div data-h="${pct(r)}"><em>${pct(r)}%</em></div>`).join('')}</div>
       <table><thead><tr><th>Date</th><th>Subject</th><th>Type</th><th>Score</th></tr></thead><tbody>${res.slice().reverse().map((r) => `<tr><td>${fdate(r.Date)}</td><td>${esc(r.Subject)}</td><td>${esc(r.Type)}</td><td><b>${esc(r.Score)}/${esc(r.OutOf)}</b></td></tr>`).join('')}</tbody></table>` : '<p class="empty">No results yet.</p>'}</article>

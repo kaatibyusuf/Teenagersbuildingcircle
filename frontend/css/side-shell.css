@@ -80,3 +80,6 @@ html.sf-on .sf-page .c h2 { color: var(--sf-deep); }
 @media print { .sf-side, .sf-top, .sf-tabs { display: none !important; } .sf-app { display: block; } }
 .sf-empty { background: #fff; border: 1px dashed #C9D3DC; border-radius: 16px; padding: 28px; color: var(--sf-mute); grid-column: 1 / -1; }
 .sf-more { margin-top: 8px; color: var(--sf-blue); font-weight: 600; font-size: 14px; padding: 6px 2px; }
+
+/* one-on-one classes have no class groups */
+.sf-no-groups .grp-fab, .sf-no-groups .grp-panel { display: none !important; }

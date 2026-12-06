@@ -33,7 +33,7 @@
   function head(c) { var h = c.querySelector('h2, .k'); return h ? h.textContent.replace(/\s+/g, ' ').trim().toLowerCase() : ''; }
 
   /* the pages, and which cards live on each (matched by the card's id or its heading) */
-  var PAGES = [
+  var PAGES_ALL = [
     { id: 'home', t: 'Dashboard', i: 'home', tab: 'Home' },
     { id: 'timetable', t: 'Timetable', i: 'cal', tab: 'Timetable', cards: ['#timetable'] },
     { id: 'routine', t: 'Today\u2019s routine', i: 'clip', cards: ['#routine'] },
@@ -45,6 +45,7 @@
     { id: 'news', t: 'Announcements', i: 'bell', cards: ['announcements'] },
     { id: 'settings', t: 'Settings', i: 'user', cards: ['#account', '#telegram'] }
   ];
+  var PAGES = PAGES_ALL;
   function find(grid, key) {
     var out = null;
     [].forEach.call(grid.children, function (c) { if (out || !c.classList.contains('c')) return; if (key.charAt(0) === '#' ? c.id === key.slice(1) : head(c).indexOf(key) === 0) out = c; });
@@ -69,6 +70,9 @@
 
   window.sideFrame = function (d) {
     var app = $('app'); if (!app || !d || !d.student) return;
+    var tk = d.track || {}, noHifdh = tk.hifdh === false;
+    PAGES = PAGES_ALL.filter(function (p) { return !(noHifdh && (p.id === 'routine' || p.id === 'hifdh')); });   // nothing about hifdh unless the student registered for it
+    document.documentElement.classList.toggle('sf-no-groups', tk.mode === 'private');                              // a one-on-one class has no class groups
     var s = d.student, grid = app.querySelector('.grid'), greet = app.querySelector('.greet'), remind = app.querySelector('.remind'), foot = app.querySelector('.foot');
     if (!grid) return;
     var first = String(s.Name || '').split(' ')[0], juz = Math.min(30, Number(s.Juz) || 0);
@@ -105,6 +109,7 @@
     }
     var bar = el('div', { 'class': 'sf-bar' }, [el('i', { style: 'width:' + Math.round(juz / 30 * 100) + '%' })]);
     home.appendChild(el('div', { 'class': 'sf-stats' }, [
+      noHifdh ? stat('Your level', el('div', { 'class': 'sf-big', text: String(s.Level || '\u2013') }), s.Teacher ? 'Teacher: ' + s.Teacher : '', '') :
       stat('Hifdh progress', el('div', { 'class': 'sf-big', text: Math.round(juz / 30 * 100) + '%' }), juz + ' of 30 juz memorised', '', bar),
       el('div', { 'class': 'sf-st' }, [el('h4', { text: 'Assignments' }), el('div', { 'class': 'sf-two' }, [
         el('div', {}, [el('div', { 'class': 'sf-big ok', text: String(done) }), el('div', { 'class': 'sf-sub', text: 'Handed in' })]),

@@ -228,7 +228,24 @@ function payload_(st) {
   try { if (typeof sn_build_ === 'function') out.note = sn_build_(out); } catch (e) { console.error(e); }
   return out;
 }
+/* What kind of class the student registered for, from the plan they chose. hifdh is false only when the plan clearly has no hifdh (Idaadiyyah without hifdh, or
+   "hifdh completed elsewhere"); a student with no plan on record keeps everything. mode is 'private' (one-on-one), 'group' (general class) or '' when it is not clear. */
+function st_track_(st) {
+  const txt = String(st.Plan || '') + ' ' + String(st.Level || ''), plan = String(st.Plan || '');
+  const noHifdh = /completed elsewhere/i.test(txt) || (/idaadiyyah|idaadiyah|idadiyyah/i.test(plan) && !/hif[dzẓ]/i.test(plan));
+  return { hifdh: !noHifdh, mode: /personal|private|one-on-one/i.test(plan) ? 'private' : /group/i.test(plan) ? 'group' : '' };
+}
 function payloadBase_(st) {
+  const out = payloadRaw_(st);
+  out.track = st_track_(st);
+  if (!out.track.hifdh) {   // a student who did not register for hifdh is sent nothing about it
+    out.hifdh = []; out.murajaah = []; out.recordings = { enabled: false, items: [] }; out.routine = { enabled: false };
+    out.student.Juz = 0; out.student.CurrentSurah = ''; out.student.CurrentAyah = '';
+    out.results = (out.results || []).filter(function (r) { return !/hif[dzẓ]|mur[aā]+ja/i.test(String(r.Type) + ' ' + String(r.Subject)); });
+  }
+  return out;
+}
+function payloadRaw_(st) {
   const id = key_(st.StudentID), lvl = key_(st.Level);
   const mine = function (name) { return table_(name).rows.filter(function (r) { return key_(r.StudentID) === id; }); };
   return {

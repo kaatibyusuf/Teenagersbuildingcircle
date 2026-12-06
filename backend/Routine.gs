@@ -24,7 +24,9 @@ function setupRoutine() {
   try { ss_().toast('The Routine tab is ready.', SCHOOL_NAME); } catch (e) {}
 }
 
-function rt_eligible_(st) {   // same students as the recordings card (Recordings.gs), so the two settings never disagree
+function rt_eligible_(st) {
+  if (typeof st_track_ === 'function' && !st_track_(st).hifdh) return false;   // not registered for hifdh: no routine, no reminders
+  // same students as the recordings card (Recordings.gs), so the two settings never disagree
   if (typeof rec_eligible_ === 'function') return rec_eligible_(st);
   return RT_ELIGIBLE.test(String(st.Plan || '')) || RT_ELIGIBLE.test(String(st.Level || ''));
 }
