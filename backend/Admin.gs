@@ -104,6 +104,7 @@ function adm_payment_(p, tbc) {
     if (String(s.PaymentStatus).trim().toLowerCase() === 'exempt') return { ok: false, error: 'This student is exempt from payment.' };
     const pt = table_('Payments');
     prow = append_(pt, { PaymentID: 'P-' + Utilities.getUuid().slice(0, 6).toUpperCase(), StudentID: String(s.StudentID).trim(), Date: date, Amount: amount, Months: months, Reference: ref, Method: 'Admin portal', Status: 'Confirmed' }, ['Date', 'Reference']);
+    if (pt.head.indexOf('ConfirmedBy') >= 0) { put_(pt, prow, 'ConfirmedBy', String(p._who || 'Admin'), true); put_(pt, prow, 'Recorded', new Date().toISOString().slice(0, 16), true); }   // who recorded it and when (column added by setupSheets)
   } finally { lock.releaseLock(); }
   applyPayments_();   // moves NextDue forward, updates the status, sends the thank-you email
   const after = table_('Payments').rows.filter(function (r) { return r._row === prow; })[0];

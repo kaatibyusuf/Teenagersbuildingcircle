@@ -69,7 +69,7 @@ function deanFromRequest(p) {
     const au = acd_auth_(DN_TAB, 'DeanID', p);
     if (au.error) return { ok: false, error: au.error };
     const a = String(p.action || ''), who = String(au.row.Name || au.row.DeanID);
-    p._panel = 'dean';
+    p._panel = 'dean'; p._who = who;
     if (a === 'dean_exams' || a === 'dean_examdetail' || a === 'dean_examgrant') return exam_panel_(au.row, a, p);   // exams: answers the exam page only, no dashboard payload
     let r = { ok: true };
     if (a === 'dean_enrolconfirm') r = ow_enrolConfirm_(who, p);
@@ -118,13 +118,20 @@ function dean_payments_() {
   [['Students', 'Madrasah'], ['AcademyStudents', 'Academy'], ['SkillsStudents', 'Skills School']].forEach(function (x) {
     ow_try_(x[0]).rows.forEach(function (s) { if (s.StudentID) names[key_(s.StudentID)] = { Name: String(s.Name || ''), Programme: x[1] }; });
   });
+  const notes = {};
+  ow_try_(typeof EN_TAB === 'string' ? EN_TAB : 'Enrolments').rows.forEach(function (e) {
+    const m = String(e.Notes || '').match(/Confirmed by (.+?) on (\d{4}-\d{2}-\d{2})/);
+    if (m && e.Ref) notes[String(e.Ref).trim()] = { by: m[1], on: m[2] };
+  });
   [['Payments', 'Madrasah'], ['AcademyPayments', 'Academy'], ['SkillsPayments', 'Skills School']].forEach(function (x) {
     ow_try_(x[0]).rows.forEach(function (p) {
       const d = iso_(p.Date), amt = Number(p.Amount) || 0;
       if (!d || d < cut || !(amt > 0)) return;
       if (x[0] === 'Payments' && String(p.Status).trim().toLowerCase() !== 'confirmed') return;
-      const who = names[key_(p.StudentID)] || {};
-      out.push({ Date: d, StudentID: String(p.StudentID || ''), Name: who.Name || '', Programme: who.Programme || x[1], Amount: amt, Method: String(p.Method || ''), Reference: String(p.Reference || '') });
+      const who = names[key_(p.StudentID)] || {}, ref = String(p.Reference || '').trim();
+      let by = String(p.ConfirmedBy || '').trim(), at = iso_(p.Recorded, true) || String(p.Recorded || '').trim();
+      if (!by && ref && notes[ref]) { by = notes[ref].by; at = at || notes[ref].on; }       // enrolment payments: who confirmed is in the Enrolments notes
+      out.push({ Date: d, StudentID: String(p.StudentID || ''), Name: who.Name || '', Programme: who.Programme || x[1], Amount: amt, Method: String(p.Method || ''), Reference: ref, By: by, On: at });
     });
   });
   out.sort(function (a, b) { return a.Date < b.Date ? 1 : a.Date > b.Date ? -1 : 0; });
@@ -246,8 +253,8 @@ function dean_payment_(p) {
   const m = find('Students'), a = find('AcademyStudents'), s = find('SkillsStudents');
   let r;
   if (m) r = adm_payment_(p, adm_isTbc_(m));
-  else if (a) r = acd_confirmPayment_({ Name: 'Dean of Students Affairs' }, p);
-  else if (s && typeof sk_confirmPayment_ === 'function') r = sk_confirmPayment_({ Name: 'Dean of Students Affairs' }, p);
+  else if (a) r = acd_confirmPayment_({ Name: 'Dean of Students Affairs', AdminID: 'Dean ' + String(p._who || '') }, p);
+  else if (s && typeof sk_confirmPayment_ === 'function') r = sk_confirmPayment_({ Name: 'Dean of Students Affairs', AdminID: 'Dean ' + String(p._who || '') }, p);
   else return { ok: false, error: 'No student has that ID.' };
   if (r && r.ok && !r.message) r.message = 'Payment recorded for ' + String((m || a || s).Name || id) + '.';
   return r;

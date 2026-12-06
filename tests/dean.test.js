@@ -437,3 +437,20 @@ test('a student still writing cannot ask for a resit', () => {
   assert.equal(stu(env, 'resit', { examId: 'EXW', reason: 'Just in case I need it.' }).ok, false);
   assert.equal(stu(env, 'list', {}).exams.find((x) => x.ExamID === 'EXW').Resit.CanAsk, false);
 });
+
+test('the Dean payments list says who confirmed each payment and when', () => {
+  const env = world();
+  const today = env.run('today_()');
+  const r = call(env, { action: 'dean_payment', studentId: 'HM-0001', amount: 25000, months: 1, date: today, reference: 'TRF2' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const mine = r.payments.find((p) => p.Reference === 'TRF2');
+  assert.equal(mine.By, 'DSA');
+  assert.match(mine.On, /^\d{4}-\d{2}-\d{2}/);
+  const a = call(env, { action: 'dean_payment', studentId: 'AC-0001', amount: 30000, months: 1, date: today, reference: 'TRF3' });
+  assert.equal(a.ok, true, JSON.stringify(a));
+  assert.match(a.payments.find((p) => p.Reference === 'TRF3').By, /DSA/);
+  // an enrolment payment confirmed earlier: the name comes from the Enrolments notes
+  add(env, 'Enrolments', { Ref: 'EN-77', StudentName: 'X', Notes: 'Confirmed by DSA on ' + today + ' from the dean dashboard' });
+  add(env, 'Payments', { PaymentID: 'P-ZZ', StudentID: 'HM-0001', Date: today, Amount: 5000, Months: 1, Reference: 'EN-77', Method: 'Transfer', Status: 'Confirmed' });
+  assert.equal(call(env, { action: 'dean_login' }).payments.find((p) => p.Reference === 'EN-77').By, 'DSA');
+});

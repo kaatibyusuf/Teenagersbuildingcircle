@@ -194,8 +194,8 @@ function vPayments() {
         <button class="btn btn-ink" type="submit">Record payment</button></form></article>
     <article class="c w12"><h2>Overdue fees</h2><p class="sub">Longest overdue first. The WhatsApp button opens a polite reminder with the Pay fees link.</p>
       ${D.overdue.length ? tbl(['Student', 'Programme', 'Was due', 'Days late', 'Fee', ''], D.overdue.map((o) => `<tr><td><b>${esc(o.Name)}</b><br><span class="sub" translate="no">${esc(o.StudentID)}</span></td><td>${esc(o.Programme)}</td><td>${fdate(o.NextDue)}</td><td>${o.Days}</td><td>${naira(o.Fee)}</td><td>${wa(o.WhatsApp, 'Remind')}</td></tr>`)) : empty('Nobody is overdue. Alhamdulillah.')}</article>
-    <article class="c w12"><h2>Payments in the last 30 days</h2>
-      ${P.length ? tbl(['Date', 'Student', 'Programme', 'Amount', 'Method', 'Reference'], P.map((p) => `<tr><td>${fdate(p.Date)}</td><td><b>${esc(p.Name || '–')}</b><br><span class="sub" translate="no">${esc(p.StudentID)}</span></td><td>${esc(p.Programme)}</td><td>${naira(p.Amount)}</td><td>${esc(p.Method)}</td><td translate="no">${esc(p.Reference)}</td></tr>`)) : empty('No payments in the last 30 days.')}</article>
+    <article class="c w12"><h2>Recent confirmations</h2><p class="sub">Every payment confirmed in the last 30 days, newest first, with who confirmed it and when.</p>
+      ${P.length ? tbl(['Date', 'Student', 'Programme', 'Amount', 'Method', 'Reference', 'Confirmed by'], P.map((p) => `<tr><td>${fdate(p.Date)}</td><td><b>${esc(p.Name || '–')}</b><br><span class="sub" translate="no">${esc(p.StudentID)}</span></td><td>${esc(p.Programme)}</td><td>${naira(p.Amount)}</td><td>${esc(p.Method)}</td><td translate="no">${esc(p.Reference)}</td><td>${p.By ? `<b>${esc(p.By)}</b>` : '<span class="sub">Not recorded</span>'}${p.On ? `<br><span class="sub">${esc(fdate(p.On, 1))}</span>` : ''}</td></tr>`)) : empty('No payments in the last 30 days.')}</article>
   </div>`;
 }
 const EXS = { 'To mark': 'p-red', Marked: 'p-ink', Writing: 'p-sky', Absent: 'p-red', 'Not yet': 'p-wash', 'Oral only': 'p-wash', 'Resit allowed': 'p-sky' };

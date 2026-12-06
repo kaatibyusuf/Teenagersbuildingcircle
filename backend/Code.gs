@@ -46,7 +46,7 @@ const SHEETS = {
   Materials: ['Title', 'URL', 'Level'],
   Assignments: ['AssignmentID', 'Title', 'Instructions', 'Subject', 'Level', 'Audience', 'Assigned', 'Due', 'Link', 'MaxScore', 'Active'],
   Submissions: ['SubmissionID', 'AssignmentID', 'StudentID', 'Submitted', 'Note', 'Link', 'Score', 'Feedback', 'Marked'],
-  Payments: ['PaymentID', 'StudentID', 'Date', 'Amount', 'Months', 'Reference', 'Method', 'Status', 'Applied'],
+  Payments: ['PaymentID', 'StudentID', 'Date', 'Amount', 'Months', 'Reference', 'Method', 'Status', 'Applied', 'ConfirmedBy', 'Recorded'],
   Reminders: ['Date', 'StudentID', 'Name', 'Type', 'Message', 'WhatsAppLink', 'EmailStatus', 'Done', 'Key']
 };
 

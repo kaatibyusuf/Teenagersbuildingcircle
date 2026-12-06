@@ -583,3 +583,47 @@ HS_I18N.add({
 
 /*journal-link*/
 HS_I18N.add({"Journal": "المجلة", "Literary Journal": "المجلة الأدبية"});
+
+
+/*signin-more*/
+HS_I18N.add({
+"Run the school day with less effort.": "سيّر يوم المدرسة بجهد أقل.",
+"Students, fees and records for the Madrasah.": "الطلاب والرسوم والسجلات للمدرسة.",
+"Record payments and see who is due": "سجّل المدفوعات واعرف من حان موعد دفعه",
+"Manage students, teachers and classes": "أدر الطلاب والمعلمين والفصول",
+"Send announcements and reminders": "أرسل الإعلانات والتذكيرات",
+"A library that is easy to look after.": "مكتبة يسهل الاعتناء بها.",
+"Books, borrowers and returns in one place.": "الكتب والمستعيرون والإرجاع في مكان واحد.",
+"Lend and receive books": "أعِر الكتب واستلمها",
+"Keep the catalogue up to date": "أبقِ الفهرس محدّثًا",
+"See who has what, and what is late": "اعرف من عنده أي كتاب وما المتأخر",
+"See how your child is doing.": "اطّلع على مستوى ابنك أو ابنتك.",
+"Fees, attendance and teacher feedback, always up to date.": "الرسوم والحضور وملاحظات المعلم، محدّثة دائمًا.",
+"Follow progress week by week": "تابع التقدم أسبوعًا بأسبوع",
+"Read your child’s teacher feedback": "اقرأ ملاحظات معلم ابنك أو ابنتك",
+"See and pay fees on time": "اطّلع على الرسوم وادفعها في وقتها",
+"Practise a little, remember a lot.": "تدرّب قليلًا، تحفظ كثيرًا.",
+"Short quizzes, marked for you straight away.": "اختبارات قصيرة تُصحَّح لك فورًا.",
+"Quizzes set for your level": "اختبارات مناسبة لمستواك",
+"Your score the moment you finish": "درجتك فور انتهائك",
+"Come back and improve it": "عُد وحسّنها",
+"Revise a little every day.": "راجع قليلًا كل يوم.",
+"Tick off today’s revision and build your streak.": "علّم مراجعة اليوم وابنِ سلسلة أيامك.",
+"One simple list for today": "قائمة بسيطة واحدة لليوم",
+"A streak that keeps you going": "سلسلة أيام تدفعك للاستمرار",
+"Your progress, week after week": "تقدمك أسبوعًا بعد أسبوع",
+"Run the Academy with ease.": "سيّر الأكاديمية بسهولة.",
+"Students, fees and results for the Academy.": "الطلاب والرسوم والنتائج للأكاديمية.",
+"Manage students and tutors": "أدر الطلاب والمدرّسين",
+"Follow results and progress": "تابع النتائج والتقدم",
+"Run Skills School with ease.": "سيّر مدرسة المهارات بسهولة.",
+"Students, fees and progress for Skills School.": "الطلاب والرسوم والتقدم لمدرسة المهارات.",
+"Manage students and facilitators": "أدر الطلاب والميسّرين",
+"Follow progress and attendance": "تابع التقدم والحضور",
+"Look after the circle.": "اعتنِ بالحلقة.",
+"Students, fees and progress for Teenagers Building Circle.": "الطلاب والرسوم والتقدم لحلقة المراهقين البنّائين.",
+"Manage the teenagers and facilitators": "أدر المراهقين والميسّرين",
+"Confirmed by": "أكّده",
+"Not recorded": "غير مسجّل",
+"Recent confirmations": "آخر التأكيدات"
+});
