@@ -1,6 +1,18 @@
 /* Arabic for the dashboard page. English on the left, Arabic on the right: edit the Arabic to change what visitors see.
    Keys starting with re: are patterns for text with numbers or names in it ($1, $2 are the parts kept). */
 HS_I18N.add({
+"Student portal": "بوابة الطالب",
+"Welcome back": "أهلًا بعودتك",
+"Your classes, results and fees in one place.": "حصصك ونتائجك ورسومك في مكان واحد.",
+"Everything your teachers set for you, from the first class of the day to your latest exam result.": "كل ما يضعه لك معلموك، من أول حصة في اليوم إلى آخر نتيجة اختبار.",
+"See today\u2019s timetable and join class": "اطّلع على جدول اليوم وانضم إلى الحصة",
+"Hand in assignments and sit exams": "سلّم الواجبات وادخل الاختبارات",
+"Pay fees and follow your progress": "ادفع الرسوم وتابع تقدمك",
+"Ado-Ekiti \u00b7 Himaayah Schools": "أدو إكيتي · مدارس حماية",
+"Your classes and links": "حصصك وروابطها",
+"Sit and see results": "ادخل الاختبار واطّلع على النتائج",
+"Pay by card": "الدفع بالبطاقة",
+"Fees": "الرسوم",
 "Dashboard": "لوحة الطالب",
 "Timetable": "الجدول",
 "Assignments": "الواجبات",

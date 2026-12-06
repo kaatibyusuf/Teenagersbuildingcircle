@@ -1,0 +1,48 @@
+/* Student portal sign-in: the school's own colours, flat, no photo, no gradients. Phone: the form is in view straight away.
+   Computer: a navy panel on the left, the form on the right. Loaded after signin.css and only styles main.login.sl (the student dashboard). */
+html body main.login.sl[class~="login"] {
+  --si-btn: #094570; --si-btn-h: #062F4D; --si-ink: #0E2A3D; --si-mute: #5B6E7F; --si-line: #D5DEE7;
+  padding: 0; gap: 0; flex-direction: row; flex-wrap: wrap; align-items: stretch; justify-content: stretch; min-height: calc(100vh - 69px); overflow-x: hidden; background: #fff;
+}
+html body main.login.sl > .sl-side { flex: 0 0 38%; max-width: 480px; background: #062F4D; color: #fff; padding: 44px 40px; display: flex; flex-direction: column; }
+.sl-side .sl-mark { width: 44px; height: 44px; border-radius: 10px; background: #fff; display: grid; place-items: center; }
+.sl-side h2 { color: #fff; font-size: 27px; line-height: 1.25; font-weight: 700; margin: 36px 0 12px; }
+.sl-side p { color: #C9DCEE; font-size: 15px; line-height: 1.55; margin: 0; }
+.sl-side ul { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 14px; font-size: 15px; }
+.sl-side li { display: flex; gap: 10px; align-items: flex-start; color: #fff; }
+.sl-side li::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #85CCFF; margin-top: 7px; flex: none; }
+.sl-side small { margin-top: auto; color: #9DB8D2; font-size: 12.5px; }
+html body main.login.sl > .lbox:not(.phelp) { flex: 1; max-width: none; min-height: 0; padding: 40px 56px; align-items: center; justify-content: center; }
+html body main.login.sl > .lbox:not(.phelp)::before, html body main.login.sl > .lbox:not(.phelp)::after { display: none !important; }
+html body main.login.sl > .lbox:not(.phelp) > * { max-width: 400px; }
+html body main.login.sl > .lbox:not(.phelp) .sl-kick { color: #094570; font-size: 12.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
+html body main.login.sl > .lbox:not(.phelp) h1 { text-align: left; font-size: 30px; font-weight: 700; color: #0E2A3D; margin-bottom: 8px; }
+html body main.login.sl > .lbox:not(.phelp) > p { text-align: left; color: #5B6E7F; font-size: 15px; margin-bottom: 22px; }
+html body main.login.sl > .lbox:not(.phelp) :is(input, select) { height: 48px; border-radius: 10px; border: 1.5px solid #D5DEE7; }
+html body main.login.sl > .lbox:not(.phelp) :is(input, select):focus { border-color: #094570; box-shadow: 0 0 0 3px #E3F2FD; }
+html body main.login.sl > .lbox:not(.phelp) .btn { height: 50px; padding: 0; border-radius: 10px; background: #094570; font-size: 16px; font-weight: 700; margin-top: 18px; }
+html body main.login.sl > .lbox:not(.phelp) .btn:hover { background: #062F4D; }
+html body main.login.sl > .lbox:not(.phelp) .sl-tiles { display: none; }
+html body main.login.sl > .lbox.phelp { flex: 1 0 100%; max-width: none; margin: 0; border-radius: 0; padding: 16px 56px; }
+html body main.login.sl > .sl-side { min-height: 640px; }
+/* white bar with the school's colours, instead of the site's dark one, while signing in */
+body:has(#login:not([hidden])) header.top { background: #fff; border-bottom: 1px solid #E3EAF0; color: #062F4D; }
+body:has(#login:not([hidden])) header.top .brand { color: #062F4D; }
+body:has(#login:not([hidden])) header.top .brand svg { fill: #094570 !important; }
+body:has(#login:not([hidden])) header.top nav button, body:has(#login:not([hidden])) header.top nav [class*="lang"] { color: #062F4D; border-color: #D5DEE7; background: #fff; }
+/* only the language button stays in the top bar while signing in */
+body:has(#login:not([hidden])) header.top nav > a.btn { display: none; }
+body:has(#login:not([hidden])) header.top { overflow-x: hidden; }
+/* the class groups button belongs inside the portal, not on the sign-in screen */
+body:has(#login:not([hidden])) .grp-fab { display: none !important; }
+@media (max-width: 860px) {
+  html body main.login.sl[class~="login"] { display: block; min-height: 0; }
+  html body main.login.sl > .sl-side { display: none; }
+  html body main.login.sl > .lbox.phelp { padding: 14px 22px; }
+  html body main.login.sl > .lbox:not(.phelp) { padding: 26px 22px 30px; align-items: stretch; }
+  html body main.login.sl > .lbox:not(.phelp) > * { max-width: none; }
+  html body main.login.sl > .lbox:not(.phelp) h1 { font-size: 26px; }
+  html body main.login.sl > .lbox:not(.phelp) .sl-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 22px; }
+  .sl-tiles div { border: 1px solid #E3EAF0; background: #F4F8FB; border-radius: 12px; padding: 11px 10px; font-size: 12px; line-height: 1.35; color: #5B6E7F; }
+  .sl-tiles b { display: block; color: #0E2A3D; font-size: 13px; margin-bottom: 2px; }
+}
