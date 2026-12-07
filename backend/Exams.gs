@@ -60,6 +60,7 @@ const EX_DEVICE_IDLE_SECONDS = 120;  // a second device is refused while the fir
 const EX_GRACE_SECONDS = 45;         // answers are still accepted this long after the deadline (slow networks)
 const EX_DEFAULT_PASS = 50;          // percent, used when an exam has no PassMark
 const EX_BLOCK_OVERDUE = true;       // true = a student whose fees are overdue cannot start an exam
+const EX_HARD_STOP = '2026-12-22T23:59';   // every exam closes by this moment, whatever its Window or Minutes say; sittings still open are submitted automatically
 const EX_EXAMS_FROM = '2026-12-01';  // the final exams (Kind "Exam") cannot be set for, or started on, any earlier day
 const EX_WEIGHTS = { CA1: 20, CA2: 20, Exam: 60 };   // marks each part carries; the subject total is out of 100
 const EX_MAX_QUESTIONS = 300;
@@ -164,11 +165,12 @@ function ex_window_(exam) {
   return isNaN(n) ? EX_DEFAULT_WINDOW_HOURS : Math.max(0, Math.min(168, n));
 }
 function ex_mins_(exam) { return Math.max(1, ex_num_(exam.Minutes)); }
+function ex_stop_() { return ex_epoch_(EX_HARD_STOP + ':59'); }
 function ex_beginBy_(exam) {
   const w = ex_window_(exam), start = ex_start_(exam);
-  return w > 0 ? start + w * 3600000 : Math.min(start + ex_mins_(exam) * 60000, start + EX_LATE_MINUTES * 60000);
+  return Math.min(ex_stop_(), w > 0 ? start + w * 3600000 : Math.min(start + ex_mins_(exam) * 60000, start + EX_LATE_MINUTES * 60000));
 }
-function ex_end_(exam) { return ex_window_(exam) > 0 ? ex_beginBy_(exam) + ex_mins_(exam) * 60000 : ex_start_(exam) + ex_mins_(exam) * 60000; }   // the moment nobody can still be writing
+function ex_end_(exam) { return Math.min(ex_stop_(), ex_window_(exam) > 0 ? ex_beginBy_(exam) + ex_mins_(exam) * 60000 : ex_start_(exam) + ex_mins_(exam) * 60000); }   // the moment nobody can still be writing
 function ex_state_(exam) { const s = String(exam.State || '').trim(); return s === 'Live' || s === 'Published' ? s : 'Draft'; }
 
 /* A seeded shuffle, so a student sees the same order if they reload mid-exam. */
@@ -387,6 +389,7 @@ function ex_nice_(day) { const m = String(day).split('-'); return Number(m[2]) +
 function ex_studentStart_(st, p) {
   const e = ex_studentExam_(st, p.examId);
   if (ex_state_(e) !== 'Live') ex_fail_('This exam is closed.');
+  if (ex_now_() > ex_stop_()) ex_fail_('Exams closed on ' + ex_nice_(EX_HARD_STOP.slice(0, 10)) + '.');
   if (ex_beforeExams_(e) || (ex_kind_(e) === 'Exam' && today_() < EX_EXAMS_FROM)) ex_fail_('The exams begin on ' + ex_nice_(EX_EXAMS_FROM) + '.');
   if (EX_BLOCK_OVERDUE && payStatus_(st) === 'Overdue') ex_fail_('Please pay your fees before you sit exams.');
   const qs = ex_questions_(e.ExamID);
@@ -398,12 +401,12 @@ function ex_studentStart_(st, p) {
   if (sit && !sit.Started && String(sit.GrantUntil || '').trim()) {            // the teacher has allowed this student a late sitting or a resit
     if (now > ex_epoch_(String(sit.GrantUntil))) ex_fail_('Your teacher\u2019s permission to sit this exam has run out. Please speak to your teacher.');
     const mins = Math.max(5, ex_num_(sit.GrantMinutes) || ex_num_(e.Minutes));
-    put_(sittings, sit._row, 'Started', ex_fmt_(now, true), true); put_(sittings, sit._row, 'Deadline', ex_fmt_(now + mins * 60000, true), true);
+    put_(sittings, sit._row, 'Started', ex_fmt_(now, true), true); put_(sittings, sit._row, 'Deadline', ex_fmt_(Math.min(now + mins * 60000, ex_stop_()), true), true);
     sit = ex_sitting_(ex_table_('ExamSittings'), e.ExamID, sid);
   } else if (!sit) {
     if (now < start) ex_fail_('This exam has not started yet.');
     if (now > ex_beginBy_(e)) ex_fail_('The time to begin this exam has passed. Please speak to your teacher.');
-    append_(sittings, { ExamID: String(e.ExamID).trim(), StudentID: sid, Started: ex_fmt_(now, true), Deadline: ex_fmt_(ex_window_(e) > 0 ? now + ex_mins_(e) * 60000 : end, true), Answers: '{}' }, ['ExamID', 'StudentID', 'Started', 'Deadline', 'Answers']);
+    append_(sittings, { ExamID: String(e.ExamID).trim(), StudentID: sid, Started: ex_fmt_(now, true), Deadline: ex_fmt_(Math.min(ex_stop_(), ex_window_(e) > 0 ? now + ex_mins_(e) * 60000 : end), true), Answers: '{}' }, ['ExamID', 'StudentID', 'Started', 'Deadline', 'Answers']);
     sit = ex_sitting_(ex_table_('ExamSittings'), e.ExamID, sid);
   } else if (now > ex_epoch_(String(sit.Deadline)) + EX_GRACE_SECONDS * 1000) {
     ex_finalize_(sittings, sit, qs);

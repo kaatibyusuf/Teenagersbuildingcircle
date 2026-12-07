@@ -470,3 +470,18 @@ test('the Owner can make a draft exam live and students then see it, the Dean ca
   const bad = own(late, { action: 'ow_examstate', examId: 'EXW', state: 'Live' });
   assert.equal(bad.ok, false); assert.match(bad.error, /start time/i);
 });
+
+test('every exam closes by 22 December, whatever its window says', () => {
+  const env = windowWorld(10, 48);
+  const stop = env.run('ex_stop_()');
+  assert.equal(env.run("ex_fmt_(ex_stop_(), true)").slice(0, 10), '2026-12-22');
+  env.run("Object.assign(globalThis, {})");
+  const ex = { Start: '2026-12-22T20:00', Window: 48, Minutes: 75 };
+  assert.equal(env.run('ex_beginBy_(' + JSON.stringify(ex) + ')'), stop, 'cannot begin after the stop');
+  assert.equal(env.run('ex_end_(' + JSON.stringify(ex) + ')'), stop, 'nobody writes past the stop');
+  const early = { Start: '2026-12-07T09:30', Window: 24, Minutes: 75 };
+  assert.ok(env.run('ex_end_(' + JSON.stringify(early) + ')') < stop, 'earlier exams are unchanged');
+  env.run('ex_now_ = function () { return ' + (stop + 3600000) + '; }');
+  const r = stu(env, 'start', { examId: 'EXW' });
+  assert.equal(r.ok, false); assert.match(r.error, /22 December/);
+});
