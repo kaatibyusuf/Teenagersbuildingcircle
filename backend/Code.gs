@@ -316,6 +316,7 @@ function doPost(e) {
   try {
     const p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     REQ_TZ_ = /^(ow_|dean_|admin_|teacher_|rs_|lb_|grp_t_|examt$)/.test(String(p.action || '')) ? '' : validTz_(p.tz);   // staff pages always use the school's day
+    if (p.action === 'ping') return json_({ ok: true });                                // connection check on the exam page: answers at once, touches no sheet
     if (p.action === 'enrol') return json_(enrolFromRequest(p));                         // new enrolments (Enrol.gs)
     if (/^ref_/.test(String(p.action || ''))) return json_(referralFromRequest(p));         // refer and earn (Referrals.gs)
     if (p.action === 'subscribe' || p.action === 'unsubscribe') return json_(newsletterFromRequest(p)); // newsletter (Newsletter.gs)

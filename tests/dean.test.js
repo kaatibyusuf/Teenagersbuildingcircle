@@ -485,3 +485,9 @@ test('every exam closes by 22 December, whatever its window says', () => {
   const r = stu(env, 'start', { examId: 'EXW' });
   assert.equal(r.ok, false); assert.match(r.error, /22 December/);
 });
+
+test('the connection check on the exam page has a tiny ping that touches no sheet', () => {
+  const env = world();
+  const out = env.run('JSON.parse(doPost({ postData: { contents: ' + JSON.stringify(JSON.stringify({ action: 'ping' })) + ' } }).s)');
+  assert.equal(out.ok, true);
+});

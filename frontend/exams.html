@@ -287,6 +287,20 @@ function introView(x) {
 }
 
 /* ---------- device check, before the exam ---------- */
+/* opening the camera: the front camera first, then any camera, with a plain reason when it fails */
+const inAppBrowser = () => /FBAN|FBAV|Instagram|; wv\)|WhatsApp|Telegram|MiuiBrowser|Line\//i.test(navigator.userAgent) || (/(iPhone|iPad)/.test(navigator.userAgent) && !/Safari|CriOS|FxiOS/.test(navigator.userAgent));
+async function camOpen(video) {
+  try { return await navigator.mediaDevices.getUserMedia({ video: Object.assign({ facingMode: 'user' }, video || {}), audio: false }); }
+  catch (e) { if (e && /NotAllowed|PermissionDenied|Security/.test(e.name)) throw e; return await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+}
+function camWhy(e) {
+  const n = String((e && e.name) || ''), app = inAppBrowser() ? ' You seem to be inside another app (WhatsApp, Telegram or similar). Copy the link and open it in Chrome (Android and computers) or Safari (iPhone).' : '';
+  if (/NotAllowed|PermissionDenied/.test(n)) return 'Camera permission is blocked. Tap the lock icon next to the web address, set Camera to Allow, reload this page, then check again.' + app;
+  if (/NotFound|Overconstrained/.test(n)) return 'No camera was found on this device. Use a phone or a computer with a working front camera.';
+  if (/NotReadable|Abort|Track/.test(n)) return 'Another app is using the camera. Close video calls, camera and scanner apps, then check again.' + app;
+  if (/Security/.test(n) || window.isSecureContext === false) return 'This page cannot use the camera in this browser. Open the school website in Chrome or Safari, not inside another app.';
+  return 'The camera could not be opened. Allow camera access in your browser settings, close other apps that use the camera, then check again.' + app;
+}
 async function deviceCheck(btn) {
   const out = $('chkr'), needCam = btn.dataset.check === '1'; btn.disabled = true; btn.textContent = 'Checking…';
   const res = [];
@@ -294,10 +308,11 @@ async function deviceCheck(btn) {
   // camera: asked for, shown as working, and switched straight off again
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) add(needCam ? false : null, 'Camera', needCam ? 'This browser cannot open the camera. Use Chrome or Safari on a phone or computer with a camera.' : 'Not needed for this exam.');
   else if (!needCam) add(null, 'Camera', 'This exam does not use the camera.');
-  else { try { const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }); s.getTracks().forEach((t) => t.stop()); add(true, 'Camera', 'Your camera works. Keep your face in view during the exam.'); } catch (e) { add(false, 'Camera', 'The camera could not be opened. Allow camera access in your browser settings, close other apps that use the camera, then check again.'); } }
+  else { try { const s = await camOpen(); s.getTracks().forEach((t) => t.stop()); add(true, 'Camera', 'Your camera works. Keep your face in view during the exam.'); } catch (e) { add(false, 'Camera', camWhy(e)); } }
   // connection: how long a trip to the school server takes
   if (navigator.onLine === false) add(false, 'Connection', 'You are offline. Connect to the internet, then check again.');
-  else { const t0 = Date.now(); try { const d = await call({ op: 'list' }); const ms = Date.now() - t0; if (!d || d.ok === false) add(false, 'Connection', 'The school server did not answer properly. Please try again in a moment.'); else add(ms < 2500 ? true : false, 'Connection', ms < 2500 ? 'Your connection is good.' : 'Your connection is slow. Move closer to your router or use a steadier network before you begin.'); } catch (e) { add(false, 'Connection', 'Could not reach the school server. Check your internet and try again.'); } }
+  else { const t0 = Date.now(); try { await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'ping' }) }); const ms = Date.now() - t0;   // a tiny request, so only the network is measured
+    add(ms < 12000 ? true : null, 'Connection', ms < 12000 ? 'Your connection is good.' : 'Your connection is slow. You can still begin, but a steadier network is safer. Your answers are saved as you go.'); } catch (e) { add(false, 'Connection', 'Could not reach the school server. Check your internet and try again.'); } }
   // battery: only some browsers can tell us
   try {
     if (navigator.getBattery) { const b = await navigator.getBattery(), pct = Math.round(b.level * 100); add(b.charging || pct >= 30, 'Battery', b.charging ? 'Your device is charging (' + pct + '%).' : pct >= 30 ? 'Your battery is at ' + pct + '%. Plug in if the exam is long.' : 'Your battery is low (' + pct + '%). Plug in your charger before you begin.'); }
@@ -423,7 +438,7 @@ const PX = {
   },
   stream: null, snapT: 0,
   async cam() {
-    try { PX.stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' }, audio: false }); } catch (e) { PX.stream = null; return false; }
+    try { PX.stream = await camOpen({ width: 320, height: 240 }); } catch (e) { PX.stream = null; PX.camErr = e; return false; }
     const v = document.createElement('video'); v.id = 'pxv'; v.muted = true; v.playsInline = true; v.srcObject = PX.stream; v.style.cssText = 'position:fixed;right:8px;bottom:8px;width:84px;height:63px;border-radius:8px;object-fit:cover;z-index:50;background:#222;opacity:.9';
     document.body.appendChild(v); try { await v.play(); } catch (e) {}
     PX.stream.getVideoTracks().forEach((t) => { t.onended = () => PX.flag('camera'); });
@@ -476,7 +491,7 @@ async function begin(id, btn) {
   PX.full();                                         // must run straight from the click, before any waiting
   try {
     const need = btn.dataset.cam === '1';
-    if (need && !(await PX.cam())) { btn.disabled = false; PX.unfull(); return fail('This exam needs your camera. Please allow camera access and press Begin again.'); }
+    if (need && !(await PX.cam())) { btn.disabled = false; PX.unfull(); return fail('This exam needs your camera. ' + camWhy(PX.camErr)); }
     const d = await call({ op: 'start', examId: id });
     if (!d.ok) { btn.disabled = false; PX.unfull(); PX.camOff(); return fail(d.error); }
     let ans = d.answers || {}, flag = {};
