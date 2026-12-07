@@ -447,7 +447,7 @@ function vExams() {
     ${xtbl(['Student', 'Exam', 'Why', 'Asked', ''], RQ.map((r) => `<tr><td><b>${esc(r.Name)}</b><br><span class="sub" translate="no">${esc(r.StudentID)}</span></td><td>${esc(r.Exam)}${r.Live ? '' : '<br><span class="sub">Results published</span>'}</td><td style="max-width:320px">${esc(r.Reason)}</td><td>${esc(String(r.At).slice(0, 16).replace('T', ' '))}</td>
       <td style="white-space:nowrap">${r.Live ? `<button class="btn btn-ink btn-sm" type="button" data-act="rsok" data-id="${esc(r.ExamID)}" data-sid="${esc(r.StudentID)}" data-name="${esc(r.Name)}">Approve</button> ` : ''}<button class="btn btn-line btn-sm" type="button" data-act="rsno" data-id="${esc(r.ExamID)}" data-sid="${esc(r.StudentID)}" data-name="${esc(r.Name)}">Decline</button></td></tr>`))}</article>` : '';
   return `<div class="grid">${rq}<article class="c w12"><h2>Exam results</h2><p class="sub">Open an exam to see every student's score, who passed, who missed it, and what is still waiting to be marked.</p>
-    ${L.length ? xtbl(['Exam', 'Starts', 'Sat', 'To mark', 'State', ''], L.map((e) => `<tr><td><b>${esc(e.Title)}</b><br><span class="sub">${esc(e.Level)} · ${esc(e.Kind)}</span></td><td>${fdate(e.Start, 1)}</td><td>${e.Sat} of ${e.Students}</td><td>${e.ToMark ? `<span class="pill p-red">${e.ToMark}</span>` : '–'}</td><td><span class="pill ${e.State === 'Live' ? 'p-sky' : 'p-ink'}">${esc(e.State)}</span></td><td><button type="button" class="btn btn-ink btn-sm" data-act="exam" data-id="${esc(e.ExamID)}">View results</button></td></tr>`)) : empty('No exams yet.')}</article></div>`;
+    ${L.length ? xtbl(['Exam', 'Starts', 'Sat', 'To mark', 'State', ''], L.map((e) => `<tr><td><b>${esc(e.Title)}</b><br><span class="sub">${esc(e.Level)} · ${esc(e.Kind)}</span></td><td>${fdate(e.Start, 1)}</td><td>${e.Sat} of ${e.Students}</td><td>${e.ToMark ? `<span class="pill p-red">${e.ToMark}</span>` : '–'}</td><td><span class="pill ${e.State === 'Live' ? 'p-sky' : 'p-ink'}">${esc(e.State)}</span></td><td style="white-space:nowrap">${e.State === 'Draft' ? `<button type="button" class="btn btn-ink btn-sm" data-act="examlive" data-id="${esc(e.ExamID)}" data-title="${esc(e.Title)}">Make live</button> ` : ''}<button type="button" class="btn btn-line btn-sm" data-act="exam" data-id="${esc(e.ExamID)}">View results</button></td></tr>`)) : empty('No exams yet.')}</article></div>`;
 }
 const VIEWS = { exams: vExams, students: vStudents, overview: vOverview, fees: vFees, placement: vPlacementTab, stories: vStories, referrals: vReferrals, pay: vPay, projection: vProjection, sponsors: vSponsors, growth: vGrowth, reset: () => ResetPanel.view(), account: vAccount };
 function render() {
@@ -469,6 +469,12 @@ app.addEventListener('click', async (e) => {
   const a = b.dataset.act;
   if (a === 'tab') { S.tab = b.dataset.t; render(); window.scrollTo(0, 0); if (S.tab === 'exams' && (S.exl === undefined || D.resits)) loadExams(); }
   else if (a === 'exam') openExam(b.dataset.id);
+  else if (a === 'examlive') {
+    if (!confirm('Make “' + b.dataset.title + '” live? Students at that level will see it straight away.')) return;
+    b.disabled = true;
+    try { const d = await api('ow_examstate', { examId: b.dataset.id, state: 'Live' }); if (d.ok) { toast(d.message); loadExams(); } else { toast(d.error || 'Could not make the exam live.', true); b.disabled = false; } }
+    catch (er) { toast('Could not reach the school server. Please try again.', true); b.disabled = false; }
+  }
   else if (a === 'snaps') { const d = await api('ow_examsnaps', { examId: S.exd.exam.ExamID, studentId: b.dataset.id }); if (d.ok) showSnaps(d, b.dataset.nm); else toast(d.error || 'Could not load the photos.', true); }
   else if (a === 'exams-back') { S.exd = null; render(); }
   else if (a === 'left') {

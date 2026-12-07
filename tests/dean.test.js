@@ -454,3 +454,19 @@ test('the Dean payments list says who confirmed each payment and when', () => {
   add(env, 'Payments', { PaymentID: 'P-ZZ', StudentID: 'HM-0001', Date: today, Amount: 5000, Months: 1, Reference: 'EN-77', Method: 'Transfer', Status: 'Confirmed' });
   assert.equal(call(env, { action: 'dean_login' }).payments.find((p) => p.Reference === 'EN-77').By, 'DSA');
 });
+
+test('the Owner can make a draft exam live and students then see it, the Dean cannot', () => {
+  const env = windowWorld(-2, '');                      // starts in two hours
+  env.sheets.Exams.data[1][env.sheets.Exams.data[0].indexOf('State')] = 'Draft';
+  assert.equal(stu(env, 'list').exams.length, 0, 'a draft is hidden from students');
+  assert.equal(call(env, { action: 'dean_examstate', examId: 'EXW', state: 'Live' }).ok, false);
+  const r = own(env, { action: 'ow_examstate', examId: 'EXW', state: 'Live' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const x = stu(env, 'list').exams.find((e) => e.ExamID === 'EXW');
+  assert.equal(x.Status, 'upcoming');
+  assert.equal(own(env, { action: 'ow_examstate', examId: 'EXW', state: 'Published' }).ok, false, 'only Live or Draft from here');
+  // the start time has passed on a draft: refused with a clear reason
+  const late = windowWorld(3, ''); late.sheets.Exams.data[1][late.sheets.Exams.data[0].indexOf('State')] = 'Draft';
+  const bad = own(late, { action: 'ow_examstate', examId: 'EXW', state: 'Live' });
+  assert.equal(bad.ok, false); assert.match(bad.error, /start time/i);
+});

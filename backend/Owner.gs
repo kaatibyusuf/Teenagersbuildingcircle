@@ -41,7 +41,7 @@ function ownerFromRequest(p) {
     if (au.error) return { ok: false, error: au.error };
     const a = String(p.action || ''), who = String(au.row.Name || au.row.OwnerID);
     p._panel = 'owner';
-    if (a === 'ow_exams' || a === 'ow_examdetail' || a === 'ow_examgrant' || a === 'ow_examsnaps' || a === 'ow_examresits' || a === 'ow_examresitdecide') return exam_panel_(au.row, a, p);   // exam scores and resits (Dean.gs)
+    if (a === 'ow_exams' || a === 'ow_examdetail' || a === 'ow_examgrant' || a === 'ow_examsnaps' || a === 'ow_examresits' || a === 'ow_examresitdecide' || a === 'ow_examstate') return exam_panel_(au.row, a, p);   // exam scores and resits (Dean.gs)
     let r = { ok: true };
     if (a === 'ow_payout') r = ow_payout_(p);
     else if (a === 'ow_salpay') r = sal_pay_(who, p);

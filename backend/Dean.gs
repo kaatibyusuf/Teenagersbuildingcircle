@@ -205,6 +205,15 @@ function exam_panel_(person, a, p) {
       const lk = LockService.getScriptLock(); lk.waitLock(20000);
       try { return ex_resitDecide_(me, p); } finally { lk.releaseLock(); }
     }
+    if (a === 'examstate') {        // the Owner can make an exam live (or take a live one with no sittings back to draft), as the teacher can
+      if (!owner) return { ok: false, error: 'Unknown action.' };
+      if (['Live', 'Draft'].indexOf(String(p.state)) < 0) return { ok: false, error: 'Unknown state.' };
+      const lk2 = LockService.getScriptLock(); lk2.waitLock(20000);
+      try { ex_tState_(me, { examId: p.examId, state: p.state }); }
+      catch (er) { if (/start time has already passed/.test(String(er && er.message))) return { ok: false, error: 'The start time has already passed. Ask the teacher to set a new start time, then make it live.' }; throw er; }
+      finally { lk2.releaseLock(); }
+      return { ok: true, message: p.state === 'Live' ? 'The exam is live. Students at that level can see it now.' : 'The exam is back to draft.' };
+    }
     if (a === 'examsnaps') { if (!owner) return { ok: false, error: 'Unknown action.' }; return ex_tSnaps_(me, p); }
     if (a !== 'examgrant') return { ok: false, error: 'Unknown action.' };
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
