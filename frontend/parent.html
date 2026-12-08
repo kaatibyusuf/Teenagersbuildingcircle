@@ -135,5 +135,6 @@ async function signIn(id, code) {
 $('lf').addEventListener('submit', (e) => { e.preventDefault(); const id = $('sid').value.trim(), code = $('scode').value.trim(); if (!id || !code) { $('err').textContent = 'Enter your child’s Student ID and your parent code.'; return; } signIn(id, code); });
 $('out').addEventListener('click', () => { ME = null; $('app').hidden = true; $('app').innerHTML = ''; $('out').hidden = true; $('login').hidden = false; $('scode').value = ''; });
 </script>
+<script src="js/warm.js" defer></script>
 </body>
 </html>

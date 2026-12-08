@@ -116,5 +116,6 @@ $('lf').addEventListener('submit', (e) => { e.preventDefault(); const i = $('sid
 $('out').addEventListener('click', () => { sessionStorage.removeItem('hs'); location.reload(); });
 try { const s = JSON.parse(sessionStorage.getItem('hs') || 'null'); if (s && s.id && s.code) signIn(s.id, s.code, true); } catch (x) {}
 </script>
+<script src="js/warm.js" defer></script>
 </body>
 </html>

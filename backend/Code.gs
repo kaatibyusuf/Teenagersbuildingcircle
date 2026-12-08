@@ -59,7 +59,16 @@ function ss_() { if (!SS_MEMO_) SS_MEMO_ = SHEET_ID ? SpreadsheetApp.openById(SH
 function tz_() { if (!TZ_MEMO_) TZ_MEMO_ = ss_().getSpreadsheetTimeZone(); return TZ_MEMO_; }
 function key_(v) { return String(v == null ? '' : v).trim().toUpperCase(); }
 
+/* While a sign-in is being answered, each sheet is read once even if five different helpers ask for it (TBL_MEMO_ is null the rest of the time).
+   put_ and append_ drop the sheet they write to, so nothing read afterwards is out of date. */
+var TBL_MEMO_ = null;
 function table_(name) {
+  if (TBL_MEMO_ && TBL_MEMO_[name]) return TBL_MEMO_[name];
+  const t = tableRead_(name);
+  if (TBL_MEMO_) TBL_MEMO_[name] = t;
+  return t;
+}
+function tableRead_(name) {
   const sh = ss_().getSheetByName(name);
   if (!sh) throw new Error('Missing tab "' + name + '". Run setupSheets.');
   const v = sh.getDataRange().getValues();
@@ -74,6 +83,7 @@ function table_(name) {
 }
 function put_(t, row, field, val, asText) {
   if (field === 'AccessCode') val = code_store_(val);   // access codes are stored protected (Codes.gs)
+  if (TBL_MEMO_) delete TBL_MEMO_[t.sh.getName()];
   const c = t.head.indexOf(field);
   if (c < 0) throw new Error('Missing column "' + field + '" in ' + t.sh.getName() + '. Run setupSheets.');
   const r = t.sh.getRange(row, c + 1);
@@ -236,7 +246,8 @@ function st_track_(st) {
   return { hifdh: !noHifdh, mode: /personal|private|one-on-one/i.test(plan) ? 'private' : /group/i.test(plan) ? 'group' : '' };
 }
 function payloadBase_(st) {
-  const out = payloadRaw_(st);
+  TBL_MEMO_ = {};
+  let out; try { out = payloadRaw_(st); } finally { TBL_MEMO_ = null; }   // each sheet is read once per sign-in (see table_)
   out.track = st_track_(st);
   if (!out.track.hifdh) {   // a student who did not register for hifdh is sent nothing about it
     out.hifdh = []; out.murajaah = []; out.recordings = { enabled: false, items: [] }; out.routine = { enabled: false };
