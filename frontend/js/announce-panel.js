@@ -6,7 +6,7 @@
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const S = { items: null, audiences: [], busy: false, title: '', body: '', picked: [], msg: '', bad: false };
   let cfg = null;
-  const CSS = '.anp{max-width:760px}.anp .f{margin:0 0 18px}.anp label.l{display:block;font-weight:700;font-size:14px;margin:0 0 6px}.anp input[type=text],.anp textarea{display:block;width:100%;box-sizing:border-box;border:1px solid #c6d6e4;border-radius:12px;padding:12px 14px;font:inherit;background:#fff}' +
+  const CSS = '.anp .f{margin:0 0 18px}.anp label.l{display:block;font-weight:700;font-size:14px;margin:0 0 6px}.anp input[type=text],.anp textarea{display:block;width:100%;box-sizing:border-box;border:1px solid #c6d6e4;border-radius:12px;padding:12px 14px;font:inherit;background:#fff}' +
     '.anp textarea{min-height:150px;resize:vertical;line-height:1.5}.anp .cnt{font-size:12.5px;color:#5b7084;text-align:right;margin-top:4px}.anp .chips{display:flex;flex-wrap:wrap;gap:8px}' +
     '.anp .chip{display:inline-flex;align-items:center;gap:8px;border:1px solid #c6d6e4;border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer;background:#fff;user-select:none}.anp .chip input{accent-color:#094570;margin:0}.anp .chip.on{background:#e9f2fa;border-color:#094570;font-weight:600}' +
     '.anp .to{margin:10px 0 0;padding:10px 14px;border-radius:12px;background:#f3f6f8;font-size:14px}.anp .acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.anp .item{padding:14px 16px;border:1px solid #e3ecf3;border-radius:14px;margin:10px 0}' +
@@ -27,7 +27,7 @@
     const list = S.items === null ? '<p class="sub">Loading…</p>' : S.items.length ? S.items.map((x) => `<div class="item"><div class="meta"><h3>${esc(x.Title)}</h3><span class="sub">${nice(x.Date)}</span></div>
       <p>${esc(x.Body)}</p><div class="meta"><span class="sub">For: ${esc(forText(x.Audience))}${x.By ? ' · by ' + esc(x.By) : ''}</span>
       <button class="btn btn-line btn-sm" type="button" data-an="del" data-row="${x.Row}" data-title="${esc(x.Title)}">Remove</button></div></div>`).join('') : '<p class="sub">Nothing posted yet.</p>';
-    return `<div class="anp"><article class="c w12"><h2>New announcement</h2><p class="sub">Students see it on their dashboard, and their parents on the parent page.</p>
+    return `<article class="c w12"><h2>New announcement</h2><p class="sub">Students see it on their dashboard, and their parents on the parent page.</p>
       <form id="annf" novalidate>
         <div class="f"><label class="l" for="anT">Title</label><input id="anT" type="text" maxlength="100" value="${esc(S.title)}" placeholder="For example: Exam timetable"></div>
         <div class="f"><label class="l" for="anB">Message</label><textarea id="anB" maxlength="1500" placeholder="Write the announcement here">${esc(S.body)}</textarea><div class="cnt">${S.body.length} / 1500</div></div>
@@ -35,7 +35,7 @@
         <div class="msg${S.msg ? (S.bad ? ' bad' : ' good') : ''}" role="status">${esc(S.msg)}</div>
         <div class="acts"><button class="btn btn-ink" type="submit"${S.busy ? ' disabled' : ''}>${S.busy ? 'Posting…' : 'Post announcement'}</button>${S.picked.length ? '<button class="btn btn-line" type="button" data-an="clear">Send to everyone instead</button>' : ''}</div>
       </form></article>
-      <article class="c w12"><h2>Recent announcements</h2>${list}</article></div>`;
+      <article class="c w12"><h2>Recent announcements</h2>${list}</article>`;
   }
   function wire() {
     style();
@@ -68,6 +68,6 @@
   }
   window.AnnPanel = {
     init: function (c) { cfg = c; wire(); },
-    view: function () { if (S.items === null && !S.loading) { S.loading = true; load().then(() => { S.loading = false; }); } return '<div class="grid" id="annp">' + inner() + '</div>'; }
+    view: function () { if (S.items === null && !S.loading) { S.loading = true; load().then(() => { S.loading = false; }); } return '<div class="grid anp" id="annp">' + inner() + '</div>'; }
   };
 })();
