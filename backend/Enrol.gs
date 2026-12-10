@@ -217,6 +217,9 @@ function en_alertStaff_(name, id, programme, plan, phone, email, method, ref, pa
   } catch (e) {}
 }
 
+/* The general WhatsApp group every new student is invited to (added to the welcome message and the login email). */
+const GENERAL_GROUP_LINK = 'https://chat.whatsapp.com/FxFBDJRLyAkAMNVGbEofzi?s=cl&p=a&iam=2';
+
 function en_message(name, id, code, plan, toStudent, programme, dash) {
   dash = dash || EN_DASHBOARD_URL;
   const waLink = en_schoolWa_(name, id, plan, programme);
@@ -231,13 +234,14 @@ function en_message(name, id, code, plan, toStudent, programme, dash) {
       : programme === 'Academy' ? 'Your tutor will be in touch to agree class times. Your dashboard shows your mock results, reading club, classes and payments.'
       : programme === 'Skills School' ? 'Your tutor will be in touch with your start date and class times. Your dashboard shows your course progress, projects, classes and payments.'
       : 'Your teacher will share the class timetable and join link soon.',
+    '', 'Join the general WhatsApp group for announcements and updates: ' + GENERAL_GROUP_LINK,
     '', 'Your Student Guide is attached. It shows you how to sign in, pay fees and use the website. You can also open it here: ' + EN_GUIDE_URL, '', 'Please keep the access code private.', '',
     'Tap this link to message the school on WhatsApp (your details are already filled in): ' + waLink, '',
     'Know someone who would benefit? Share your own referral link and earn 10% of their fee: https://www.himaayahschools.com/refer.html', '', 'Jazakumullahu khayran,', EN_SCHOOL,
   ];
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#0E2A3D;max-width:520px">' +
-    lines.map(l => l === '' ? '<br>' : l.indexOf('Tap this link to message') === 0 ? '<a href="' + waLink + '" style="display:inline-block;background:#25D366;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">Message the school on WhatsApp</a><br><span style="font-size:13px;color:#5B6E7F">Your name, Student ID and plan are already filled in. Just tap Send.</span>' : esc(l).replace(/(Student ID|Access code): (.*)/, '$1: <b style="font-size:17px;color:#094570">$2</b>').replace(dash, '<a href="' + dash + '">' + dash + '</a>')).join('<br>') + '</div>';
+    lines.map(l => l === '' ? '<br>' : l.indexOf('Join the general WhatsApp group') === 0 ? 'Join the general WhatsApp group for announcements and updates:<br><a href="' + GENERAL_GROUP_LINK + '" style="display:inline-block;background:#25D366;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px;margin-top:6px">Join the general group</a>' : l.indexOf('Tap this link to message') === 0 ? '<a href="' + waLink + '" style="display:inline-block;background:#25D366;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">Message the school on WhatsApp</a><br><span style="font-size:13px;color:#5B6E7F">Your name, Student ID and plan are already filled in. Just tap Send.</span>' : esc(l).replace(/(Student ID|Access code): (.*)/, '$1: <b style="font-size:17px;color:#094570">$2</b>').replace(dash, '<a href="' + dash + '">' + dash + '</a>')).join('<br>') + '</div>';
   return { text: lines.join('\n'), html: html };
 }
 

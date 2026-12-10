@@ -31,11 +31,13 @@ function cr_message_(name, id, code, url) {
     'Welcome to ' + SCHOOL_NAME + '. Your student account is ready.', '',
     'Student ID: ' + id, 'Access code: ' + code, 'Sign in at: ' + url, '',
     'Please keep the access code private. You can change it after signing in.', '',
+    'Join the general WhatsApp group for announcements and updates: ' + GENERAL_GROUP_LINK, '',
     'Jazakumullahu khayran,', SCHOOL_NAME].join('\n');
   const esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
   const html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#0E2A3D;max-width:520px">' +
     text.split('\n').map(function (l) { return l === '' ? '<br>' : esc(l); }).join('<br>') +
-    '<p><a href="' + url + '" style="display:inline-block;background:#0E2A3D;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">Sign in to your dashboard</a></p></div>';
+    '<p><a href="' + url + '" style="display:inline-block;background:#0E2A3D;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">Sign in to your dashboard</a></p>' +
+    '<p><a href="' + GENERAL_GROUP_LINK + '" style="display:inline-block;background:#25D366;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">Join the general group</a></p></div>';
   return { text: text, html: html };
 }
 
