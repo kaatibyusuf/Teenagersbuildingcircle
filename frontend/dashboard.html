@@ -361,9 +361,14 @@ function recForSync() {   // the form changes shape when the recording is for an
   const f = $('recForm'); if (f) f.classList.toggle('for-asg', !!REC.form.assignment);
   const b = $('recSend'); if (b && !REC.sending) b.textContent = recBtnLabel();
 }
+/* The recorder lives on the "Hifdh & murajaah" page, so open that page first (the buttons that call this sit on other pages), then scroll to it. */
+function recReveal() {
+  const tab = document.querySelector('.sf-a[data-p="hifdh"], .sf-tab[data-p="hifdh"]'); if (tab) tab.click();
+  setTimeout(() => { const card = $('recite'); if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { const b = card.querySelector('[data-rec=start]'); if (b) b.focus({ preventScroll: true }); }, 500); } }, 80);
+}
 function recForAssignment(id) {   // the "Answer with a recording" button on an assignment
   REC.form.assignment = id; const sel = $('rFor'); if (sel) sel.value = id; recForSync();
-  const card = $('recite'); if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { const b = card.querySelector('[data-rec=start]'); if (b) b.focus({ preventScroll: true }); }, 500); }
+  recReveal();
 }
 function recSay(t, good) { const m = $('recMsg'); if (m) { m.textContent = t; m.className = 'msg' + (t ? (good ? ' good' : ' bad') : ''); } }
 function recSetBlob(blob, secs, name) {
@@ -610,7 +615,7 @@ function rtRecord() {   // jump to the recorder with the lesson filled in
     const opt = [...sel.options].find((o) => o.value && o.value.toLowerCase().replace(/[^a-z]/g, '') === want);
     if (opt) { sel.value = opt.value; sel.dispatchEvent(new Event('change', { bubbles: true })); }
   }
-  const card = $('recite'); if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { const b = card.querySelector('[data-rec=start]'); if (b) b.focus({ preventScroll: true }); }, 500); }
+  recReveal();
 }
 
 function render(d) {
