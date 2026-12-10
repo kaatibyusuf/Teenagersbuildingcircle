@@ -70,7 +70,8 @@ function deanFromRequest(p) {
     if (au.error) return { ok: false, error: au.error };
     const a = String(p.action || ''), who = String(au.row.Name || au.row.DeanID);
     p._panel = 'dean'; p._who = who;
-    if (a === 'dean_exams' || a === 'dean_examdetail' || a === 'dean_examgrant') return exam_panel_(au.row, a, p);   // exams: answers the exam page only, no dashboard payload
+    if (a === 'dean_exams' || a === 'dean_examdetail' || a === 'dean_examgrant' || a === 'dean_examresits' || a === 'dean_examresitdecide') return exam_panel_(au.row, a, p);   // exams: answers the exam page only, no dashboard payload
+    if (a === 'dean_annlist' || a === 'dean_annpost' || a === 'dean_anndel') return ann_panel_(who, a, p);   // announcements to Madrasah students (Notices.gs)
     let r = { ok: true };
     if (a === 'dean_enrolconfirm') r = ow_enrolConfirm_(who, p);
     else if (a === 'dean_enrolreject') r = ow_enrolReject_(who, p);
@@ -190,7 +191,7 @@ function exam_panel_(person, a, p) {
     }
     if (a === 'examdetail') {
       const d = ex_tDetail_(me, p);
-      if (!owner) {   // the Dean sees attendance and can allow a resit, but never scores, grades or marks
+      if (!owner) {   // the Dean sees attendance, allows and decides resits, but never scores, grades or marks
         return { ok: true, exam: d.exam, students: d.students.map(function (s) {
           const st = ['Absent', 'Resit allowed', 'Not yet'].indexOf(s.Status) >= 0 ? s.Status : 'Sat';
           return { StudentID: s.StudentID, Name: s.Name, Level: s.Level, Status: st, Submitted: !!s.Submitted, Strikes: s.Strikes, Auto: !!s.Auto, Flags: s.Flags }; }) };
@@ -199,9 +200,8 @@ function exam_panel_(person, a, p) {
         return { StudentID: s.StudentID, Name: s.Name, Level: s.Level, Status: s.Status, Submitted: !!s.Submitted, Complete: !!s.Complete, Percent: s.Percent, Grade: s.Grade,
           Mcq: s.Mcq, Written: s.Written, Oral: s.Oral, Started: s.Started, Strikes: s.Strikes, Auto: !!s.Auto, Flags: s.Flags }; }) };
     }
-    if (a === 'examresits') { if (!owner) return { ok: false, error: 'Unknown action.' }; return { ok: true, requests: ex_resitList_() }; }
-    if (a === 'examresitdecide') {
-      if (!owner) return { ok: false, error: 'Unknown action.' };
+    if (a === 'examresits') { return { ok: true, requests: ex_resitList_() }; }
+    if (a === 'examresitdecide') {   // the Dean and the Owner both answer resit requests
       const lk = LockService.getScriptLock(); lk.waitLock(20000);
       try { return ex_resitDecide_(me, p); } finally { lk.releaseLock(); }
     }

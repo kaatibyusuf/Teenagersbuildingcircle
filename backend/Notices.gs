@@ -50,3 +50,40 @@ function postExamNotice() {
   });
   return n + ' notice(s) posted.';
 }
+
+/* ===== POSTING ANNOUNCEMENTS FROM THE DEAN AND OWNER PORTALS =====
+   Actions (the router adds the dean_ or ow_ prefix): annlist, annpost, anndel. The notice goes to the Announcements tab, so every
+   Madrasah student (and their parent's view) sees it on the dashboard at once. Audience: everyone, or one or more levels. */
+const ANN_LEVELS_ = ['Rawdah', 'Tamheedi', 'Awwal Ibtidā’iyyah', 'Thāniyah Ibtidā’iyyah', 'Thālithah Ibtidā’iyyah', 'Rābiʿah Ibtidā’iyyah', 'Awwal Iʿdādiyyah'];
+function ann_panel_(who, a, p) {
+  a = String(a).replace(/^(dean_|ow_)/, '');
+  const clean = function (v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ').trim().slice(0, n); };
+  if (a === 'annlist') {
+    const t = table_('Announcements');
+    return { ok: true, levels: ANN_LEVELS_, items: t.rows.filter(function (r) { return r.Title && !/^TEACHERS$/i.test(String(r.Audience || '').trim()); }).map(function (r) {
+      return { Row: r._row, Date: iso_(r.Date), Title: String(r.Title), Body: String(r.Body || ''), Audience: String(r.Audience || '').trim() || 'MADRASAH', By: String(r.PostedBy || '') };
+    }).sort(function (x, y) { return x.Date < y.Date ? 1 : x.Date > y.Date ? -1 : y.Row - x.Row; }).slice(0, 40) };
+  }
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const t = table_('Announcements');
+    if (a === 'annpost') {
+      const title = clean(p.title, 100), body = clean(p.body, 1500);
+      if (title.length < 3) return { ok: false, error: 'Write a short title.' };
+      if (body.length < 5) return { ok: false, error: 'Write the announcement.' };
+      const lv = (Array.isArray(p.levels) ? p.levels : []).map(function (x) { return String(x); }).filter(function (x) { return ANN_LEVELS_.indexOf(x) >= 0; });
+      const audience = lv.length ? lv.join(', ') : 'MADRASAH';
+      const row = { Date: today_(), Title: title, Body: body, Audience: audience };
+      if (t.head.indexOf('PostedBy') >= 0) row.PostedBy = String(who || '');
+      append_(t, row, ['Date']);
+      return { ok: true, message: 'Posted. ' + (lv.length ? 'Students in ' + lv.join(', ') : 'Every Madrasah student') + ' will see it on their dashboard.' };
+    }
+    if (a === 'anndel') {
+      const r = t.rows.filter(function (x) { return x._row === Number(p.row); })[0];
+      if (!r || String(r.Title) !== String(p.title)) return { ok: false, error: 'That announcement has changed. Refresh and try again.' };
+      t.sh.deleteRow(r._row);
+      return { ok: true, message: 'Announcement removed.' };
+    }
+    return { ok: false, error: 'Unknown action.' };
+  } finally { lock.releaseLock(); }
+}

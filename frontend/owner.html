@@ -86,6 +86,7 @@ window.PORTAL_SHELL = {
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="js/reset-panel.js"></script>
+<script src="js/announce-panel.js"></script>
 <script>
 /* ===== SETTINGS ===== Same Apps Script web app as the other portals. */
 const API_URL = 'https://script.google.com/macros/s/AKfycby0AsifBuB_Ad7g1SjDXCipaDU27-BrzYWf67muw5jeY_C0_0uz8AhQYYXdiNRQhvqX/exec';
@@ -103,7 +104,7 @@ const change = (a, b, fmt) => {
   if (new Date().getDate() <= 10) return b ? 'last month: ' + (fmt ? fmt(b) : b) : '';
   return b ? (a >= b ? '+' : '') + Math.round(100 * (a - b) / b) + '% on last month' : a ? 'none last month' : '';
 };
-const TABS = [['overview', 'Overview'], ['fees', 'Fees'], ['students', 'Students'], ['exams', 'Exam results'], ['placement', 'Placement tests'], ['referrals', 'Referrals'], ['pay', 'Staff pay'], ['projection', 'Projection'], ['sponsors', 'Sponsors'], ['stories', 'Stories'], ['growth', 'Growth'], ['reset', 'Reset code'], ['account', 'Account']];
+const TABS = [['overview', 'Overview'], ['fees', 'Fees'], ['students', 'Students'], ['exams', 'Exam results'], ['placement', 'Placement tests'], ['referrals', 'Referrals'], ['pay', 'Staff pay'], ['projection', 'Projection'], ['sponsors', 'Sponsors'], ['stories', 'Stories'], ['growth', 'Growth'], ['announce', 'Announcements'], ['reset', 'Reset code'], ['account', 'Account']];
 let D = null;
 const S = { tab: 'overview', open: {}, month: '', exl: undefined, exd: null, q: '', prog: '' };
 
@@ -449,7 +450,7 @@ function vExams() {
   return `<div class="grid">${rq}<article class="c w12"><h2>Exam results</h2><p class="sub">Open an exam to see every student's score, who passed, who missed it, and what is still waiting to be marked.</p>
     ${L.length ? xtbl(['Exam', 'Starts', 'Sat', 'To mark', 'State', ''], L.map((e) => `<tr><td><b>${esc(e.Title)}</b><br><span class="sub">${esc(e.Level)} · ${esc(e.Kind)}</span></td><td>${fdate(e.Start, 1)}</td><td>${e.Sat} of ${e.Students}</td><td>${e.ToMark ? `<span class="pill p-red">${e.ToMark}</span>` : '–'}</td><td><span class="pill ${e.State === 'Live' ? 'p-sky' : 'p-ink'}">${esc(e.State)}</span></td><td style="white-space:nowrap">${e.State === 'Draft' ? `<button type="button" class="btn btn-ink btn-sm" data-act="examlive" data-id="${esc(e.ExamID)}" data-title="${esc(e.Title)}">Make live</button> ` : ''}<button type="button" class="btn btn-line btn-sm" data-act="exam" data-id="${esc(e.ExamID)}">View results</button></td></tr>`)) : empty('No exams yet.')}</article></div>`;
 }
-const VIEWS = { exams: vExams, students: vStudents, overview: vOverview, fees: vFees, placement: vPlacementTab, stories: vStories, referrals: vReferrals, pay: vPay, projection: vProjection, sponsors: vSponsors, growth: vGrowth, reset: () => ResetPanel.view(), account: vAccount };
+const VIEWS = { exams: vExams, students: vStudents, overview: vOverview, fees: vFees, placement: vPlacementTab, stories: vStories, referrals: vReferrals, pay: vPay, projection: vProjection, sponsors: vSponsors, growth: vGrowth, announce: () => AnnPanel.view(), reset: () => ResetPanel.view(), account: vAccount };
 function render() {
   document.querySelectorAll('details[data-k]').forEach((x) => { S.open[x.dataset.k] = x.open; });
   const k = D.kpi;
@@ -464,6 +465,7 @@ function render() {
 /* ---------- events ---------- */
 const app = $('app');
 ResetPanel.init({ role: 'owner', api, toast, root: app });
+AnnPanel.init({ prefix: 'ow_', api, toast, root: app });
 app.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;

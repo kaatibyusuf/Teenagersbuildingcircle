@@ -413,7 +413,7 @@ test('a student submitted automatically can ask for a resit, once, and the Owner
   assert.equal(own(env, { action: 'ow_login' }).resits, 1);
   const list = own(env, { action: 'ow_examresits' }).requests;
   assert.equal(list.length, 1); assert.match(list[0].Reason, /connection/); assert.equal(list[0].Status, 'Pending');
-  assert.equal(call(env, { action: 'dean_examresits' }).ok, false, 'the Dean does not decide resit requests');
+  assert.equal(call(env, { action: 'dean_examresits' }).requests.length, 1, 'the Dean sees the same resit requests');
   const d = own(env, { action: 'ow_examresitdecide', examId: 'EXW', studentId: 'HM-0001', decision: 'approve', hours: 24, minutes: 30 });
   assert.equal(d.ok, true, JSON.stringify(d));
   assert.equal(own(env, { action: 'ow_examresits' }).requests[0].Status, 'Approved');
@@ -490,4 +490,21 @@ test('the connection check on the exam page has a tiny ping that touches no shee
   const env = world();
   const out = env.run('JSON.parse(doPost({ postData: { contents: ' + JSON.stringify(JSON.stringify({ action: 'ping' })) + ' } }).s)');
   assert.equal(out.ok, true);
+});
+
+test('the Dean and the Owner post announcements to all Madrasah students or chosen levels, and remove them', () => {
+  const env = world();
+  const post = (a, extra) => call(env, Object.assign({ action: a }, extra));
+  const bad = post('dean_annpost', { title: 'x', body: 'short', levels: [] });
+  assert.equal(bad.ok, false);
+  const ok = post('dean_annpost', { title: 'Exam timetable', body: 'The timetable is on the Exams page.', levels: [] });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  const lv = post('dean_annpost', { title: 'Rābiʿah only', body: 'Bring your pen on Monday.', levels: ['Rābiʿah Ibtidā’iyyah', 'Not a level'] });
+  assert.equal(lv.ok, true);
+  const list = post('dean_annlist', {});
+  const a = list.items.find((x) => x.Title === 'Exam timetable'), b = list.items.find((x) => x.Title === 'Rābiʿah only');
+  assert.equal(a.Audience, 'MADRASAH'); assert.equal(b.Audience, 'Rābiʿah Ibtidā’iyyah');
+  assert.equal(post('dean_anndel', { row: a.Row, title: 'wrong' }).ok, false);
+  assert.equal(post('dean_anndel', { row: a.Row, title: 'Exam timetable' }).ok, true);
+  assert.equal(post('dean_annlist', {}).items.some((x) => x.Title === 'Exam timetable'), false);
 });

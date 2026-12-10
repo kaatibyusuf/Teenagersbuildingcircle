@@ -84,6 +84,7 @@ window.PORTAL_SHELL = {
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="js/reset-panel.js"></script>
+<script src="js/announce-panel.js"></script>
 <script>
 /* ===== SETTINGS ===== Same Apps Script web app as the other portals. */
 const API_URL = 'https://script.google.com/macros/s/AKfycby0AsifBuB_Ad7g1SjDXCipaDU27-BrzYWf67muw5jeY_C0_0uz8AhQYYXdiNRQhvqX/exec';
@@ -94,7 +95,7 @@ const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':
 const naira = (n) => '₦' + Math.round(Number(n) || 0).toLocaleString('en-NG');
 const fdate = (iso, t) => { if (!iso) return '–'; const d = new Date(iso); return isNaN(d) ? esc(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + (t && /T/.test(iso) ? ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''); };
 const plural = (n, w) => n + ' ' + (n === 1 ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : /(s|sh|ch|x)$/.test(w) ? w + 'es' : w + 's');
-const TABS = [['overview', 'Overview'], ['enrolments', 'Enrolments'], ['payments', 'Payments'], ['owing', 'Who owes'], ['students', 'Students'], ['exams', 'Exams'], ['trials', 'Free classes'], ['placement', 'Placement tests'], ['stories', 'Stories'], ['growth', 'Growth'], ['reset', 'Reset code'], ['account', 'Account']];
+const TABS = [['overview', 'Overview'], ['enrolments', 'Enrolments'], ['payments', 'Payments'], ['owing', 'Who owes'], ['students', 'Students'], ['exams', 'Exams'], ['trials', 'Free classes'], ['placement', 'Placement tests'], ['stories', 'Stories'], ['growth', 'Growth'], ['announce', 'Announcements'], ['reset', 'Reset code'], ['account', 'Account']];
 let D = null;
 const S = { tab: 'overview', open: {}, q: '', prog: '', owe: '', exl: undefined, exd: null };
 
@@ -202,6 +203,7 @@ const EXS = { 'To mark': 'p-red', Marked: 'p-ink', Writing: 'p-sky', Absent: 'p-
 const xtbl = (head, rows) => `<div class="acx-scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 async function loadExams() {
   S.exl = 'loading'; render();
+  try { const rr = await api('dean_examresits'); S.rsq = rr.ok ? rr.requests : []; } catch (e) { S.rsq = []; }
   try { const d = await api('dean_exams'); if (d.ok) S.exl = d.exams; else { S.exl = []; toast(d.error || 'Could not load the exams.', true); } }
   catch (e) { S.exl = []; toast('Could not reach the school server. Please try again.', true); }
   render();
@@ -224,8 +226,11 @@ function vExams() {
       <p class="sub">A student marked Absent can be given a resit while the exam is Live.</p>
       ${rows.length ? xtbl(['Student', 'Status', ''], sorted.map((s) => `<tr><td><b>${esc(s.Name)}</b><br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td><span class="pill ${EXS[s.Status] || 'p-wash'}">${esc(s.Status)}</span>${xflag(s)}</td><td>${can(s) ? `<button type="button" class="btn btn-ink btn-sm" data-act="resit" data-id="${esc(x.ExamID)}" data-sid="${esc(s.StudentID)}" data-name="${esc(s.Name)}" data-min="${x.Minutes}">${s.Status === 'Absent' ? 'Allow resit' : 'Extend resit'}</button>` : ''}</td></tr>`)) : empty('No students are assigned to this exam.')}</article></div>`;
   }
-  const L = S.exl;
-  return `<div class="grid"><article class="c w12"><h2>Exams</h2><p class="sub">See who sat each exam and who missed it, and allow a resit. Scores are seen by the owner only.</p>
+  const L = S.exl, RQ = (S.rsq || []).filter((r) => r.Status === 'Pending');
+  const rq = RQ.length ? `<article class="c w12" id="resits"><h2>Resit requests <span class="pill p-sky">${RQ.length} waiting</span></h2><p class="sub">Students who missed an exam, or were submitted automatically after three warnings, ask here. Approving gives the student a fresh sitting; for an automatic submission it also clears the warnings.</p>
+    ${xtbl(['Student', 'Exam', 'Why', 'Asked', ''], RQ.map((r) => `<tr><td><b>${esc(r.Name)}</b><br><span class="sub" translate="no">${esc(r.StudentID)}</span></td><td>${esc(r.Exam)}${r.Live ? '' : '<br><span class="sub">Results published</span>'}</td><td style="max-width:320px">${esc(r.Reason)}</td><td>${esc(String(r.At).slice(0, 16).replace('T', ' '))}</td>
+      <td style="white-space:nowrap">${r.Live ? `<button class="btn btn-ink btn-sm" type="button" data-act="rsok" data-id="${esc(r.ExamID)}" data-sid="${esc(r.StudentID)}" data-name="${esc(r.Name)}">Approve</button> ` : ''}<button class="btn btn-line btn-sm" type="button" data-act="rsno" data-id="${esc(r.ExamID)}" data-sid="${esc(r.StudentID)}" data-name="${esc(r.Name)}">Decline</button></td></tr>`))}</article>` : '';
+  return `<div class="grid">${rq}<article class="c w12"><h2>Exams</h2><p class="sub">See who sat each exam and who missed it, and allow a resit. Scores are seen by the owner only.</p>
     ${L.length ? xtbl(['Exam', 'Starts', 'Sat', 'State', ''], L.map((e) => `<tr><td><b>${esc(e.Title)}</b><br><span class="sub">${esc(e.Level)} · ${esc(e.Kind)}</span></td><td>${fdate(e.Start, 1)}</td><td>${e.Sat} of ${e.Students}</td><td><span class="pill ${e.State === 'Live' ? 'p-sky' : 'p-ink'}">${esc(e.State)}</span></td><td><button type="button" class="btn btn-ink btn-sm" data-act="exam" data-id="${esc(e.ExamID)}">Open</button></td></tr>`)) : empty('No exams yet.')}</article></div>`;
 }
 const OWE_PILL = { Overdue: 'p-red', Due: 'p-sky', 'No due date': 'p-wash' };
@@ -321,7 +326,7 @@ function vStories() {
     ${L.length ? L.map(card).join('') : empty('No stories yet.')}</article></div>`;
 }
 
-const VIEWS = { overview: vOverview, enrolments: vEnrolments, payments: vPayments, owing: vOwing, students: vStudents, exams: vExams, trials: vTrials, placement: vPlacementTab, stories: vStories, growth: vGrowth, reset: () => ResetPanel.view(), account: vAccount };
+const VIEWS = { overview: vOverview, enrolments: vEnrolments, payments: vPayments, owing: vOwing, students: vStudents, exams: vExams, trials: vTrials, placement: vPlacementTab, stories: vStories, growth: vGrowth, announce: () => AnnPanel.view(), reset: () => ResetPanel.view(), account: vAccount };
 function render() {
   document.querySelectorAll('details[data-k]').forEach((x) => { S.open[x.dataset.k] = x.open; });
   const k = D.kpi;
@@ -336,12 +341,19 @@ function render() {
 /* ---------- events ---------- */
 const app = $('app');
 ResetPanel.init({ role: 'dean', api, toast, root: app });
+AnnPanel.init({ prefix: 'dean_', api, toast, root: app });
 app.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'tab') { S.tab = b.dataset.t; render(); window.scrollTo(0, 0); if (S.tab === 'exams' && S.exl === undefined) loadExams(); }
   else if (a === 'exam') openExam(b.dataset.id);
   else if (a === 'exams-back') { S.exd = null; render(); }
+  else if (a === 'rsok' || a === 'rsno') {
+    const ok = a === 'rsok';
+    if (!confirm((ok ? 'Approve a resit for ' : 'Decline the resit request from ') + b.dataset.name + '?')) return;
+    b.disabled = true;
+    api('dean_examresitdecide', { examId: b.dataset.id, studentId: b.dataset.sid, decision: ok ? 'approve' : 'decline' }).then((d) => { toast(d.ok ? d.message : (d.error || 'Could not save that.'), !d.ok); loadExams(); }).catch(() => { b.disabled = false; toast('Could not reach the school server. Please try again.', true); });
+  }
   else if (a === 'resit') {
     const hrs = prompt('Allow ' + b.dataset.name + ' to sit this exam again.\n\nHow many hours do they have to begin? (1 to 168)', '4'); if (hrs === null) return;
     const mins = prompt('How many minutes will they have once they press Start?', b.dataset.min); if (mins === null) return;
