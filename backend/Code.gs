@@ -368,6 +368,7 @@ function doPost(e) {
     if (/^rs_/.test(String(p.action || ''))) return json_(resetsFromRequest(p));          // reset access codes, admin portals (Resets.gs)
     if (p.action === 'exams') return json_(examsRequest(p));                             // Madrasah exams, student side (Exams.gs)
     if (p.action === 'examt') return json_(examtRequest(p));                             // Madrasah exams, teacher side (Exams.gs)
+    if (/^sc_/.test(String(p.action || ''))) return json_(studentChatFromRequest(p));    // student-made class and hifdh groups (StudentChats.gs)
     if (p.action === 'quiz') return json_(quizRequest(p));                               // student quizzes (Quiz.gs)
     const a = auth_(p.id, p.code);
     if (a.error) out = { ok: false, error: a.error };

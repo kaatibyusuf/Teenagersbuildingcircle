@@ -85,6 +85,7 @@ window.PORTAL_SHELL = {
 
 <script src="js/reset-panel.js"></script>
 <script src="js/announce-panel.js"></script>
+<script src="js/chat-mod-panel.js"></script>
 <script>
 /* ===== SETTINGS ===== Same Apps Script web app as the other portals. */
 const API_URL = 'https://script.google.com/macros/s/AKfycby0AsifBuB_Ad7g1SjDXCipaDU27-BrzYWf67muw5jeY_C0_0uz8AhQYYXdiNRQhvqX/exec';
@@ -95,7 +96,7 @@ const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':
 const naira = (n) => '₦' + Math.round(Number(n) || 0).toLocaleString('en-NG');
 const fdate = (iso, t) => { if (!iso) return '–'; const d = new Date(iso); return isNaN(d) ? esc(iso) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + (t && /T/.test(iso) ? ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''); };
 const plural = (n, w) => n + ' ' + (n === 1 ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : /(s|sh|ch|x)$/.test(w) ? w + 'es' : w + 's');
-const TABS = [['overview', 'Overview'], ['enrolments', 'Enrolments'], ['payments', 'Payments'], ['owing', 'Who owes'], ['students', 'Students'], ['exams', 'Exams'], ['trials', 'Free classes'], ['placement', 'Placement tests'], ['stories', 'Stories'], ['growth', 'Growth'], ['announce', 'Announcements'], ['reset', 'Reset code'], ['account', 'Account']];
+const TABS = [['overview', 'Overview'], ['enrolments', 'Enrolments'], ['payments', 'Payments'], ['owing', 'Who owes'], ['students', 'Students'], ['exams', 'Exams'], ['trials', 'Free classes'], ['placement', 'Placement tests'], ['stories', 'Stories'], ['growth', 'Growth'], ['announce', 'Announcements'], ['chats', 'Student groups'], ['reset', 'Reset code'], ['account', 'Account']];
 let D = null;
 const S = { tab: 'overview', open: {}, q: '', prog: '', owe: '', exl: undefined, exd: null };
 
@@ -326,7 +327,7 @@ function vStories() {
     ${L.length ? L.map(card).join('') : empty('No stories yet.')}</article></div>`;
 }
 
-const VIEWS = { overview: vOverview, enrolments: vEnrolments, payments: vPayments, owing: vOwing, students: vStudents, exams: vExams, trials: vTrials, placement: vPlacementTab, stories: vStories, growth: vGrowth, announce: () => AnnPanel.view(), reset: () => ResetPanel.view(), account: vAccount };
+const VIEWS = { overview: vOverview, enrolments: vEnrolments, payments: vPayments, owing: vOwing, students: vStudents, exams: vExams, trials: vTrials, placement: vPlacementTab, stories: vStories, growth: vGrowth, announce: () => AnnPanel.view(), chats: () => ChatMod.view(), reset: () => ResetPanel.view(), account: vAccount };
 function render() {
   document.querySelectorAll('details[data-k]').forEach((x) => { S.open[x.dataset.k] = x.open; });
   const k = D.kpi;
@@ -342,6 +343,7 @@ function render() {
 const app = $('app');
 ResetPanel.init({ role: 'dean', api, toast, root: app });
 AnnPanel.init({ prefix: 'dean_', api, toast, root: app });
+ChatMod.init({ prefix: 'dean_', api, toast, root: app });
 app.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;

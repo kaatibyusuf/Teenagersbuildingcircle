@@ -71,6 +71,7 @@ function deanFromRequest(p) {
     const a = String(p.action || ''), who = String(au.row.Name || au.row.DeanID);
     p._panel = 'dean'; p._who = who;
     if (a === 'dean_exams' || a === 'dean_examdetail' || a === 'dean_examgrant' || a === 'dean_examresits' || a === 'dean_examresitdecide') return exam_panel_(au.row, a, p);   // exams: answers the exam page only, no dashboard payload
+    if (/^dean_sc(groups|read|delmsg|remove|close|people|new|add|rename)$/.test(a)) return sc_mod_(who, a, p);   // student groups: see and moderate (StudentChats.gs)
     if (a === 'dean_annlist' || a === 'dean_annpost' || a === 'dean_anndel') return ann_panel_(who, a, p);   // announcements to Madrasah students (Notices.gs)
     let r = { ok: true };
     if (a === 'dean_enrolconfirm') r = ow_enrolConfirm_(who, p);
