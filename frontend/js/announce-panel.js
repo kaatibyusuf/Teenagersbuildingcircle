@@ -4,37 +4,48 @@
  * A notice goes to every Madrasah student, or only to the levels ticked. It shows on the student's dashboard straight away. */
 (function () {
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const S = { items: null, levels: [], busy: false, title: '', body: '', picked: [], msg: '', bad: false };
+  const S = { items: null, audiences: [], busy: false, title: '', body: '', picked: [], msg: '', bad: false };
   let cfg = null;
+  const CSS = '.anp{max-width:760px}.anp .f{margin:0 0 18px}.anp label.l{display:block;font-weight:700;font-size:14px;margin:0 0 6px}.anp input[type=text],.anp textarea{display:block;width:100%;box-sizing:border-box;border:1px solid #c6d6e4;border-radius:12px;padding:12px 14px;font:inherit;background:#fff}' +
+    '.anp textarea{min-height:150px;resize:vertical;line-height:1.5}.anp .cnt{font-size:12.5px;color:#5b7084;text-align:right;margin-top:4px}.anp .chips{display:flex;flex-wrap:wrap;gap:8px}' +
+    '.anp .chip{display:inline-flex;align-items:center;gap:8px;border:1px solid #c6d6e4;border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer;background:#fff;user-select:none}.anp .chip input{accent-color:#094570;margin:0}.anp .chip.on{background:#e9f2fa;border-color:#094570;font-weight:600}' +
+    '.anp .to{margin:10px 0 0;padding:10px 14px;border-radius:12px;background:#f3f6f8;font-size:14px}.anp .acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.anp .item{padding:14px 16px;border:1px solid #e3ecf3;border-radius:14px;margin:10px 0}' +
+    '.anp .item h3{margin:0;font-size:16px}.anp .item p{margin:8px 0;white-space:pre-wrap;font-size:14.5px}.anp .item .meta{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}';
+  function style() { if (document.getElementById('anp-css')) return; const st = document.createElement('style'); st.id = 'anp-css'; st.textContent = CSS; document.head.appendChild(st); }
   function paint() { const el = document.getElementById('annp'); if (el) el.innerHTML = inner(); }
   async function load() {
-    try { const d = await cfg.api(cfg.prefix + 'annlist'); if (d.ok) { S.items = d.items; S.levels = d.levels; } else { S.items = []; cfg.toast(d.error || 'Could not load announcements.', true); } }
+    try { const d = await cfg.api(cfg.prefix + 'annlist'); if (d.ok) { S.items = d.items; S.audiences = d.audiences || (d.levels || []).map((l) => [l, l]); } else { S.items = []; cfg.toast(d.error || 'Could not load announcements.', true); } }
     catch (e) { S.items = []; cfg.toast('Could not reach the school server. Please try again.', true); }
     paint();
   }
   function nice(d) { const m = String(d).split('-'); return m.length === 3 ? Number(m[2]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[1]) - 1] + ' ' + m[0] : esc(d); }
+  const labelOf = (v) => { const a = S.audiences.find((x) => x[0] === v); return a ? a[1] : v; };
+  const forText = (aud) => aud === 'MADRASAH' ? 'Every Madrasah student' : String(aud).split(/[,;]+/).map((x) => labelOf(x.trim())).join(', ');
   function inner() {
-    const lv = S.levels.map((l) => `<label style="display:inline-flex;gap:6px;align-items:center;margin:4px 14px 4px 0;font-size:14px"><input type="checkbox" data-an="lv" value="${esc(l)}"${S.picked.indexOf(l) >= 0 ? ' checked' : ''}> ${esc(l)}</label>`).join('');
-    const list = S.items === null ? '<p class="sub">Loading…</p>' : S.items.length ? S.items.map((x) => `<div style="padding:12px 14px;background:var(--wash,#f3f6f8);border-radius:12px;margin:8px 0">
-      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>${esc(x.Title)}</b><span class="sub">${nice(x.Date)}</span></div>
-      <p style="margin:6px 0;white-space:pre-wrap;font-size:14px">${esc(x.Body)}</p>
-      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><span class="sub">For: ${esc(x.Audience === 'MADRASAH' ? 'Every Madrasah student' : x.Audience)}${x.By ? ' · by ' + esc(x.By) : ''}</span>
+    const chips = S.audiences.map((a) => `<label class="chip${S.picked.indexOf(a[0]) >= 0 ? ' on' : ''}"><input type="checkbox" data-an="lv" value="${esc(a[0])}"${S.picked.indexOf(a[0]) >= 0 ? ' checked' : ''}> ${esc(a[1])}</label>`).join('');
+    const to = S.picked.length ? 'Going to: ' + S.picked.map(labelOf).map(esc).join(', ') : 'Going to: every Madrasah student';
+    const list = S.items === null ? '<p class="sub">Loading…</p>' : S.items.length ? S.items.map((x) => `<div class="item"><div class="meta"><h3>${esc(x.Title)}</h3><span class="sub">${nice(x.Date)}</span></div>
+      <p>${esc(x.Body)}</p><div class="meta"><span class="sub">For: ${esc(forText(x.Audience))}${x.By ? ' · by ' + esc(x.By) : ''}</span>
       <button class="btn btn-line btn-sm" type="button" data-an="del" data-row="${x.Row}" data-title="${esc(x.Title)}">Remove</button></div></div>`).join('') : '<p class="sub">Nothing posted yet.</p>';
-    return `<article class="c w12"><h2>Announce to students</h2><p class="sub">Students see it on their dashboard (and their parents on the parent page). Leave every level unticked to send it to all Madrasah students.</p>
+    return `<div class="anp"><article class="c w12"><h2>New announcement</h2><p class="sub">Students see it on their dashboard, and their parents on the parent page.</p>
       <form id="annf" novalidate>
-        <label for="anT">Title</label><input id="anT" maxlength="100" value="${esc(S.title)}" placeholder="For example: Exam timetable">
-        <label for="anB">Message</label><textarea id="anB" rows="5" maxlength="1500" placeholder="Write the announcement">${esc(S.body)}</textarea>
-        <label>Who is it for?</label><div>${lv || '<span class="sub">Loading levels…</span>'}</div>
+        <div class="f"><label class="l" for="anT">Title</label><input id="anT" type="text" maxlength="100" value="${esc(S.title)}" placeholder="For example: Exam timetable"></div>
+        <div class="f"><label class="l" for="anB">Message</label><textarea id="anB" maxlength="1500" placeholder="Write the announcement here">${esc(S.body)}</textarea><div class="cnt">${S.body.length} / 1500</div></div>
+        <div class="f"><label class="l">Who is it for?</label><div class="chips">${chips || '<span class="sub">Loading…</span>'}</div><div class="to">${to}</div></div>
         <div class="msg${S.msg ? (S.bad ? ' bad' : ' good') : ''}" role="status">${esc(S.msg)}</div>
-        <button class="btn btn-ink" type="submit"${S.busy ? ' disabled' : ''}>${S.busy ? 'Posting…' : 'Post announcement'}</button>
+        <div class="acts"><button class="btn btn-ink" type="submit"${S.busy ? ' disabled' : ''}>${S.busy ? 'Posting…' : 'Post announcement'}</button>${S.picked.length ? '<button class="btn btn-line" type="button" data-an="clear">Send to everyone instead</button>' : ''}</div>
       </form></article>
-      <article class="c w12"><h2>Recent announcements</h2>${list}</article>`;
+      <article class="c w12"><h2>Recent announcements</h2>${list}</article></div>`;
   }
   function wire() {
+    style();
     const root = cfg.root;
-    root.addEventListener('input', (e) => { if (e.target.id === 'anT') S.title = e.target.value; else if (e.target.id === 'anB') S.body = e.target.value; });
+    root.addEventListener('input', (e) => {
+      if (e.target.id === 'anT') S.title = e.target.value;
+      else if (e.target.id === 'anB') { S.body = e.target.value; const c = root.querySelector('.anp .cnt'); if (c) c.textContent = S.body.length + ' / 1500'; }
+    });
     root.addEventListener('change', (e) => {
-      if (e.target.dataset && e.target.dataset.an === 'lv') { const v = e.target.value, i = S.picked.indexOf(v); if (e.target.checked && i < 0) S.picked.push(v); else if (!e.target.checked && i >= 0) S.picked.splice(i, 1); }
+      if (e.target.dataset && e.target.dataset.an === 'lv') { const v = e.target.value, i = S.picked.indexOf(v); if (e.target.checked && i < 0) S.picked.push(v); else if (!e.target.checked && i >= 0) S.picked.splice(i, 1); paint(); }
     });
     root.addEventListener('submit', async (e) => {
       if (e.target.id !== 'annf') return; e.preventDefault(); if (S.busy) return;
@@ -47,6 +58,7 @@
       S.busy = false; paint();
     });
     root.addEventListener('click', async (e) => {
+      const c = e.target.closest('[data-an="clear"]'); if (c) { S.picked = []; paint(); return; }
       const b = e.target.closest('[data-an="del"]'); if (!b) return;
       if (!confirm('Remove “' + b.dataset.title + '”? Students will no longer see it.')) return;
       b.disabled = true;

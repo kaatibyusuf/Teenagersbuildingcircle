@@ -508,3 +508,16 @@ test('the Dean and the Owner post announcements to all Madrasah students or chos
   assert.equal(post('dean_anndel', { row: a.Row, title: 'Exam timetable' }).ok, true);
   assert.equal(post('dean_annlist', {}).items.some((x) => x.Title === 'Exam timetable'), false);
 });
+
+test('an announcement for the one-year hifdh programme or for Hifdh classes reaches only those students', () => {
+  const env = world();
+  const a = (title, levels) => assert.equal(call(env, { action: 'dean_annpost', title, body: 'Please read this notice.', levels }).ok, true);
+  a('One-year only', ['One-Year Hifdh']); a('Hifdh classes only', ['Hifdh']); a('Thaaniy only', ['Thāniyah Iʿdādiyyah']);
+  add(env, 'Students', { StudentID: 'HM-0090', Name: 'One Year', AccessCode: 'code-90', Level: 'Hifdh', Plan: 'Madrasah — One-Year Hifdh', NextDue: '2099-01-01', Active: 'TRUE' });
+  add(env, 'Students', { StudentID: 'HM-0091', Name: 'Plain Hifdh', AccessCode: 'code-91', Level: 'Hifdh', Plan: 'Madrasah — Hifdh (Personal)', NextDue: '2099-01-01', Active: 'TRUE' });
+  const titles = (id) => env.run('payload_(table_("Students").rows.filter(function (r) { return r.StudentID === "' + id + '"; })[0])').announcements.map((x) => x.Title).sort();
+  assert.deepEqual(titles('HM-0090'), ['Hifdh classes only', 'One-year only']);
+  assert.deepEqual(titles('HM-0091'), ['Hifdh classes only']);
+  add(env, 'Students', { StudentID: 'HM-0092', Name: 'Rawdah Child', AccessCode: 'code-92', Level: 'Rawdah', Plan: 'Standard', NextDue: '2099-01-01', Active: 'TRUE' });
+  assert.deepEqual(titles('HM-0092'), [], 'a student in another level sees none of them');
+});
