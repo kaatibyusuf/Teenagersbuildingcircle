@@ -38,12 +38,19 @@ function pm_sheet_(key) {
   if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, want.length).setValues([want]).setFontWeight('bold'); sh.setFrozenRows(1); }
   return sh;
 }
+function pm_wk_(v) {                // Google Sheets turns "2026-12-12" into a real date; bring it back to the text we compare with
+  return Object.prototype.toString.call(v) === '[object Date]' ? Utilities.formatDate(v, tz_(), 'yyyy-MM-dd') : String(v == null ? '' : v);
+}
 function pm_rows_(key) {            // [{ _row, ...columns }]
   const sh = pm_sheet_(key), last = sh.getLastRow(), head = PM_TABS[key];
   if (last < 2) return [];
-  return sh.getRange(2, 1, last - 1, head.length).getValues().map(function (r, i) { const o = { _row: i + 2 }; head.forEach(function (h, j) { o[h] = r[j]; }); return o; });
+  return sh.getRange(2, 1, last - 1, head.length).getValues().map(function (r, i) { const o = { _row: i + 2 }; head.forEach(function (h, j) { o[h] = h === 'Weekend' ? pm_wk_(r[j]) : r[j]; }); return o; });
 }
-function pm_append_(key, row) { const sh = pm_sheet_(key); sh.getRange(sh.getLastRow() + 1, 1, 1, row.length).setValues([row]); }
+function pm_append_(key, row) {
+  const sh = pm_sheet_(key), at = sh.getLastRow() + 1;
+  if (key === 'Attempts' || key === 'Weeks') sh.getRange(at, 1, 1, 1).setNumberFormat('@');   // keep the weekend as text
+  sh.getRange(at, 1, 1, row.length).setValues([row]);
+}
 function pm_fail_(m) { throw new Error('USER:' + m); }
 function pm_str_(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n || 200); }
 
@@ -161,7 +168,7 @@ function pm_weekSubject_(sat, sub) {   // frozen question rows of one subject
   try { const hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) {}
   const w = pm_rows_('Weeks').filter(function (x) { return String(x.Weekend) === sat; })[0]; if (!w) return null;
   const rows = pm_sheet_('Qs').getRange(Number(w.FirstRow), 1, Number(w.Count), PM_TABS.Qs.length).getValues();
-  const out = rows.filter(function (r) { return String(r[0]) === sat && String(r[1]) === sub; }).map(function (r) { return { id: String(r[2]), p: String(r[3]), q: String(r[4]), r: String(r[5]), w: [String(r[6]), String(r[7]), String(r[8])], e: String(r[9]) }; });
+  const out = rows.filter(function (r) { return pm_wk_(r[0]) === sat && String(r[1]) === sub; }).map(function (r) { return { id: String(r[2]), p: String(r[3]), q: String(r[4]), r: String(r[5]), w: [String(r[6]), String(r[7]), String(r[8])], e: String(r[9]) }; });
   try { cache.put(ck, JSON.stringify(out), 21600); } catch (e) {}
   return out;
 }
@@ -189,16 +196,16 @@ function pm_mark_(paper, combo, answers) {
 /* ---------- attempts ---------- */
 function pm_attempt_(sat, pid) {
   const cache = CacheService.getScriptCache(), ck = 'pmrow' + sat + pid, sh = pm_sheet_('Attempts'), head = PM_TABS.Attempts;
-  const read = function (row) { if (row < 2 || row > sh.getLastRow()) return null; const v = sh.getRange(row, 1, 1, head.length).getValues()[0]; return String(v[0]) === sat && String(v[1]) === pid ? pm_attObj_(row, v) : null; };
+  const read = function (row) { if (row < 2 || row > sh.getLastRow()) return null; const v = sh.getRange(row, 1, 1, head.length).getValues()[0]; return pm_wk_(v[0]) === sat && String(v[1]) === pid ? pm_attObj_(row, v) : null; };
   const c = Number(cache.get(ck) || 0); if (c) { const hit = read(c); if (hit) return hit; }
   const last = sh.getLastRow(); if (last < 2) return null;
   const keys = sh.getRange(2, 1, last - 1, 2).getValues();
-  for (let i = 0; i < keys.length; i++) if (String(keys[i][0]) === sat && String(keys[i][1]) === pid) { try { cache.put(ck, String(i + 2), 21600); } catch (e) {} return read(i + 2); }
+  for (let i = 0; i < keys.length; i++) if (pm_wk_(keys[i][0]) === sat && String(keys[i][1]) === pid) { try { cache.put(ck, String(i + 2), 21600); } catch (e) {} return read(i + 2); }
   return null;
 }
 function pm_attObj_(row, v) {
   let ans = {}; try { ans = JSON.parse(v[7] || '{}') || {}; } catch (e) {}
-  return { row: row, weekend: String(v[0]), pid: String(v[1]), name: String(v[2]), display: String(v[3]), combo: String(v[4]), started: Number(v[5]), deadline: Number(v[6]), answers: ans, switches: Number(v[8] || 0), submitted: v[9] !== '' && v[9] !== null && v[9] !== undefined, how: String(v[10] || ''), scores: [v[11], v[12], v[13], v[14]].map(Number), total: v[15] === '' ? null : Number(v[15]) };
+  return { row: row, weekend: pm_wk_(v[0]), pid: String(v[1]), name: String(v[2]), display: String(v[3]), combo: String(v[4]), started: Number(v[5]), deadline: Number(v[6]), answers: ans, switches: Number(v[8] || 0), submitted: v[9] !== '' && v[9] !== null && v[9] !== undefined, how: String(v[10] || ''), scores: [v[11], v[12], v[13], v[14]].map(Number), total: v[15] === '' ? null : Number(v[15]) };
 }
 function pm_finish_(att, how) {       // mark what was saved
   const combo = pm_combo_(att.combo), paper = pm_paper_(att.pid, att.weekend, att.combo);

@@ -122,3 +122,16 @@ test('an empty question bank gives a clear message and no sitting', () => {
   assert.equal(s.ok, false); assert.match(s.error, /not ready/i);
   assert.equal(env.sheets.PublicMockAttempts.data.length, 1);
 });
+
+test('real Google Sheets turns the weekend text into a date: the sitting must still be found', () => {
+  const env = fresh(); env.call('pm_setNow_', at(SAT + 'T10:00'));
+  const t = reg(env, 1).token; go(env, { op: 'start', token: t, combo: 'sci' });
+  const asDate = function (sh) { sh.data.slice(1).forEach(function (r) { r[0] = new Date(Date.parse(r[0] + 'T00:00:00+01:00')); }); };
+  asDate(env.sheets.PublicMockAttempts); asDate(env.sheets.PublicMockWeeks); asDate(env.sheets.PublicMockQs);
+  env.run('CacheService.getScriptCache().removeAll && CacheService.getScriptCache().removeAll([])');
+  const p = go(env, { op: 'paper', token: t }); assert.equal(p.ok, true); assert.equal(p.paper.length, 180);
+  assert.equal(go(env, { op: 'me', token: t }).state, 'running');
+  assert.equal(go(env, { op: 'submit', token: t, answers: { s0q0: 0 } }).ok, true);
+  assert.equal(go(env, { op: 'me', token: t }).state, 'done');
+  assert.equal(go(env, { op: 'board' }).count, 1);
+});
