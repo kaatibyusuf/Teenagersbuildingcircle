@@ -333,6 +333,7 @@ function doPost(e) {
     if (p.action === 'subscribe' || p.action === 'unsubscribe') return json_(newsletterFromRequest(p)); // newsletter (Newsletter.gs)
     if (p.action === 'calendar') return json_(calendarFromRequest(p));                   // school calendar page (Calendar.gs)
     if (p.action === 'scholarship') return json_(scholarshipFromRequest(p));            // scholarship applications (Scholarship.gs)
+    if (p.action === 'pmock') return json_(publicMockFromRequest(p));                   // free public UTME weekend mock (PublicMock.gs)
     if (p.action === 'scx') return json_(scholarshipExamFromRequest(p));                // scholarship entrance exam (ScholarshipExam.gs)
     if (p.action === 'waitlist') return json_(waitlistFromRequest(p));
     if (p.action === 'waitlist_confirm') return json_(wl_answer_(p, false));             // a family confirms they are still waiting (Waitlist.gs)
