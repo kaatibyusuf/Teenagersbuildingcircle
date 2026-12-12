@@ -251,7 +251,7 @@ function pm_mailResult_(person, att) {
     const r = pm_result_(att), lines = r.subjects.map(function (s, i) { return '  ' + s + ': ' + att.scores[i] + ' / 100'; }).join('\n');
     mail_({ to: String(person.Email), name: SCHOOL_NAME, subject: 'Your UTME weekend mock score: ' + att.total + ' / 400',
       body: 'Assalamu alaikum ' + String(person.Name).split(' ')[0] + ',\n\nThank you for sitting the Himaayah Schools UTME weekend mock (' + r.label + ').\n\nCombination: ' + r.combo + '\nTotal: ' + att.total + ' / 400\n' + lines + '\n\n' +
-        'The leaderboard and your answer review are on the mock page: ' + PM_SITE + '/utme-mock\nThe answer review opens when the weekend is over.\n\nThe mock is open every Saturday and Sunday. Come back next weekend and beat this score.\n\nIf you would like a teacher to guide you through the UTME, see the Himaayah Academy: ' + PM_SITE + '/academy\n\nMay Allah make it easy for you.\n' + SCHOOL_NAME });
+        'The leaderboard and your answer review are on the mock page: ' + PM_SITE + '/utme-mock\nThe answer review opens when the weekend is over.\n\nThe mock is open every Saturday and Sunday. Come back next weekend and beat this score.\n\nJoin our WhatsApp channel for the weekly reminder and UTME tips: https://whatsapp.com/channel/0029Vb9zteiFi8xd5lmsoH1i\n\nIf you would like a teacher to guide you through the UTME, see the Himaayah Academy: ' + PM_SITE + '/academy\n\nMay Allah make it easy for you.\n' + SCHOOL_NAME });
   } catch (e) { console.error(e); }
 }
 function pm_cap_(key, max) {          // daily cap on emails, so a busy weekend cannot use up the mail quota
