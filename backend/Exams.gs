@@ -62,6 +62,17 @@ const EX_DEFAULT_PASS = 50;          // percent, used when an exam has no PassMa
 const EX_BLOCK_OVERDUE = true;       // true = a student whose fees are overdue cannot start an exam
 const EX_HARD_STOP = '2026-12-22T23:59';   // every exam closes by this moment, whatever its Window or Minutes say; sittings still open are submitted automatically
 const EX_EXAMS_FROM = '2026-12-01';  // the final exams (Kind "Exam") cannot be set for, or started on, any earlier day
+/* Open sittings: until EX_OPEN_UNTIL, students of these levels can sit any Live exam of their level whenever they like, with the full time from the
+ * moment they press Start. No resit request and no approval is needed, whether they missed the exam or have yet to sit it. Everything else (camera,
+ * warnings, device lock, EX_HARD_STOP) works as usual. EX_OPEN_UNTIL is the first moment it is closed again (22 December 2026, 00:00). [] switches it off. */
+const EX_OPEN_LEVELS = ['rabiahibtidaiyyah'];
+const EX_OPEN_UNTIL = '2026-12-22T00:00';
+const EX_OPEN_UNTIL_TEXT = '21 December 2026';   // the last day, shown to students
+function ex_levelKey_(v) { return String(v == null ? '' : v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '').replace(/^raabi/, 'rabi'); }
+function ex_openAnytime_(st, e) {
+  if (!EX_OPEN_LEVELS.length || ex_now_() >= ex_epoch_(EX_OPEN_UNTIL)) return false;
+  return EX_OPEN_LEVELS.indexOf(ex_levelKey_(st.Level)) >= 0 && ex_state_(e) === 'Live';
+}
 const EX_WEIGHTS = { CA1: 20, CA2: 20, Exam: 60 };   // marks each part carries; the subject total is out of 100
 const EX_MAX_QUESTIONS = 300;
 const EX_MAX_WRITTEN_CHARS = 3000;
@@ -298,6 +309,7 @@ function ex_studentList_(st) {
     else if (sit && String(sit.Submitted || '').trim()) status = 'submitted';
     else if (sit && sit.Started) status = now <= ex_epoch_(String(sit.Deadline)) + EX_GRACE_SECONDS * 1000 ? 'inprogress' : 'submitted';
     else if (sit && !sit.Started && String(sit.GrantUntil || '').trim() && now <= ex_epoch_(String(sit.GrantUntil))) status = 'open';
+    else if (hasQs && ex_openAnytime_(st, e)) status = 'open';
     else if (!hasQs) status = now < start ? 'upcoming' : 'oral';
     else if (now < start) status = 'upcoming';
     else if (now <= ex_beginBy_(e)) status = 'open';
@@ -309,6 +321,9 @@ function ex_studentList_(st) {
       LateSec: Math.max(0, Math.round((ex_beginBy_(e) - now) / 1000)), Window: ex_window_(e), OpenUntil: ex_fmt_(ex_beginBy_(e), true) };
     if (sit && !sit.Started && String(sit.GrantUntil || '').trim() && now <= ex_epoch_(String(sit.GrantUntil))) {      // allowed by the teacher
       out.Granted = true; out.LateSec = Math.max(0, Math.round((ex_epoch_(String(sit.GrantUntil)) - now) / 1000)); out.Minutes = Math.max(5, ex_num_(sit.GrantMinutes) || ex_num_(e.Minutes));
+    }
+    if (status === 'open' && !out.Granted && hasQs && ex_openAnytime_(st, e)) {      // open sitting: any time until the window closes
+      out.Anytime = true; out.LateSec = Math.max(0, Math.round((ex_epoch_(EX_OPEN_UNTIL) - now) / 1000)); out.OpenUntilText = EX_OPEN_UNTIL_TEXT;
     }
     out.Instant = ex_instant_(e);
     out.Camera = ex_camera_(e);
@@ -402,6 +417,11 @@ function ex_studentStart_(st, p) {
     if (now > ex_epoch_(String(sit.GrantUntil))) ex_fail_('Your teacher\u2019s permission to sit this exam has run out. Please speak to your teacher.');
     const mins = Math.max(5, ex_num_(sit.GrantMinutes) || ex_num_(e.Minutes));
     put_(sittings, sit._row, 'Started', ex_fmt_(now, true), true); put_(sittings, sit._row, 'Deadline', ex_fmt_(Math.min(now + mins * 60000, ex_stop_()), true), true);
+    sit = ex_sitting_(ex_table_('ExamSittings'), e.ExamID, sid);
+  } else if ((!sit || !sit.Started) && ex_openAnytime_(st, e)) {                // open sitting: the student has the full time from now
+    const openEnd = Math.min(now + ex_mins_(e) * 60000, ex_stop_());
+    if (sit) { put_(sittings, sit._row, 'Started', ex_fmt_(now, true), true); put_(sittings, sit._row, 'Deadline', ex_fmt_(openEnd, true), true); }
+    else append_(sittings, { ExamID: String(e.ExamID).trim(), StudentID: sid, Started: ex_fmt_(now, true), Deadline: ex_fmt_(openEnd, true), Answers: '{}' }, ['ExamID', 'StudentID', 'Started', 'Deadline', 'Answers']);
     sit = ex_sitting_(ex_table_('ExamSittings'), e.ExamID, sid);
   } else if (!sit) {
     if (now < start) ex_fail_('This exam has not started yet.');
