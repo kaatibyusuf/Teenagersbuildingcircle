@@ -64,10 +64,10 @@ const EX_HARD_STOP = '2026-12-22T23:59';   // every exam closes by this moment, 
 const EX_EXAMS_FROM = '2026-12-01';  // the final exams (Kind "Exam") cannot be set for, or started on, any earlier day
 /* Open sittings: until EX_OPEN_UNTIL, students of these levels can sit any Live exam of their level whenever they like, with the full time from the
  * moment they press Start. No resit request and no approval is needed, whether they missed the exam or have yet to sit it. Everything else (camera,
- * warnings, device lock, EX_HARD_STOP) works as usual. EX_OPEN_UNTIL is the first moment it is closed again (22 December 2026, 00:00). [] switches it off. */
+ * warnings, device lock, EX_HARD_STOP) works as usual. EX_OPEN_UNTIL is the first moment it is closed again (23 December 2026, 00:00). [] switches it off. */
 const EX_OPEN_LEVELS = ['rabiahibtidaiyyah'];
-const EX_OPEN_UNTIL = '2026-12-22T00:00';
-const EX_OPEN_UNTIL_TEXT = '21 December 2026';   // the last day, shown to students
+const EX_OPEN_UNTIL = '2026-12-23T00:00';
+const EX_OPEN_UNTIL_TEXT = '22 December 2026';   // the last day, shown to students
 function ex_levelKey_(v) { return String(v == null ? '' : v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '').replace(/^raabi/, 'rabi'); }
 function ex_openAnytime_(st, e) {
   if (!EX_OPEN_LEVELS.length || ex_now_() >= ex_epoch_(EX_OPEN_UNTIL)) return false;
