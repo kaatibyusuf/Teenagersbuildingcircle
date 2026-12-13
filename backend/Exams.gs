@@ -8,7 +8,7 @@
  *
  *   Exams          ExamID, Title, Subject, Level, Start, Minutes, PassMark, OralMarks, Instructions, Shuffle, State, CreatedBy, Created, Kind, Term
  *   ExamQuestions  ExamID, QID, Type, Question, A, B, C, D, Correct, Marks, Explanation, ModelAnswer
- *   ExamSittings   ExamID, StudentID, Started, Deadline, Submitted, Answers, McqScore, WrittenScores, WrittenMarked, Comment, MarkedBy, GrantUntil, GrantMinutes, GrantedBy
+ *   ExamSittings   ExamID, StudentID, Started, Deadline, Submitted, Answers, McqScore, WrittenScores, WrittenMarked, Comment, MarkedBy, GrantUntil, GrantMinutes, GrantedBy, Device, Seen, Strikes, FlagLog, AutoSubmit
  *   ExamOral       ExamID, StudentID, Slot, Score, Comment, MarkedBy
  *   Gradebook      Term, Subject, StudentID, Component, Score, EnteredBy, Updated   (CA scores typed in by a teacher; see below)
  *   SubjectUnits   Subject, Units   (credit units: Hadeeth, Fiqh, Tawheed 3; Adhkaar 1; Sarf, Nahw and every other course 2. An admin can change them in the Gradebook)
@@ -16,8 +16,9 @@
  * Teachers create and mark exams on exam-teacher.html, so you rarely need to touch these tabs by hand.
  *
  * How an exam runs
- *   - Start is the same for everyone (West Africa time). A student can begin from Start until EX_LATE_MINUTES later, and the
- *     exam always ends at Start + Minutes, whatever time they began. The server keeps the time, not the student's phone.
+ *   - Start is West Africa time. By default the exam is open for 24 hours from Start (Window column, in hours): a student begins at
+ *     any time in that window and gets the full Minutes from the moment they press Start. Window 0 = the strict rule: everyone
+ *     starts together, may begin up to EX_LATE_MINUTES late, and the exam ends at Start + Minutes. The server keeps the time.
  *   - One attempt only. Answers are saved while the student works, and an unfinished exam is submitted automatically
  *     at the deadline.
  *   - Multiple-choice questions are marked by the script. Written questions are marked by a teacher. An oral/recitation
@@ -43,32 +44,26 @@
  */
 
 const EX_TABS = {
-  Exams: ['ExamID', 'Title', 'Subject', 'Level', 'Start', 'Minutes', 'PassMark', 'OralMarks', 'Instructions', 'Shuffle', 'State', 'CreatedBy', 'Created', 'Kind', 'Term', 'Instant'],
+  Exams: ['ExamID', 'Title', 'Subject', 'Level', 'Start', 'Minutes', 'PassMark', 'OralMarks', 'Instructions', 'Shuffle', 'State', 'CreatedBy', 'Created', 'Kind', 'Term', 'Instant', 'Window', 'Camera', 'Draw'],
+  ExamSnaps: ['ExamID', 'StudentID', 'At', 'Img'],
+  ExamResits: ['ExamID', 'StudentID', 'Reason', 'At', 'Status', 'DecidedBy', 'DecidedAt'],
   ExamQuestions: ['ExamID', 'QID', 'Type', 'Question', 'A', 'B', 'C', 'D', 'Correct', 'Marks', 'Explanation', 'ModelAnswer', 'Penalty'],
-  ExamSittings: ['ExamID', 'StudentID', 'Started', 'Deadline', 'Submitted', 'Answers', 'McqScore', 'WrittenScores', 'WrittenMarked', 'Comment', 'MarkedBy', 'GrantUntil', 'GrantMinutes', 'GrantedBy'],
+  ExamSittings: ['ExamID', 'StudentID', 'Started', 'Deadline', 'Submitted', 'Answers', 'McqScore', 'WrittenScores', 'WrittenMarked', 'Comment', 'MarkedBy', 'GrantUntil', 'GrantMinutes', 'GrantedBy', 'Device', 'Seen', 'Strikes', 'FlagLog', 'AutoSubmit'],
   ExamOral: ['ExamID', 'StudentID', 'Slot', 'Score', 'Comment', 'MarkedBy'],
   Gradebook: ['Term', 'Subject', 'StudentID', 'Component', 'Score', 'EnteredBy', 'Updated'],
   SubjectUnits: ['Subject', 'Units']
 };
 const EX_LATE_MINUTES = 15;          // a student may still begin this long after the start time (their exam still ends on time)
+const EX_DEFAULT_WINDOW_HOURS = 24;  // an exam is open this long from its Start (blank Window column); 0 = the old strict start (EX_LATE_MINUTES)
+const EX_MAX_STRIKES = 3;            // leaving the exam this many times submits it automatically
+const EX_DEVICE_IDLE_SECONDS = 120;  // a second device is refused while the first has been heard from within this time
 const EX_GRACE_SECONDS = 45;         // answers are still accepted this long after the deadline (slow networks)
 const EX_DEFAULT_PASS = 50;          // percent, used when an exam has no PassMark
 const EX_BLOCK_OVERDUE = true;       // true = a student whose fees are overdue cannot start an exam
+const EX_HARD_STOP = '2026-12-22T23:59';   // every exam closes by this moment, whatever its Window or Minutes say; sittings still open are submitted automatically
 const EX_EXAMS_FROM = '2026-12-01';  // the final exams (Kind "Exam") cannot be set for, or started on, any earlier day
-/* Open sittings: while this window lasts, students of these levels can sit any Live exam of their level whenever they like, with the full
- * time from the moment they press Start. No resit request and no teacher approval is needed, whether they missed the exam or have yet to sit it.
- * EX_OPEN_UNTIL is the first moment the window is closed again (22 December 2026, 00:00, West Africa time). Set EX_OPEN_LEVELS to [] to switch it off. */
-const EX_OPEN_LEVELS = ['rabiahibtidaiyyah'];
-const EX_OPEN_UNTIL = '2026-12-22T00:00';
-const EX_OPEN_UNTIL_TEXT = '21 December 2026';   // the last day, shown to students
-function ex_levelKey_(v) { return String(v == null ? '' : v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '').replace(/^raabi/, 'rabi'); }
-function ex_openAnytime_(st, e) {
-  if (!EX_OPEN_LEVELS.length || ex_now_() >= ex_epoch_(EX_OPEN_UNTIL)) return false;
-  const lv = ex_levelKey_(st.Level);
-  return EX_OPEN_LEVELS.indexOf(lv) >= 0 && ex_state_(e) === 'Live';
-}
 const EX_WEIGHTS = { CA1: 20, CA2: 20, Exam: 60 };   // marks each part carries; the subject total is out of 100
-const EX_MAX_QUESTIONS = 100;
+const EX_MAX_QUESTIONS = 300;
 const EX_MAX_WRITTEN_CHARS = 3000;
 const EX_DT = "yyyy-MM-dd'T'HH:mm";
 const EX_DTS = "yyyy-MM-dd'T'HH:mm:ss";
@@ -128,6 +123,7 @@ function ex_kind_(e) { const k = String(e.Kind || '').trim().toUpperCase(); retu
 function ex_beforeExams_(e) { return ex_kind_(e) === 'Exam' && iso_(e.Start).slice(0, 10) < EX_EXAMS_FROM; }
 function ex_isWritten_(q) { return String(q.Type || '').trim().toLowerCase() === 'written'; }
 function ex_penalty_(q) { const n = Number(q.Penalty); return n > 0 && n <= 1 ? n : 0; }   // fraction of the question's marks taken off for a wrong answer (0 = none)
+function ex_camera_(e) { return String(e.Camera).trim().toUpperCase() !== 'FALSE'; }       // on for every exam unless the teacher turns it off; a small photo is saved every few minutes
 function ex_instant_(e) { return String(e.Instant).trim().toUpperCase() === 'TRUE'; }       // TRUE = the student sees the score the moment they submit
 function ex_marks_(q) { const n = Math.round(Number(q.Marks)); return n > 0 ? n : 1; }
 function ex_options_(q) {
@@ -142,15 +138,39 @@ function ex_questions_(examId) {
     return ex_isWritten_(q) || ex_options_(q).length >= 2;
   });
 }
+/* Question bank: Draw = how many multiple-choice questions each student gets, picked at random (a different set per student, fixed for that student). Written questions are always all given. Blank or 0 = everyone gets every question. */
+function ex_draw_(exam) { const n = Math.floor(ex_num_(exam.Draw)); return n > 0 ? n : 0; }
+function ex_drawn_(exam, qs, sid) {
+  const n = ex_draw_(exam); if (!n || !sid) return qs;
+  const mcq = qs.filter(function (q) { return !ex_isWritten_(q); });
+  if (mcq.length <= n) return qs;
+  const ids = {}; ex_shuffle_(mcq, ex_rng_(key_(sid) + '|' + key_(exam.ExamID) + '|draw')).slice(0, n).forEach(function (q) { ids[ex_qid_(q)] = 1; });
+  return qs.filter(function (q) { return ex_isWritten_(q) || ids[ex_qid_(q)]; });
+}
 function ex_totals_(exam, qs) {
-  let mcq = 0, written = 0;
-  qs.forEach(function (q) { if (ex_isWritten_(q)) written += ex_marks_(q); else mcq += ex_marks_(q); });
+  let mcq = 0, written = 0, pool = 0;
+  qs.forEach(function (q) { if (ex_isWritten_(q)) written += ex_marks_(q); else { mcq += ex_marks_(q); pool++; } });
+  const dn = ex_draw_(exam); if (dn && pool > dn) mcq = Math.round(mcq / pool * dn * 100) / 100;      // a bank: the average paper
   const oral = Math.max(0, Math.round(ex_num_(exam.OralMarks)));
   return { mcq: mcq, written: written, oral: oral, all: mcq + written + oral };
 }
 function ex_pass_(exam) { const n = Number(exam.PassMark); return n > 0 && n <= 100 ? n : EX_DEFAULT_PASS; }
 function ex_start_(exam) { return ex_epoch_(iso_(exam.Start, true)); }
-function ex_end_(exam) { return ex_start_(exam) + Math.max(1, ex_num_(exam.Minutes)) * 60000; }
+/* Window = hours the exam stays open for students to begin. Each student then gets the full Minutes from the moment they press Start.
+   Blank = 24 hours. 0 = the old rule: everyone starts together, begins within EX_LATE_MINUTES, and the exam ends at Start + Minutes. */
+function ex_window_(exam) {
+  const raw = String(exam.Window == null ? '' : exam.Window).trim();
+  if (raw === '') return EX_DEFAULT_WINDOW_HOURS;
+  const n = Number(raw);
+  return isNaN(n) ? EX_DEFAULT_WINDOW_HOURS : Math.max(0, Math.min(168, n));
+}
+function ex_mins_(exam) { return Math.max(1, ex_num_(exam.Minutes)); }
+function ex_stop_() { return ex_epoch_(EX_HARD_STOP + ':59'); }
+function ex_beginBy_(exam) {
+  const w = ex_window_(exam), start = ex_start_(exam);
+  return Math.min(ex_stop_(), w > 0 ? start + w * 3600000 : Math.min(start + ex_mins_(exam) * 60000, start + EX_LATE_MINUTES * 60000));
+}
+function ex_end_(exam) { return Math.min(ex_stop_(), ex_window_(exam) > 0 ? ex_beginBy_(exam) + ex_mins_(exam) * 60000 : ex_start_(exam) + ex_mins_(exam) * 60000); }   // the moment nobody can still be writing
 function ex_state_(exam) { const s = String(exam.State || '').trim(); return s === 'Live' || s === 'Published' ? s : 'Draft'; }
 
 /* A seeded shuffle, so a student sees the same order if they reload mid-exam. */
@@ -211,6 +231,7 @@ function ex_ensureFinal_(e, qs, sit) {
 
 /* The marks for one student in one exam. complete = nothing is still waiting for a teacher. */
 function ex_compute_(exam, qs, sitting, oralRow) {
+  qs = ex_drawn_(exam, qs, sitting ? String(sitting.StudentID || '').trim() : (oralRow ? String(oralRow.StudentID || '').trim() : ''));
   const t = ex_totals_(exam, qs), hasQs = qs.length > 0;
   const submitted = !!(sitting && String(sitting.Submitted || '').trim());
   const wScores = ex_json_(sitting && sitting.WrittenScores, {});
@@ -236,13 +257,16 @@ function examsRequest(p) {
     if (a.error) return { ok: false, error: a.error };
     if (classLocked_(a.st)) return feeLockRefuse_();
     const st = a.st, op = String(p.op || 'list');
-    if (op === 'start' || op === 'save' || op === 'submit') {
+    if (op === 'start' || op === 'save' || op === 'submit' || op === 'flag' || op === 'snap') {
       const lock = LockService.getScriptLock(); lock.waitLock(20000);
       try {
         if (op === 'start') return ex_studentStart_(st, p);
+        if (op === 'flag') return ex_studentFlag_(st, p);
+        if (op === 'snap') return ex_studentSnap_(st, p);
         return ex_studentSave_(st, p, op === 'submit');
       } finally { lock.releaseLock(); }
     }
+    if (op === 'resit') { const lock = LockService.getScriptLock(); lock.waitLock(20000); try { return ex_studentResit_(st, p); } finally { lock.releaseLock(); } }
     if (op === 'result') return ex_studentResult_(st, p);
     if (op === 'report') return ex_studentReport_(st, p);
     return ex_studentList_(st);
@@ -262,9 +286,9 @@ function ex_visibleExams_(st) {
 
 function ex_studentList_(st) {
   const sid = key_(st.StudentID), now = ex_now_();
-  const sittings = ex_table_('ExamSittings'), oral = ex_table_('ExamOral'), allQs = ex_table_('ExamQuestions');
+  const sittings = ex_table_('ExamSittings'), oral = ex_table_('ExamOral'), allQs = ex_table_('ExamQuestions'), resits = ex_table_('ExamResits');
   const exams = ex_visibleExams_(st).map(function (e) {
-    const qs = allQs.rows.filter(function (q) { return key_(q.ExamID) === key_(e.ExamID) && String(q.Question || '').trim() && (ex_isWritten_(q) || ex_options_(q).length >= 2); });
+    const qs = ex_drawn_(e, allQs.rows.filter(function (q) { return key_(q.ExamID) === key_(e.ExamID) && String(q.Question || '').trim() && (ex_isWritten_(q) || ex_options_(q).length >= 2); }), sid);
     let sit = ex_sitting_(sittings, e.ExamID, sid); const or = ex_oralRow_(oral, e.ExamID, sid);
     const start = ex_start_(e), end = ex_end_(e), t = ex_totals_(e, qs), hasQs = qs.length > 0;
     let status;
@@ -274,23 +298,21 @@ function ex_studentList_(st) {
     else if (sit && String(sit.Submitted || '').trim()) status = 'submitted';
     else if (sit && sit.Started) status = now <= ex_epoch_(String(sit.Deadline)) + EX_GRACE_SECONDS * 1000 ? 'inprogress' : 'submitted';
     else if (sit && !sit.Started && String(sit.GrantUntil || '').trim() && now <= ex_epoch_(String(sit.GrantUntil))) status = 'open';
-    else if (hasQs && ex_openAnytime_(st, e)) status = 'open';
     else if (!hasQs) status = now < start ? 'upcoming' : 'oral';
     else if (now < start) status = 'upcoming';
-    else if (now <= Math.min(end, start + EX_LATE_MINUTES * 60000)) status = 'open';
+    else if (now <= ex_beginBy_(e)) status = 'open';
     else status = 'missed';
     const out = { Kind: ex_kind_(e), ExamID: String(e.ExamID).trim(), Title: String(e.Title), Subject: String(e.Subject || 'General'), Start: iso_(e.Start, true), Minutes: ex_num_(e.Minutes),
       Instructions: String(e.Instructions || ''), Questions: qs.length, Marks: t.all, PassMark: ex_pass_(e), HasOral: t.oral > 0, OralMarks: t.oral,
       OralSlot: or ? String(or.Slot || '') : '', Status: status,
       StartsInSec: Math.max(0, Math.round((start - now) / 1000)), RemainingSec: sit && sit.Started && status === 'inprogress' ? Math.max(0, Math.round((ex_epoch_(String(sit.Deadline)) - now) / 1000)) : 0,
-      LateSec: Math.max(0, Math.round((Math.min(end, start + EX_LATE_MINUTES * 60000) - now) / 1000)) };
+      LateSec: Math.max(0, Math.round((ex_beginBy_(e) - now) / 1000)), Window: ex_window_(e), OpenUntil: ex_fmt_(ex_beginBy_(e), true) };
     if (sit && !sit.Started && String(sit.GrantUntil || '').trim() && now <= ex_epoch_(String(sit.GrantUntil))) {      // allowed by the teacher
       out.Granted = true; out.LateSec = Math.max(0, Math.round((ex_epoch_(String(sit.GrantUntil)) - now) / 1000)); out.Minutes = Math.max(5, ex_num_(sit.GrantMinutes) || ex_num_(e.Minutes));
     }
-    if (status === 'open' && !out.Granted && hasQs && ex_openAnytime_(st, e)) {      // open sitting: any time until the window closes
-      out.Anytime = true; out.LateSec = Math.max(0, Math.round((ex_epoch_(EX_OPEN_UNTIL) - now) / 1000)); out.OpenUntilText = EX_OPEN_UNTIL_TEXT;
-    }
     out.Instant = ex_instant_(e);
+    out.Camera = ex_camera_(e);
+    out.Resit = ex_resitInfo_(e, sit, status, resits, sid);
     if (status === 'published') {
       const c = ex_compute_(e, qs, sit, or);
       out.Result = c.complete ? { percent: c.percent, grade: c.grade, remark: EX_REMARK[c.grade], passed: c.passed, score: c.score, outOf: c.outOf, absent: c.absent } : { pending: true };
@@ -304,6 +326,59 @@ function ex_studentList_(st) {
     blocked: EX_BLOCK_OVERDUE && payStatus_(st) === 'Overdue', examsFrom: EX_EXAMS_FROM, examsFromText: ex_nice_(EX_EXAMS_FROM) };
 }
 
+/* ===== RESIT REQUESTS =====
+   A student who missed an exam, or was submitted automatically after three warnings, can ask for a resit while the exam is still Live. The Owner approves or declines
+   (Dean.gs, exam_panel_). Approving allows the resit through ex_tGrant_, and for an automatic submission also clears the warnings and the device lock. One request per student per exam. */
+const EX_RESIT_MAX_CHARS = 300;
+function ex_resitRow_(resits, examId, sid) { return resits.rows.filter(function (r) { return key_(r.ExamID) === key_(examId) && key_(r.StudentID) === key_(sid); })[0]; }
+function ex_resitInfo_(e, sit, status, resits, sid) {
+  const r = ex_resitRow_(resits, e.ExamID, sid), auto = !!sit && key_(sit.AutoSubmit) === 'TRUE';
+  const eligible = ex_state_(e) === 'Live' && (status === 'missed' || (status === 'submitted' && auto));
+  const s = r ? String(r.Status || 'Pending') : '';
+  return { CanAsk: eligible && !r, Status: s, Auto: auto && status === 'submitted' };
+}
+function ex_studentResit_(st, p) {
+  const e = ex_studentExam_(st, p.examId), sid = key_(st.StudentID);
+  const reason = String(p.reason || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, EX_RESIT_MAX_CHARS);
+  if (reason.length < 5) ex_fail_('Please say briefly why you need a resit.');
+  const sittings = ex_table_('ExamSittings'), resits = ex_table_('ExamResits'), sit = ex_sitting_(sittings, e.ExamID, sid), now = ex_now_();
+  const start = ex_start_(e), auto = !!sit && key_(sit.AutoSubmit) === 'TRUE';
+  const submitted = !!sit && !!String(sit.Submitted || '').trim();
+  const missed = !sit || !sit.Started ? (now > ex_beginBy_(e) && !(sit && String(sit.GrantUntil || '').trim() && now <= ex_epoch_(String(sit.GrantUntil)))) : false;
+  if (ex_state_(e) !== 'Live') ex_fail_('Results are already published, so a resit can no longer be requested.');
+  if (!(missed || (submitted && auto))) ex_fail_('A resit can be requested only after you miss an exam or are submitted automatically.');
+  if (ex_resitRow_(resits, e.ExamID, sid)) ex_fail_('You have already asked for a resit for this exam.');
+  append_(resits, { ExamID: String(e.ExamID).trim(), StudentID: String(st.StudentID).trim(), Reason: reason, At: ex_fmt_(now, true), Status: 'Pending' }, ['ExamID', 'StudentID', 'Reason', 'At']);
+  return { ok: true, message: 'Your request has been sent. The school will reply here.' };
+}
+/* The Owner's list of requests, newest first. */
+function ex_resitList_() {
+  const resits = ex_table_('ExamResits'), exams = ex_table_('Exams'), studs = table_('Students'), byEx = {}, byStu = {};
+  exams.rows.forEach(function (e) { byEx[key_(e.ExamID)] = e; });
+  studs.rows.forEach(function (s) { byStu[key_(s.StudentID)] = s; });
+  return resits.rows.filter(function (r) { return r.ExamID && r.StudentID; }).map(function (r) {
+    const e = byEx[key_(r.ExamID)] || {}, s = byStu[key_(r.StudentID)] || {};
+    return { ExamID: String(r.ExamID), Exam: String(e.Title || ''), Subject: String(e.Subject || ''), StudentID: String(r.StudentID), Name: String(s.Name || r.StudentID), Level: String(s.Level || ''),
+      Reason: String(r.Reason || ''), At: String(r.At || ''), Status: String(r.Status || 'Pending'), DecidedBy: String(r.DecidedBy || ''), Live: ex_state_(e) === 'Live' };
+  }).sort(function (a, b) { return a.At < b.At ? 1 : -1; });
+}
+function ex_resitPending_() { return ex_table_('ExamResits').rows.filter(function (r) { return r.ExamID && String(r.Status || 'Pending') === 'Pending'; }).length; }
+function ex_resitDecide_(me, p) {
+  const resits = ex_table_('ExamResits'), r = ex_resitRow_(resits, p.examId, p.studentId);
+  if (!r) ex_fail_('That request was not found.');
+  if (String(r.Status || 'Pending') !== 'Pending') ex_fail_('This request has already been answered.');
+  const by = String(me.Name || me.TeacherID), at = ex_fmt_(ex_now_(), true);
+  if (String(p.decision) === 'decline') {
+    put_(resits, r._row, 'Status', 'Declined'); put_(resits, r._row, 'DecidedBy', by, true); put_(resits, r._row, 'DecidedAt', at, true);
+    return { ok: true, message: 'Request declined.' };
+  }
+  const g = ex_tGrant_(me, p);   // allows the resit (reopens an automatic submission, or opens a late sitting)
+  const sittings = ex_table_('ExamSittings'), sit = ex_sitting_(sittings, p.examId, p.studentId);
+  if (sit && key_(sit.AutoSubmit) === 'TRUE') { put_(sittings, sit._row, 'Strikes', 0); put_(sittings, sit._row, 'AutoSubmit', '', true); put_(sittings, sit._row, 'Device', '', true); }
+  put_(resits, r._row, 'Status', 'Approved'); put_(resits, r._row, 'DecidedBy', by, true); put_(resits, r._row, 'DecidedAt', at, true);
+  return { ok: true, message: 'Resit approved. The student has ' + g.minutes + ' minutes once they press Start.' };
+}
+
 function ex_studentExam_(st, examId) {
   const e = ex_visibleExams_(st).filter(function (x) { return key_(x.ExamID) === key_(examId); })[0];
   if (!e) ex_fail_('That exam is not available.');
@@ -314,6 +389,7 @@ function ex_nice_(day) { const m = String(day).split('-'); return Number(m[2]) +
 function ex_studentStart_(st, p) {
   const e = ex_studentExam_(st, p.examId);
   if (ex_state_(e) !== 'Live') ex_fail_('This exam is closed.');
+  if (ex_now_() > ex_stop_()) ex_fail_('Exams closed on ' + ex_nice_(EX_HARD_STOP.slice(0, 10)) + '.');
   if (ex_beforeExams_(e) || (ex_kind_(e) === 'Exam' && today_() < EX_EXAMS_FROM)) ex_fail_('The exams begin on ' + ex_nice_(EX_EXAMS_FROM) + '.');
   if (EX_BLOCK_OVERDUE && payStatus_(st) === 'Overdue') ex_fail_('Please pay your fees before you sit exams.');
   const qs = ex_questions_(e.ExamID);
@@ -325,30 +401,28 @@ function ex_studentStart_(st, p) {
   if (sit && !sit.Started && String(sit.GrantUntil || '').trim()) {            // the teacher has allowed this student a late sitting or a resit
     if (now > ex_epoch_(String(sit.GrantUntil))) ex_fail_('Your teacher\u2019s permission to sit this exam has run out. Please speak to your teacher.');
     const mins = Math.max(5, ex_num_(sit.GrantMinutes) || ex_num_(e.Minutes));
-    put_(sittings, sit._row, 'Started', ex_fmt_(now, true), true); put_(sittings, sit._row, 'Deadline', ex_fmt_(now + mins * 60000, true), true);
-    sit = ex_sitting_(ex_table_('ExamSittings'), e.ExamID, sid);
-  } else if ((!sit || !sit.Started) && ex_openAnytime_(st, e)) {                // open sitting: the student has the full time from now
-    const openEnd = now + Math.max(5, ex_num_(e.Minutes)) * 60000;
-    if (sit) { put_(sittings, sit._row, 'Started', ex_fmt_(now, true), true); put_(sittings, sit._row, 'Deadline', ex_fmt_(openEnd, true), true); }
-    else append_(sittings, { ExamID: String(e.ExamID).trim(), StudentID: sid, Started: ex_fmt_(now, true), Deadline: ex_fmt_(openEnd, true), Answers: '{}' }, ['ExamID', 'StudentID', 'Started', 'Deadline', 'Answers']);
+    put_(sittings, sit._row, 'Started', ex_fmt_(now, true), true); put_(sittings, sit._row, 'Deadline', ex_fmt_(Math.min(now + mins * 60000, ex_stop_()), true), true);
     sit = ex_sitting_(ex_table_('ExamSittings'), e.ExamID, sid);
   } else if (!sit) {
     if (now < start) ex_fail_('This exam has not started yet.');
-    if (now > Math.min(end, start + EX_LATE_MINUTES * 60000)) ex_fail_('The time to begin this exam has passed. Please speak to your teacher.');
-    append_(sittings, { ExamID: String(e.ExamID).trim(), StudentID: sid, Started: ex_fmt_(now, true), Deadline: ex_fmt_(end, true), Answers: '{}' }, ['ExamID', 'StudentID', 'Started', 'Deadline', 'Answers']);
+    if (now > ex_beginBy_(e)) ex_fail_('The time to begin this exam has passed. Please speak to your teacher.');
+    append_(sittings, { ExamID: String(e.ExamID).trim(), StudentID: sid, Started: ex_fmt_(now, true), Deadline: ex_fmt_(Math.min(ex_stop_(), ex_window_(e) > 0 ? now + ex_mins_(e) * 60000 : end), true), Answers: '{}' }, ['ExamID', 'StudentID', 'Started', 'Deadline', 'Answers']);
     sit = ex_sitting_(ex_table_('ExamSittings'), e.ExamID, sid);
   } else if (now > ex_epoch_(String(sit.Deadline)) + EX_GRACE_SECONDS * 1000) {
     ex_finalize_(sittings, sit, qs);
     ex_fail_('The time for this exam has ended. Your answers were submitted automatically.');
   }
+  ex_device_(sittings, sit, p, now, true);
   const deadline = ex_epoch_(String(sit.Deadline));
-  const rnd = ex_rng_(key_(sid) + '|' + key_(e.ExamID)), order = String(e.Shuffle).toUpperCase() === 'FALSE' ? qs : ex_shuffle_(qs, rnd);
+  const dq = ex_drawn_(e, qs, sid);
+  const rnd = ex_rng_(key_(sid) + '|' + key_(e.ExamID)), order = String(e.Shuffle).toUpperCase() === 'FALSE' ? dq : ex_shuffle_(dq, rnd);
   const questions = order.map(function (q) {
     const written = ex_isWritten_(q), opts = written ? [] : (String(e.Shuffle).toUpperCase() === 'FALSE' ? ex_options_(q) : ex_shuffle_(ex_options_(q), rnd));
     return { id: ex_qid_(q), type: written ? 'written' : 'mcq', question: String(q.Question).trim(), marks: ex_marks_(q), penalty: written ? 0 : ex_penalty_(q), options: opts };
   });
-  return { ok: true, exam: { ExamID: String(e.ExamID).trim(), Title: String(e.Title), Instructions: String(e.Instructions || ''), Minutes: ex_num_(e.Minutes), Marks: ex_totals_(e, qs).all, Instant: ex_instant_(e) },
-    questions: questions, answers: ex_json_(sit.Answers, {}), remainingSec: Math.max(0, Math.round((deadline - now) / 1000)), maxChars: EX_MAX_WRITTEN_CHARS };
+  return { ok: true, exam: { ExamID: String(e.ExamID).trim(), Title: String(e.Title), Instructions: String(e.Instructions || ''), Minutes: ex_num_(e.Minutes), Marks: ex_totals_(e, dq).all, Instant: ex_instant_(e), Camera: ex_camera_(e) },
+    questions: questions, answers: ex_json_(sit.Answers, {}), remainingSec: Math.max(0, Math.round((deadline - now) / 1000)), maxChars: EX_MAX_WRITTEN_CHARS,
+    strikes: ex_num_(sit.Strikes), maxStrikes: EX_MAX_STRIKES };
 }
 
 function ex_cleanAnswers_(qs, raw) {
@@ -368,8 +442,9 @@ function ex_studentSave_(st, p, finish) {
   if (!sit || !sit.Started) ex_fail_('Start the exam first.');
   if (String(sit.Submitted || '').trim()) return { ok: true, submitted: true, remainingSec: 0, instant: ex_instant_(e) };
   const now = ex_now_(), deadline = ex_epoch_(String(sit.Deadline)), late = now > deadline + EX_GRACE_SECONDS * 1000;
+  if (!late && !finish) ex_device_(sittings, sit, p, now, false);
   if (!late) {
-    const ans = ex_cleanAnswers_(qs, p.answers);
+    const ans = ex_cleanAnswers_(ex_drawn_(e, qs, String(st.StudentID).trim()), p.answers);
     put_(sittings, sit._row, 'Answers', JSON.stringify(ans), true);
     sit.Answers = JSON.stringify(ans);
   }
@@ -381,9 +456,68 @@ function ex_studentSave_(st, p, finish) {
   return { ok: true, submitted: false, remainingSec: Math.max(0, Math.round((deadline - now) / 1000)) };
 }
 
+/* One device at a time. A different device is refused while the first has been heard from in the last two minutes. */
+function ex_device_(sittings, sit, p, now, claim) {
+  const dev = String(p.device || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+  if (!dev) return;
+  const cur = String(sit.Device || '').trim(), seen = String(sit.Seen || '').trim() ? ex_epoch_(String(sit.Seen)) : 0;
+  if (cur && cur !== dev) {
+    if (now - seen < EX_DEVICE_IDLE_SECONDS * 1000) ex_fail_('This exam is open on another device. Close it there, wait two minutes, then try again.');
+    if (!claim) ex_fail_('This exam was opened on another device.');
+  }
+  if (cur !== dev) put_(sittings, sit._row, 'Device', dev, true);
+  put_(sittings, sit._row, 'Seen', ex_fmt_(now, true), true);
+}
+
+/* Activity monitoring. Leaving the exam counts as a strike; the third submits it automatically. */
+function ex_studentFlag_(st, p) {
+  const e = ex_studentExam_(st, p.examId), sittings = ex_table_('ExamSittings');
+  const sit = ex_sitting_(sittings, e.ExamID, st.StudentID);
+  if (!sit || !sit.Started) return { ok: true, strikes: 0, left: EX_MAX_STRIKES, submitted: false };
+  if (String(sit.Submitted || '').trim()) return { ok: true, strikes: ex_num_(sit.Strikes), left: 0, submitted: true };
+  const kind = String(p.kind || '').slice(0, 12), counts = { tab: 1, app: 1, fullscreen: 1, camera: 1 }, logged = { copy: 1, paste: 1, cut: 1, menu: 1, reload: 1 };
+  if (!counts[kind] && !logged[kind]) return { ok: false, error: 'Unknown flag.' };
+  const now = ex_now_();
+  if (now > ex_epoch_(String(sit.Deadline)) + EX_GRACE_SECONDS * 1000) return { ok: true, strikes: ex_num_(sit.Strikes), left: 0, submitted: false };
+  let strikes = ex_num_(sit.Strikes), log = ex_json_(sit.FlagLog, []);
+  if (!Array.isArray(log)) log = [];
+  if (counts[kind]) strikes++;
+  log.push({ t: ex_fmt_(now, true).slice(-8), k: kind, s: strikes });
+  if (log.length > 40) log = log.slice(-40);
+  put_(sittings, sit._row, 'Strikes', strikes);
+  put_(sittings, sit._row, 'FlagLog', JSON.stringify(log), true);
+  if (counts[kind] && strikes >= EX_MAX_STRIKES) {
+    put_(sittings, sit._row, 'AutoSubmit', 'TRUE', true);
+    ex_studentSave_(st, { examId: p.examId, answers: p.answers, device: p.device }, true);
+    return { ok: true, strikes: strikes, left: 0, submitted: true, auto: true };
+  }
+  return { ok: true, strikes: strikes, left: Math.max(0, EX_MAX_STRIKES - strikes), submitted: false };
+}
+
+/* Camera photos: small, a few minutes apart, kept only for the teacher and the Owner. */
+function ex_studentSnap_(st, p) {
+  const e = ex_studentExam_(st, p.examId);
+  if (!ex_camera_(e)) return { ok: true, saved: false };
+  const sittings = ex_table_('ExamSittings'), sit = ex_sitting_(sittings, e.ExamID, st.StudentID);
+  if (!sit || !sit.Started || String(sit.Submitted || '').trim()) return { ok: true, saved: false };
+  const img = String(p.img || '');
+  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(img) || img.length > 14000) return { ok: false, error: 'Bad photo.' };
+  const t = ex_table_('ExamSnaps'), sid = String(st.StudentID).trim(), eid = String(e.ExamID).trim();
+  if (t.rows.filter(function (r) { return key_(r.ExamID) === key_(eid) && key_(r.StudentID) === key_(sid); }).length >= 40) return { ok: true, saved: false };
+  append_(t, { ExamID: eid, StudentID: sid, At: ex_fmt_(ex_now_(), true), Img: img }, ['ExamID', 'StudentID', 'At', 'Img']);
+  return { ok: true, saved: true };
+}
+function ex_tSnaps_(me, p) {
+  const e = ex_tExamFor_(me, p.examId), sid = key_(p.studentId);
+  const s = ex_tStudents_(me, e).filter(function (r) { return key_(r.StudentID) === sid; })[0];
+  if (!s) ex_fail_('That student was not found.');
+  return { ok: true, profile: ph_photoOf_(s.StudentID), snaps: ex_table_('ExamSnaps').rows.filter(function (r) { return key_(r.ExamID) === key_(e.ExamID) && key_(r.StudentID) === sid; })
+    .map(function (r) { return { At: String(r.At || ''), Img: String(r.Img || '') }; }) };
+}
+
 function ex_studentResult_(st, p) {
   const e = ex_studentExam_(st, p.examId);
-  const qs = ex_questions_(e.ExamID), sid = String(st.StudentID).trim();
+  const qs = ex_drawn_(e, ex_questions_(e.ExamID), String(st.StudentID).trim()), sid = String(st.StudentID).trim();
   let sit = ex_sitting_(ex_table_('ExamSittings'), e.ExamID, sid);
   const published = ex_state_(e) === 'Published';
   if (!published) {
@@ -418,6 +552,7 @@ function examtRequest(p) {
     if (op === 'list') return ex_tList_(me);
     if (op === 'detail') return ex_tDetail_(me, p);
     if (op === 'sitting') return ex_tSitting_(me, p);
+    if (op === 'snaps') return ex_tSnaps_(me, p);
     if (op === 'exam') return ex_tExam_(me, p);
     if (op === 'book') return ex_tBook_(me, p);
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
@@ -473,7 +608,7 @@ function ex_tList_(me) {
     });
     out.push({ ExamID: String(e.ExamID).trim(), Title: String(e.Title), Subject: String(e.Subject || ''), Level: String(e.Level || ''), Start: iso_(e.Start, true), Minutes: ex_num_(e.Minutes),
       Kind: ex_kind_(e), Term: String(e.Term || ''), State: ex_state_(e), Questions: qs.length, Marks: t.all, OralMarks: t.oral, Students: studs.length, Sat: sat, ToMark: toMark, OralLeft: oralLeft,
-      CanEdit: ex_tCanEdit_(me, e), Ended: !isNaN(start) && now > ex_end_(e) + EX_GRACE_SECONDS * 1000, Started: !isNaN(start) && now >= start, CreatedBy: String(e.CreatedBy || '') });
+      Camera: ex_camera_(e), Draw: ex_draw_(e), CanEdit: ex_tCanEdit_(me, e), Ended: !isNaN(start) && now > ex_end_(e) + EX_GRACE_SECONDS * 1000, Started: !isNaN(start) && now >= start, CreatedBy: String(e.CreatedBy || '') });
   });
   out.sort(function (x, y) { return x.Start < y.Start ? 1 : -1; });
   return { ok: true, teacher: { name: me.Name, admin: tchAdmin_(me) }, exams: out, levels: Object.keys(levels).sort(), now: ex_fmt_(now, false), terms: ex_gTerms_(), term: schoolTerm_(), weights: EX_WEIGHTS, examsFrom: EX_EXAMS_FROM, examsFromText: ex_nice_(EX_EXAMS_FROM), bands: [['A', '90-100'], ['B', '79-89'], ['C', '60-78'], ['D', '50-59'], ['E', '49'], ['F', '0-48']] };
@@ -486,7 +621,7 @@ function ex_tExam_(me, p) {            // the full exam, for the editor (teacher
   const locked = ex_table_('ExamSittings').rows.some(function (r) { return key_(r.ExamID) === key_(e.ExamID); }) ||
     ex_table_('ExamOral').rows.some(function (r) { return key_(r.ExamID) === key_(e.ExamID) && String(r.Score == null ? '' : r.Score) !== ''; });
   return { ok: true, locked: locked, exam: { ExamID: String(e.ExamID).trim(), Title: String(e.Title), Subject: String(e.Subject || ''), Level: String(e.Level || ''), Start: iso_(e.Start, true),
-    Minutes: ex_num_(e.Minutes), PassMark: ex_pass_(e), OralMarks: Math.round(ex_num_(e.OralMarks)), Instructions: String(e.Instructions || ''), Shuffle: String(e.Shuffle).toUpperCase() !== 'FALSE', State: ex_state_(e), Kind: ex_kind_(e), Term: String(e.Term || ''), Instant: ex_instant_(e) },
+    Minutes: ex_num_(e.Minutes), PassMark: ex_pass_(e), OralMarks: Math.round(ex_num_(e.OralMarks)), Instructions: String(e.Instructions || ''), Shuffle: String(e.Shuffle).toUpperCase() !== 'FALSE', State: ex_state_(e), Kind: ex_kind_(e), Term: String(e.Term || ''), Instant: ex_instant_(e), Window: ex_window_(e), Camera: ex_camera_(e), Draw: ex_draw_(e) },
     questions: qs.map(function (q) { return { type: ex_isWritten_(q) ? 'written' : 'mcq', question: String(q.Question), A: String(q.A || ''), B: String(q.B || ''), C: String(q.C || ''), D: String(q.D || ''),
       correct: key_(q.Correct), marks: ex_marks_(q), explanation: String(q.Explanation || ''), modelAnswer: String(q.ModelAnswer || ''), penalty: ex_penalty_(q) }; }) };
 }
@@ -512,6 +647,7 @@ function ex_tSave_(me, p) {
   if (minutes < 5 || minutes > 300) ex_fail_('The exam length must be between 5 and 300 minutes.');
   if (pass < 1 || pass > 100) ex_fail_('The pass mark must be between 1 and 100.');
 
+  const draw = Math.max(0, Math.min(500, Math.floor(ex_num_(d.Draw))));
   let questions = [];
   if (!locked) {
     const raw = Array.isArray(p.questions) ? p.questions : [];
@@ -538,21 +674,22 @@ function ex_tSave_(me, p) {
     if (key_(d.Start) !== key_(iso_(e.Start, true)) || minutes !== ex_num_(e.Minutes) || oralMarks !== Math.round(ex_num_(e.OralMarks))) ex_fail_('Students have already started this exam, so its time, length and oral marks are fixed now.');
   }
 
+  const win = d.Window == null || d.Window === '' ? EX_DEFAULT_WINDOW_HOURS : Math.max(0, Math.min(168, Math.round(Number(d.Window)) || 0));
   let examId;
   if (e) {
     examId = String(e.ExamID).trim();
     put_(t, e._row, 'Title', title, true); put_(t, e._row, 'Subject', subject, true); put_(t, e._row, 'PassMark', pass);
-    put_(t, e._row, 'Instructions', ex_str_(d.Instructions, 1500), true); put_(t, e._row, 'Kind', kind, true); put_(t, e._row, 'Term', term, true); put_(t, e._row, 'Instant', d.Instant ? 'TRUE' : 'FALSE', true);
+    put_(t, e._row, 'Instructions', ex_str_(d.Instructions, 1500), true); put_(t, e._row, 'Kind', kind, true); put_(t, e._row, 'Term', term, true); put_(t, e._row, 'Instant', d.Instant ? 'TRUE' : 'FALSE', true); put_(t, e._row, 'Window', win); put_(t, e._row, 'Camera', d.Camera ? 'TRUE' : 'FALSE', true);
     if (!locked) {
       put_(t, e._row, 'Level', level, true); put_(t, e._row, 'Start', start, true); put_(t, e._row, 'Minutes', minutes);
-      put_(t, e._row, 'OralMarks', oralMarks); put_(t, e._row, 'Shuffle', d.Shuffle === false ? 'FALSE' : 'TRUE');
+      put_(t, e._row, 'OralMarks', oralMarks); put_(t, e._row, 'Shuffle', d.Shuffle === false ? 'FALSE' : 'TRUE'); put_(t, e._row, 'Draw', draw);
     }
   } else {
     let n = 0;
     t.rows.forEach(function (r) { const m = /^EX-(\d+)$/.exec(String(r.ExamID).trim().toUpperCase()); if (m) n = Math.max(n, Number(m[1])); });
     examId = 'EX-' + ('000' + (n + 1)).slice(-3);
     append_(t, { ExamID: examId, Title: title, Subject: subject, Level: level, Start: start, Minutes: minutes, PassMark: pass, OralMarks: oralMarks,
-      Instructions: ex_str_(d.Instructions, 1500), Shuffle: d.Shuffle === false ? 'FALSE' : 'TRUE', State: 'Draft', CreatedBy: String(me.TeacherID).trim(), Created: ex_fmt_(ex_now_(), false), Kind: kind, Term: term, Instant: d.Instant ? 'TRUE' : 'FALSE' },
+      Instructions: ex_str_(d.Instructions, 1500), Shuffle: d.Shuffle === false ? 'FALSE' : 'TRUE', State: 'Draft', CreatedBy: String(me.TeacherID).trim(), Created: ex_fmt_(ex_now_(), false), Kind: kind, Term: term, Instant: d.Instant ? 'TRUE' : 'FALSE', Window: win, Camera: d.Camera ? 'TRUE' : 'FALSE', Draw: draw },
       ['ExamID', 'Title', 'Subject', 'Level', 'Start', 'Instructions', 'CreatedBy', 'Created', 'Kind', 'Term']);
   }
   if (!locked) {
@@ -612,7 +749,7 @@ function ex_tDetail_(me, p) {
     const status = c.submitted ? (t.written > 0 && key_(sit.WrittenMarked) !== 'TRUE' ? 'To mark' : 'Marked') : sit && sit.Started ? 'Writing' : sit && String(sit.GrantUntil || '').trim() ? 'Resit allowed' : qs.length ? (ex_now_() > ex_end_(e) ? 'Absent' : 'Not yet') : 'Oral only';
     return { StudentID: String(s.StudentID).trim(), Name: String(s.Name || ''), Level: String(s.Level || ''), Status: status, Mcq: c.mcq, Written: c.written, Oral: c.oral,
       OralSlot: or ? String(or.Slot || '') : '', OralScored: c.oralDone, OralComment: or ? String(or.Comment || '') : '', Percent: c.percent, Grade: c.grade, Complete: c.complete, Submitted: c.submitted,
-      Started: sit ? String(sit.Started || '') : '', Comment: sit ? String(sit.Comment || '') : '' };
+      Started: sit ? String(sit.Started || '') : '', Strikes: sit ? ex_num_(sit.Strikes) : 0, Auto: !!sit && key_(sit.AutoSubmit) === 'TRUE', Flags: sit ? ex_json_(sit.FlagLog, []) : [], Comment: sit ? String(sit.Comment || '') : '' };
   });
   rows.sort(function (a, b) { return a.Name < b.Name ? -1 : 1; });
   return { ok: true, exam: { ExamID: String(e.ExamID).trim(), Title: String(e.Title), Subject: String(e.Subject || ''), Level: String(e.Level || ''), Start: iso_(e.Start, true), Minutes: ex_num_(e.Minutes),
