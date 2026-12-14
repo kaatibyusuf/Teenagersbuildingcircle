@@ -8,10 +8,10 @@
   var F = "'Geist','Inter',system-ui,sans-serif", D = "'Bricolage Grotesque','Geist','Inter',system-ui,sans-serif";
   var STEP = 0.9, BAR = 1.5;            // seconds between rows, and how long one bar takes to fill
   var css =
-    '.pmt{background:#fff;color:#13212B;padding:clamp(56px,9vw,104px) 0;font-family:' + F + '}.pmt *{box-sizing:border-box}' +
+    '.pmt{background:#fff;color:#13212B;padding:clamp(36px,5vw,64px) 0;font-family:' + F + '}.pmt *{box-sizing:border-box}' +
     '.pmt-in{max-width:1040px;margin:0 auto;padding:0 20px}' +
     '.pmt h2{margin:0 0 12px;font:600 clamp(32px,5.4vw,56px)/1.04 ' + D + ';letter-spacing:-.02em;color:#0A2B40;text-wrap:balance}' +
-    '.pmt-sub{margin:0 0 clamp(30px,5vw,48px);max-width:560px;font-size:17px;line-height:1.6;color:#4A5B68}' +
+    '.pmt-sub{margin:0 0 clamp(22px,3.5vw,32px);max-width:560px;font-size:17px;line-height:1.6;color:#4A5B68}' +
     '.pmt-row{display:grid;grid-template-columns:34px 1fr;gap:14px;align-items:center;margin-bottom:14px}' +
     '.pmt-rk{font:600 18px/1 ' + D + ';color:#1B5A7B;opacity:0;transition:opacity .5s ease var(--d)}' +
     '.pmt-bar{position:relative;height:64px;border-radius:12px;background:#EDEBE5;overflow:hidden}' +
