@@ -1,0 +1,1 @@
+{ "name": "himaayah-exam-backend", "private": true, "version": "0.1.0", "dependencies": { "pg": "^8.11.0" } }
