@@ -249,4 +249,4 @@ async function save(db, me, p) {
   });
 }
 
-module.exports = { exam, detail, sitting, save, state, delete: del, mark, oral, UserError };
+module.exports = { exam, detail, sitting, save, state, delete: del, mark, oral, UserError, examOf, qOf, sitOf, validQ, getQs, sweep, studentsOf, examFor, inTx, str, fail };

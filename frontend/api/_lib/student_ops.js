@@ -302,4 +302,4 @@ async function result(db, st, p, canWrite) {
     instant: !published, answersLater: !showKey, comment: String(sit && sit.Comment || ''), oralComment: String(o && o.comment || ''), oralSlot: String(o && o.slot || ''), review };
 }
 
-module.exports = { list, start, save, flag, snap, resit, result, classLocked, feeLockRefuse, payStatus, UserError };
+module.exports = { examOf, qOf, sitOf, ensureFinal, list, start, save, flag, snap, resit, result, classLocked, feeLockRefuse, payStatus, UserError };
