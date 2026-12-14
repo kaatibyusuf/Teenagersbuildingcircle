@@ -323,6 +323,7 @@ function ex_studentList_(st) {
     const instantOut = ex_instant_(e) && !!sit && !!sit.Started && (!!String(sit.Submitted || '').trim() || now > ex_epoch_(String(sit.Deadline)) + EX_GRACE_SECONDS * 1000);
     if (instantOut) sit = ex_ensureFinal_(e, qs, sit);
     if (ex_state_(e) === 'Published' || instantOut) status = 'published';
+    else if (sit && String(sit.Submitted || '').trim() && key_(sit.AutoSubmit) === 'TRUE' && hasQs && ex_openAnytime_(st, e)) status = 'open';   // open sitting: sit again after an automatic submission
     else if (sit && String(sit.Submitted || '').trim()) status = 'submitted';
     else if (sit && sit.Started) status = now <= ex_epoch_(String(sit.Deadline)) + EX_GRACE_SECONDS * 1000 ? 'inprogress' : 'submitted';
     else if (sit && !sit.Started && String(sit.GrantUntil || '').trim() && now <= ex_epoch_(String(sit.GrantUntil))) status = 'open';
@@ -429,7 +430,14 @@ function ex_studentStart_(st, p) {
   const sittings = ex_table_('ExamSittings'), sid = String(st.StudentID).trim();
   let sit = ex_sitting_(sittings, e.ExamID, sid);
   const now = ex_now_(), start = ex_start_(e), end = ex_end_(e);
-  if (sit && String(sit.Submitted || '').trim()) ex_fail_('You have already submitted this exam.');
+  if (sit && String(sit.Submitted || '').trim()) {
+    if (key_(sit.AutoSubmit) === 'TRUE' && ex_openAnytime_(st, e)) {            // open sitting: reopen by themselves, saved answers are kept
+      put_(sittings, sit._row, 'Submitted', '', true); put_(sittings, sit._row, 'Deadline', ex_fmt_(Math.min(now + ex_mins_(e) * 60000, ex_stop_()), true), true);
+      put_(sittings, sit._row, 'Strikes', 0); put_(sittings, sit._row, 'AutoSubmit', '', true); put_(sittings, sit._row, 'Device', '', true);
+      if (key_(sit.WrittenMarked) === 'TRUE') put_(sittings, sit._row, 'WrittenMarked', 'FALSE', true);
+      sit = ex_sitting_(ex_table_('ExamSittings'), e.ExamID, sid);
+    } else ex_fail_('You have already submitted this exam.');
+  }
   if (sit && !sit.Started && String(sit.GrantUntil || '').trim()) {            // the teacher has allowed this student a late sitting or a resit
     if (now > ex_epoch_(String(sit.GrantUntil))) ex_fail_('Your teacher\u2019s permission to sit this exam has run out. Please speak to your teacher.');
     const mins = Math.max(5, ex_num_(sit.GrantMinutes) || ex_num_(e.Minutes));
