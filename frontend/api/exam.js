@@ -7,10 +7,11 @@ const T = require('./_lib/teacher');
 const O = require('./_lib/teacher_ops');
 const S = require('./_lib/student_ops');
 const G = require('./_lib/gradebook');
+const P = require('./_lib/protect');
 
 // Write actions stay off until EXAM_API_WRITES=1 is set in Vercel. Until the day an exam is switched over, the sheet is the master copy.
 const STUDENT_WRITE = { start: 1, save: 1, submit: 1, flag: 1, snap: 1, resit: 1 };
-const READ_OPS = { exam: 1, detail: 1, sitting: 1 }, WRITE_OPS = { save: 1, state: 1, delete: 1, mark: 1, oral: 1 }, G_READ = { book: 1 }, G_WRITE = { gscore: 1, units: 1, grant: 1 };
+const READ_OPS = { exam: 1, detail: 1, sitting: 1, snaps: 1 }, WRITE_OPS = { save: 1, state: 1, delete: 1, mark: 1, oral: 1 }, G_READ = { book: 1 }, G_WRITE = { gscore: 1, units: 1, grant: 1 };
 
 async function handle(body, deps) {
   deps = deps || {};
@@ -21,6 +22,7 @@ async function handle(body, deps) {
     if (a.error) return { ok: false, error: a.error };
     const op = String(body.op || 'list'), writesOn = deps.writes !== undefined ? deps.writes : process.env.EXAM_API_WRITES === '1';
     try {
+      if (deps.protect !== false && op !== 'list' && await P.teacherProtected(db, body)) return P.USE_OLD;
       if (op === 'list') return await T.list(db, a.me);
       if (READ_OPS[op]) return await O[op](db, a.me, body);
       if (G_READ[op]) return await G[op](db, a.me, body);
@@ -32,6 +34,7 @@ async function handle(body, deps) {
   if (body.action === 'exams') {
     const a = await studentAuth(db, body.id, body.code, pepper);
     if (a.error) return { ok: false, error: a.error };
+    if (deps.protect !== false && P.studentProtected(a.st)) return P.USE_OLD;
     if (S.classLocked(a.st)) return S.feeLockRefuse();
     const op = String(body.op || 'list'), writesOn = deps.writes !== undefined ? deps.writes : process.env.EXAM_API_WRITES === '1';
     try {
@@ -50,6 +53,9 @@ async function handle(body, deps) {
 
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.setHeader('Cache-Control', 'no-store');
+  const origin = String((req.headers && req.headers.origin) || '');                  // lets the school's own pages (and localhost, for testing) read the answer
+  if (/^https:\/\/(www\.)?himaayahschools\.com$/.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) { res.setHeader('Access-Control-Allow-Origin', origin); res.setHeader('Vary', 'Origin'); res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type'); }
+  if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
   if (req.method !== 'POST') { res.statusCode = 405; return res.end(JSON.stringify({ ok: false, error: 'Use POST.' })); }
   try {
     let body = req.body; if (typeof body === 'string') body = JSON.parse(body || '{}');

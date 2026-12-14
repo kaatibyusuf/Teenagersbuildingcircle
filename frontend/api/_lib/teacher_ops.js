@@ -249,4 +249,14 @@ async function save(db, me, p) {
   });
 }
 
-module.exports = { exam, detail, sitting, save, state, delete: del, mark, oral, UserError, examOf, qOf, sitOf, validQ, getQs, sweep, studentsOf, examFor, inTx, str, fail };
+/* Port of ex_tSnaps_: the student's profile photo and the camera photos taken during this exam. */
+async function snaps(db, me, p) {
+  const e = await examFor(db, me, p.examId), sid = key(p.studentId);
+  const s = (await studentsOf(db, me, e)).find((r) => key(r.StudentID) === sid);
+  if (!s) fail('That student was not found.');
+  const ph = (await db.query('select photo from student_photos where upper(btrim(student_id)) = upper($1) limit 1', [sid]))[0];
+  const rows = await db.query('select at, img from exam_snaps where exam_id = $1 and upper(btrim(student_id)) = upper($2) order by id', [e.ExamID, sid]);
+  return { ok: true, profile: ph ? String(ph.photo || '') : '', snaps: rows.map((r) => ({ At: K.fmtS(new Date(r.at).getTime()), Img: String(r.img || '') })) };
+}
+
+module.exports = { snaps, exam, detail, sitting, save, state, delete: del, mark, oral, UserError, examOf, qOf, sitOf, validQ, getQs, sweep, studentsOf, examFor, inTx, str, fail };

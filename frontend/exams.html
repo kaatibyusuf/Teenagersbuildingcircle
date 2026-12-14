@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="css/dark.css">
 <script src="js/theme.js"></script>
 <script src="js/auth-guard.js"></script>
+<script src="js/exam-backend.js"></script>
 <script src="js/tz.js"></script>
 <script src="js/force-change.js"></script>
 <script src="js/portal-help.js" defer></script>
@@ -181,8 +182,7 @@ function devId() {                                // one id per browser, so the 
   try { let d = localStorage.getItem('hs-dev'); if (!d) { d = 'd' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('hs-dev', d); } return d; } catch (e) { return window.__dev || (window.__dev = 'd' + Math.random().toString(36).slice(2, 12)); }
 }
 async function call(body) {
-  const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: 'exams', id: ST.id, code: ST.code, device: devId() }, body)) });
-  return r.json();
+  return ExamBackend.call(Object.assign({ action: 'exams', id: ST.id, code: ST.code, device: devId() }, body));
 }
 const fail = (m) => { const el = $('msg'); if (el) el.textContent = m || 'Something went wrong. Please try again.'; };
 
@@ -647,4 +647,3 @@ try { const s = JSON.parse(sessionStorage.getItem('hs') || 'null'); if (s && s.i
 </script>
 <script src="js/warm.js" defer></script>
 </body>
-</html>
