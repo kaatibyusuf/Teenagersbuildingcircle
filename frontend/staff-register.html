@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><title>Staff registration | Himaayah Schools</title><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#062F4D"><link rel="icon" type="image/png" href="logo.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/staff.css"></head>
+<body class="st">
+<header class="st-top"><div><a class="st-brand" href="./"><img src="logo.png" alt="">Himaayah Schools</a><a class="btn line sm" href="staff-portal">Staff sign in</a></div></header>
+<main>
+<h1>Staff registration</h1>
+<p class="lead">Register once to receive your staff ID. The school confirms your appointment, then sends your access code to your email.</p>
+<section class="card narrow" id="formCard">
+<form id="f" novalidate>
+<div class="f"><label for="name">Full name</label><input id="name" autocomplete="name" placeholder="First name and surname" maxlength="80" required></div>
+<div class="f"><label for="role">Role</label><select id="role" required><option value="">Choose your role</option></select></div>
+<div class="f"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="120" required></div>
+<div class="f"><label for="phone">Phone or WhatsApp number</label><input id="phone" type="tel" autocomplete="tel" placeholder="0803 123 4567" maxlength="24" required></div>
+<div class="hp" aria-hidden="true"><label>Website <input id="web" tabindex="-1" autocomplete="off"></label></div>
+<p class="note">Use your real details exactly as you want them on your staff ID card. We do not collect bank or pay details here.</p>
+<label class="check"><input type="checkbox" id="consent"><span>I confirm that these details are correct and may be used for my staff record and ID card.</span></label>
+<button class="btn" id="go" type="submit">Register</button>
+<p class="err" id="err" role="alert"></p>
+</form>
+</section>
+<section class="card narrow" id="done" hidden>
+<h2>You are registered</h2>
+<p>Your staff ID:</p><p class="big" id="sid"></p>
+<p>Keep it safe. A confirmation was sent to your email. Once the school confirms your appointment, your access code will be sent to the same email address.</p>
+<a class="btn line" href="staff-portal">Go to the staff portal</a>
+</section>
+</main>
+<script src="js/staff-common.js"></script>
+<script>
+stApi({ action: 'st_roles' }).then(function (d) {
+  if (d && d.ok) $('role').innerHTML = '<option value="">Choose your role</option>' + d.roles.map(function (r) { return '<option value="' + esc(r.code) + '">' + esc(r.name) + '</option>'; }).join('');
+});
+$('f').addEventListener('submit', function (e) {
+  e.preventDefault(); var b = $('go'), er = $('err'); er.textContent = '';
+  if (!$('name').value.trim() || !$('role').value || !$('email').value.trim() || !$('phone').value.trim()) { er.textContent = 'Fill in every field.'; return; }
+  b.disabled = true; b.textContent = 'Registering…';
+  stApi({ action: 'st_register', name: $('name').value, role: $('role').value, email: $('email').value, phone: $('phone').value, website: $('web').value, consent: $('consent').checked }).then(function (d) {
+    b.disabled = false; b.textContent = 'Register';
+    if (d && d.ok) { $('sid').textContent = d.staffId; $('formCard').hidden = true; $('done').hidden = false; window.scrollTo(0, 0); } else er.textContent = (d && d.error) || 'Something went wrong. Please try again.';
+  });
+});
+</script>
+</body></html>

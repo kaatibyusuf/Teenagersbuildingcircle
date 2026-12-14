@@ -349,6 +349,7 @@ function doPost(e) {
     if (/^sp_/.test(String(p.action || ''))) return json_(sponsorFromRequest(p));          // sponsor a student (Sponsors.gs)
     if (/^bc_/.test(String(p.action || ''))) return json_(bootcampFromRequest(p));         // Hadith Bootcamp (Bootcamp.gs)
     if (/^ow_/.test(String(p.action || ''))) return json_(ownerFromRequest(p));            // owner dashboard (Owner.gs)
+    if (/^st_/.test(String(p.action || ''))) return json_(staffFromRequest(p));            // staff registry, portals and ID cards (Staff.gs)
     if (/^dean_/.test(String(p.action || ''))) return json_(deanFromRequest(p));            // Dean of Students Affairs panel (Dean.gs)
     if (p.action === 'waChat') return json_(waChatFromRequest(p));                      // WhatsApp assistant (WhatsApp.gs)
     if (p.action === 'cardPayment') return json_(cardPaymentFromRequest(p));             // Bachs card payments from the website (CardPayments.gs)

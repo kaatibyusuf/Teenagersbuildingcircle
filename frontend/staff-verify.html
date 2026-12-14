@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><title>Staff ID check | Himaayah Schools</title><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#062F4D"><link rel="icon" type="image/png" href="logo.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/staff.css"></head>
+<body class="st">
+<header class="st-top"><div><a class="st-brand" href="./"><img src="logo.png" alt="">Himaayah Schools</a></div></header>
+<main><section class="card narrow"><h1>Staff ID check</h1><p class="lead" id="msg">Checking this card…</p><div id="out" class="kv" hidden></div></section></main>
+<script src="js/staff-common.js"></script>
+<script>
+var q = new URLSearchParams(location.search);
+stApi({ action: 'st_verify', c: q.get('c') || '', k: q.get('k') || '' }).then(function (d) {
+  if (!d || !d.ok) { $('msg').textContent = (d && d.error) || 'Could not check this card.'; return; }
+  if (!d.valid) $('msg').innerHTML = '<span class="pill bad">' + (d.expired ? 'Expired' : 'Not valid') + '</span> ' + (d.expired ? 'This card has expired.' : 'This card could not be verified. Please contact Himaayah Schools.');
+  else $('msg').innerHTML = '<span class="pill ok">Valid</span> This is a current Himaayah Schools staff card.';
+  if (d.name) { $('out').hidden = false; $('out').innerHTML = '<div><small>Name</small><b>' + esc(d.name) + '</b></div><div><small>Role</small><b>' + esc(d.role) + '</b></div><div><small>Staff ID</small><b>' + esc(d.staffId) + '</b></div><div><small>Valid until</small><b>' + esc(stDate(d.until)) + '</b></div>'; }
+});
+</script>
+</body></html>

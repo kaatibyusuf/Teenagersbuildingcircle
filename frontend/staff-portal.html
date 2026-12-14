@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><title>Staff portal | Himaayah Schools</title><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#062F4D"><link rel="icon" type="image/png" href="logo.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/staff.css"><link rel="stylesheet" href="css/staff-id-card.css"></head>
+<body class="st">
+<header class="st-top"><div><a class="st-brand" href="./"><img src="logo.png" alt="">Himaayah Schools</a><button class="btn line sm" id="out" type="button" hidden>Sign out</button></div></header>
+<main>
+<section id="login" class="card narrow">
+<h1>Staff portal</h1>
+<p class="lead">Sign in with your staff ID and the access code the school emailed you.</p>
+<form id="lf" novalidate>
+<div class="f"><label for="sid">Staff ID</label><input id="sid" autocomplete="username" placeholder="HIM-MKT-0001" maxlength="24" autocapitalize="characters"></div>
+<div class="f"><label for="scode">Access code</label><input id="scode" type="password" autocomplete="current-password" maxlength="40"></div>
+<button class="btn" id="go" type="submit">Sign in</button>
+<p class="err" id="err" role="alert"></p>
+</form>
+<p class="lead" style="margin-top:14px">Not registered yet? <a href="staff-register">Register here</a>.</p>
+</section>
+<section id="app" hidden>
+<h1 id="hello"></h1><p class="lead" id="sub"></p>
+<div class="tabs" role="tablist" id="tabs">
+<button class="tab" role="tab" data-t="home" aria-selected="true" type="button">Overview</button>
+<button class="tab" role="tab" data-t="log" aria-selected="false" type="button">Work log</button>
+<button class="tab" role="tab" data-t="card" aria-selected="false" type="button">My ID card</button>
+</div>
+<div id="home"></div>
+<div id="log" hidden></div>
+<div id="card" hidden></div>
+</section>
+</main>
+<script src="js/qrcode.js"></script>
+<script src="js/staff-id-card.js"></script>
+<script src="js/staff-common.js"></script>
+<script>
+var S = null, CREDS = null, GUIDE = {
+  'Marketing Officer': 'Record campaigns, leads and your reports here so the school can see what is working.',
+  'Social Media Manager': 'Plan and record posts, ideas and reports here. Captions must never ask followers, especially women, to post or record themselves.',
+  'Financial Operations Officer': 'Record income, expenses and reconciliation notes here. These are records for the school; confirmed payments stay in the school sheet.'
+};
+function naira(n) { return '₦' + Number(n).toLocaleString('en-NG'); }
+function tab(t) { ['home', 'log', 'card'].forEach(function (x) { $(x).hidden = x !== t; }); document.querySelectorAll('#tabs .tab').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.t === t)); }); if (t === 'card') drawCard(); }
+function show(d) {
+  S = d; $('login').hidden = true; $('app').hidden = false; $('out').hidden = false;
+  $('hello').textContent = 'Salaam, ' + d.me.name.split(' ')[0]; $('sub').textContent = d.me.role + ' · ' + d.me.dept;
+  $('home').innerHTML = '<div class="card"><div class="kv"><div><small>Staff ID</small><b>' + esc(d.me.staffId) + '</b></div><div><small>Role</small><b>' + esc(d.me.role) + '</b></div><div><small>Department</small><b>' + esc(d.me.dept) + '</b></div><div><small>Appointed</small><b>' + esc(stDate(d.me.appointed) || 'Not set yet') + '</b></div></div></div>' +
+    '<div class="card"><h2>Your work</h2><p>' + esc(GUIDE[d.me.role] || '') + '</p><button class="btn" type="button" data-go="log">Open work log</button> <button class="btn line" type="button" data-go="card">My ID card</button></div>';
+  drawLog(); tab('home');
+}
+function drawLog() {
+  var d = S, money = d.money, opts = d.kinds.map(function (k) { return '<option>' + esc(k) + '</option>'; }).join('');
+  $('log').innerHTML = '<div class="card narrow"><h2>Add an entry</h2><form id="lg" novalidate><div class="f"><label for="lk">Type</label><select id="lk">' + opts + '</select></div>' +
+    '<div class="f"><label for="lt">Title</label><input id="lt" maxlength="120"></div><div class="f" id="amtBox" hidden><label for="la">Amount (₦)</label><input id="la" inputmode="decimal" placeholder="15000"></div>' +
+    '<div class="f"><label for="ld">Date</label><input id="ld" type="date" value="' + esc(d.today) + '"></div><div class="f"><label for="ln">Details</label><textarea id="ln" maxlength="600"></textarea></div>' +
+    '<button class="btn" id="lgo" type="submit">Save entry</button><p class="err" id="lerr" role="alert"></p></form></div>' +
+    '<div class="card"><h2>Your entries</h2>' + (d.logs.length ? '<div class="tablewrap"><table><thead><tr><th>Date</th><th>Type</th><th>Title</th><th>Amount</th><th>Details</th></tr></thead><tbody>' + d.logs.map(function (l) { return '<tr><td>' + esc(stDate(l.date)) + '</td><td><span class="pill">' + esc(l.kind) + '</span></td><td>' + esc(l.title) + '</td><td>' + (l.amount === '' ? '' : naira(l.amount)) + '</td><td>' + esc(l.detail) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p>No entries yet.</p>') + '</div>';
+  function amt() { $('amtBox').hidden = money.indexOf($('lk').value) < 0; } $('lk').addEventListener('change', amt); amt();
+  $('lg').addEventListener('submit', function (e) {
+    e.preventDefault(); var b = $('lgo'); $('lerr').textContent = ''; b.disabled = true;
+    stApi({ action: 'st_log_add', id: CREDS.id, code: CREDS.code, kind: $('lk').value, title: $('lt').value, amount: $('la').value, date: $('ld').value, detail: $('ln').value }).then(function (r) {
+      b.disabled = false; if (r && r.ok) refresh('log'); else $('lerr').textContent = (r && r.error) || 'Could not save the entry.';
+    });
+  });
+}
+function drawCard() {
+  var c = S.card, box = $('card');
+  if (!c.ready) { box.innerHTML = '<div class="card narrow"><h2>My ID card</h2><p>' + esc(c.why) + '</p></div>'; return; }
+  box.innerHTML = '<div class="card"><h2>My ID card</h2><p class="lead">Add your passport photo when you are ready to print. It is not needed to view the card.</p><div id="cardMount"></div></div>';
+  StaffID.mount($('cardMount'), { name: c.name, title: c.title, dept: c.dept, staffId: c.staffId, appointed: c.appointed, verifyUrl: c.verifyUrl });
+}
+function refresh(stay) { stApi({ action: 'st_me', id: CREDS.id, code: CREDS.code }).then(function (d) { if (d && d.ok) { show(d); tab(stay || 'home'); } }); }
+$('lf').addEventListener('submit', function (e) {
+  e.preventDefault(); var b = $('go'), er = $('err'); er.textContent = '';
+  var id = $('sid').value.trim().toUpperCase(), code = $('scode').value.trim(); if (!id || !code) { er.textContent = 'Enter your staff ID and access code.'; return; }
+  b.disabled = true; b.textContent = 'Checking…';
+  stApi({ action: 'st_me', id: id, code: code }).then(function (d) {
+    b.disabled = false; b.textContent = 'Sign in';
+    if (d && d.ok) { CREDS = { id: id, code: code }; $('scode').value = ''; show(d); } else er.textContent = (d && d.error) || 'Could not sign in.';
+  });
+});
+document.addEventListener('click', function (e) { var g = e.target.closest && e.target.closest('[data-go]'); if (g) tab(g.dataset.go); var t = e.target.closest && e.target.closest('#tabs .tab'); if (t) tab(t.dataset.t); });
+$('out').addEventListener('click', function () { CREDS = null; S = null; $('app').hidden = true; $('login').hidden = false; $('out').hidden = true; });
+</script>
+</body></html>
