@@ -5,7 +5,8 @@ const at = (text) => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\
 module.exports = {
   WAT_MS, at,
   EX_LATE_MINUTES: 15, EX_DEFAULT_WINDOW_HOURS: 24, EX_MAX_STRIKES: 3, EX_GRACE_SECONDS: 45, EX_DEFAULT_PASS: 50,
-  EX_MAX_QUESTIONS: 300, EX_OPEN_LEVELS: ['rabiahibtidaiyah'], EX_OPEN_UNTIL: '2026-12-23T00:00',
+  EX_MAX_QUESTIONS: 300, EX_OPEN_UNTIL_TEXT: '22 December 2026', EX_MAX_WRITTEN_CHARS: 3000, EX_DEVICE_IDLE_SECONDS: 120, EX_BLOCK_OVERDUE: true, EX_RESIT_MAX_CHARS: 300,
+  EX_REMARK: { A: 'Excellent', B: 'Very good', C: 'Good', D: 'Fair', E: 'Weak', F: 'Fail' }, EX_OPEN_LEVELS: ['rabiahibtidaiyah'], EX_OPEN_UNTIL: '2026-12-23T00:00',
   EX_HARD_STOP: '2026-12-22T23:59', EX_EXAMS_FROM: '2026-12-01',
   EX_WEIGHTS: { CA1: 20, CA2: 20, Exam: 60 },
   LOCKOUT_TRIES: 5, LOCKOUT_SECONDS: 900,

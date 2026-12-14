@@ -2,11 +2,13 @@
 // Vercel function: POST /api/exam. Same request shape as the Apps Script web app: { action: 'examt', op, id, code, ... }.
 // Stage 2b: teacher sign-in and the exam list only (read-only). Everything else answers "not on the new backend yet", so nothing can be changed here.
 const { getDb } = require('./_lib/db');
-const { teacherAuth } = require('./_lib/auth');
+const { teacherAuth, studentAuth } = require('./_lib/auth');
 const T = require('./_lib/teacher');
 const O = require('./_lib/teacher_ops');
+const S = require('./_lib/student_ops');
 
 // Write actions stay off until EXAM_API_WRITES=1 is set in Vercel. Until the day an exam is switched over, the sheet is the master copy.
+const STUDENT_WRITE = { start: 1, save: 1, submit: 1, flag: 1, snap: 1, resit: 1 };
 const READ_OPS = { exam: 1, detail: 1, sitting: 1 }, WRITE_OPS = { save: 1, state: 1, delete: 1, mark: 1, oral: 1 };
 
 async function handle(body, deps) {
@@ -21,6 +23,21 @@ async function handle(body, deps) {
       if (op === 'list') return await T.list(db, a.me);
       if (READ_OPS[op]) return await O[op](db, a.me, body);
       if (WRITE_OPS[op]) return writesOn ? await O[op](db, a.me, body) : { ok: false, error: 'Changes are switched off on the new backend.' };
+    } catch (e) { if (e && e.user) return { ok: false, error: e.message }; throw e; }
+    return { ok: false, error: 'This action is not on the new backend yet.' };
+  }
+  if (body.action === 'exams') {
+    const a = await studentAuth(db, body.id, body.code, pepper);
+    if (a.error) return { ok: false, error: a.error };
+    if (S.classLocked(a.st)) return S.feeLockRefuse();
+    const op = String(body.op || 'list'), writesOn = deps.writes !== undefined ? deps.writes : process.env.EXAM_API_WRITES === '1';
+    try {
+      if (op === 'list') return await S.list(db, a.st, writesOn);
+      if (op === 'result') return await S.result(db, a.st, body, writesOn);
+      if (STUDENT_WRITE[op]) {
+        if (!writesOn) return { ok: false, error: 'Changes are switched off on the new backend.' };
+        return await (op === 'start' ? S.start(db, a.st, body) : op === 'save' || op === 'submit' ? S.save(db, a.st, body, op === 'submit') : S[op](db, a.st, body));
+      }
     } catch (e) { if (e && e.user) return { ok: false, error: e.message }; throw e; }
     return { ok: false, error: 'This action is not on the new backend yet.' };
   }
