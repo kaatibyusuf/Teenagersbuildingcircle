@@ -750,7 +750,7 @@ function ex_tState_(me, p) {
   if (to === 'Live') {
     if (cur === 'Published') ex_fail_('Results are already published.');
     if (!qs.length && tot.oral === 0) ex_fail_('Add questions or oral marks first.');
-    if (cur === 'Draft' && now >= ex_start_(e)) ex_fail_('The start time has already passed. Change the start time to a future time first.');
+    if (cur === 'Draft' && now >= ex_start_(e) && !(/*MAKELIVE_OPEN*/ EX_OPEN_LEVELS.length && now < ex_epoch_(EX_OPEN_UNTIL) && String(e.Level || '').split(/[,;|]/).some(function (l) { return EX_OPEN_LEVELS.indexOf(ex_levelKey_(l)) >= 0; }))) ex_fail_('The start time has already passed. Change the start time to a future time first.');
     put_(t, e._row, 'State', 'Live', true);
   } else if (to === 'Draft') {
     if (ex_table_('ExamSittings').rows.some(function (r) { return key_(r.ExamID) === key_(e.ExamID); })) ex_fail_('Students have already started this exam, so it cannot go back to draft.');
