@@ -156,6 +156,8 @@
 .page-pmock .pm-chk input{width:16px!important;height:16px!important;margin-top:2px!important}
 .page-pmock .pm-btn{padding:0 18px!important;min-height:46px;font:600 15px var(--h-f)!important;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
 .page-pmock .pm-wa{padding:0 16px!important;min-height:44px;font-size:14.5px!important}
+.page-pmock .pm-consent{display:flex;gap:10px;align-items:flex-start;margin:0 0 16px;font-size:14px;line-height:1.5;color:#35506A;cursor:pointer}
+.page-pmock .pm-consent input{margin-top:3px;width:18px;height:18px;flex:none}
 .page-pmock .pm-fine{margin:12px 0 0;color:#6b7a86;font-size:12.5px;line-height:1.5}
 .page-pmock .pm-wal{font-size:13.5px!important;margin:14px 0 0!important}
 .page-pmock .pm-cd{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important}
@@ -276,11 +278,12 @@
     <p class="pm-lede">Free. No password. Use the same phone number and email to come back every weekend.</p>
     <div class="pm-seg" role="tablist"><button type="button" id="tabReg" class="on">Register</button><button type="button" id="tabIn">Sign in</button></div>
     <form id="pmReg" class="pm-form" novalidate>
-      <div class="pm-f"><label for="rName">Full name</label><input id="rName" autocomplete="name" placeholder="First name and surname" maxlength="60"></div>
+      <div class="pm-f"><label for="rName">Full name</label><input id="rName" autocomplete="name" placeholder="First name and surname" maxlength="60" required></div>
       <div class="pm-f"><label for="rPhone">Phone number</label><input id="rPhone" type="tel" autocomplete="tel" placeholder="0803 123 4567" maxlength="24"></div>
       <div class="pm-f"><label for="rEmail">Email address</label><input id="rEmail" type="email" autocomplete="email" placeholder="you@example.com" maxlength="120"></div>
       <div class="pm-hp" aria-hidden="true"><label>Website <input id="rWeb" tabindex="-1" autocomplete="off"></label></div>
-      <label class="pm-chk"><input type="checkbox" id="rShow" checked> <span>Show my first name and surname initial on the leaderboard</span></label>
+      <p class="pm-note">Use your real full name, phone number and email. Nobody can sit the mock anonymously.</p>
+      <label class="pm-consent"><input type="checkbox" id="rConsent"> <span>I agree that my full name and score may be shown on the leaderboard and on the Himaayah Schools website if I am in the weekly top ten. My phone number and email are never shown publicly.</span></label>
       <button class="pm-btn" id="pmRegGo" type="submit">Continue</button>
     </form>
     <form id="pmIn" class="pm-form" novalidate hidden>
@@ -471,7 +474,7 @@
   }
   $('pmReg').addEventListener('submit', (e) => {
     e.preventDefault();
-    enter({ op: 'register', name: $('rName').value, phone: $('rPhone').value, email: $('rEmail').value, show: $('rShow').checked, website: $('rWeb').value, token: '' }, $('pmRegGo'), 'Continue');
+    enter({ op: 'register', name: $('rName').value, phone: $('rPhone').value, email: $('rEmail').value, website: $('rWeb').value, consent: $('rConsent').checked, token: '' }, $('pmRegGo'), 'Continue');
   });
   $('pmIn').addEventListener('submit', (e) => { e.preventDefault(); enter({ op: 'signin', phone: $('sPhone').value, email: $('sEmail').value, token: '' }, $('pmInGo'), 'Sign in'); });
   document.addEventListener('click', (e) => { if (e.target.closest('[data-out]')) signOut(); });

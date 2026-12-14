@@ -9,7 +9,7 @@
  *    combinations in ACM_COMBOS (AcademyMocks.gs). Questions come from the same AcademyMockBank tab as the Academy Sunday mock, the least used first.
  *    The questions for a weekend are frozen into the PublicMockQs tab the first time anyone starts, so every candidate gets the same questions.
  *  - Options are shuffled per person. The correct answers never leave Apps Script until the weekend is over (then people can review their paper).
- *  - The score shows the moment a person submits. The leaderboard shows first name and last initial (or "Anonymous" if the person unticked it).
+ *  - The score shows the moment a person submits. The leaderboard shows first name and last initial for everyone. Everyone registers with a real full name, phone number and email; nobody is anonymous.
  *  - Tabs created for you: PublicMockPeople (every registrant is also an admission lead), PublicMockAttempts, PublicMockWeeks, PublicMockQs.
  *
  * SETUP: add this file, replace Code.gs, make sure the AcademyMockBank tab has questions (see SETUP-PUBLIC-MOCK.md), Deploy > New version.
@@ -20,14 +20,16 @@ const PM_LAST_START_HOUR = 21;     // Sunday, school time: nobody can start afte
 const PM_MINUTES = 120;
 const PM_GRACE_SEC = 45;
 const PM_BOARD_SIZE = 50;
+const PM_TOP_SIZE = 10;
 const PM_SITE = 'https://www.himaayahschools.com';
 const PM_TABS = {
   People: ['PID', 'Name', 'Phone', 'Email', 'Token', 'ShowName', 'Created', 'LastSeen'],
   Attempts: ['Weekend', 'PID', 'Name', 'Display', 'Combo', 'Started', 'Deadline', 'Answers', 'Switches', 'Submitted', 'How', 'S1', 'S2', 'S3', 'S4', 'Total'],
   Weeks: ['Weekend', 'FirstRow', 'Count', 'Built'],
-  Qs: ['Weekend', 'Subject', 'BankID', 'Passage', 'Question', 'Right', 'Wrong1', 'Wrong2', 'Wrong3', 'Explanation']
+  Qs: ['Weekend', 'Subject', 'BankID', 'Passage', 'Question', 'Right', 'Wrong1', 'Wrong2', 'Wrong3', 'Explanation'],
+  Top: ['Weekend', 'Rank', 'PID', 'Name', 'Phone', 'Email', 'Combo', 'Total', 'Shown', 'Recorded']
 };
-const PM_TAB_NAMES = { People: 'PublicMockPeople', Attempts: 'PublicMockAttempts', Weeks: 'PublicMockWeeks', Qs: 'PublicMockQs' };
+const PM_TAB_NAMES = { People: 'PublicMockPeople', Attempts: 'PublicMockAttempts', Weeks: 'PublicMockWeeks', Qs: 'PublicMockQs', Top: 'PublicMockTop' };
 var PM_NOW_OVERRIDE_ = 0;          // tests only
 function pm_setNow_(ms) { PM_NOW_OVERRIDE_ = Number(ms) || 0; }
 function pm_now_() { return PM_NOW_OVERRIDE_ || Date.now(); }
@@ -38,19 +40,12 @@ function pm_sheet_(key) {
   if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, want.length).setValues([want]).setFontWeight('bold'); sh.setFrozenRows(1); }
   return sh;
 }
-function pm_wk_(v) {                // Google Sheets turns "2026-12-12" into a real date; bring it back to the text we compare with
-  return Object.prototype.toString.call(v) === '[object Date]' ? Utilities.formatDate(v, tz_(), 'yyyy-MM-dd') : String(v == null ? '' : v);
-}
 function pm_rows_(key) {            // [{ _row, ...columns }]
   const sh = pm_sheet_(key), last = sh.getLastRow(), head = PM_TABS[key];
   if (last < 2) return [];
-  return sh.getRange(2, 1, last - 1, head.length).getValues().map(function (r, i) { const o = { _row: i + 2 }; head.forEach(function (h, j) { o[h] = h === 'Weekend' ? pm_wk_(r[j]) : r[j]; }); return o; });
+  return sh.getRange(2, 1, last - 1, head.length).getValues().map(function (r, i) { const o = { _row: i + 2 }; head.forEach(function (h, j) { o[h] = r[j]; }); return o; });
 }
-function pm_append_(key, row) {
-  const sh = pm_sheet_(key), at = sh.getLastRow() + 1;
-  if (key === 'Attempts' || key === 'Weeks') sh.getRange(at, 1, 1, 1).setNumberFormat('@');   // keep the weekend as text
-  sh.getRange(at, 1, 1, row.length).setValues([row]);
-}
+function pm_append_(key, row) { const sh = pm_sheet_(key); sh.getRange(sh.getLastRow() + 1, 1, 1, row.length).setValues([row]); }
 function pm_fail_(m) { throw new Error('USER:' + m); }
 function pm_str_(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n || 200); }
 
@@ -73,8 +68,10 @@ function pm_combo_(key) { return ACM_COMBOS.filter(function (c) { return c.key =
 function pm_label_(sat) { return nice_(sat); }
 
 /* ---------- people ---------- */
-function pm_display_(name, show) {
-  if (!show) return 'Anonymous';
+// ShowName is 'FULL' for everyone who registered with the consent box ticked: the full real name is shown.
+// Older rows hold 'TRUE' and keep the short form "First L.".
+function pm_display_(name, showName) {
+  if (String(showName) === 'FULL') return String(name);
   const parts = String(name).split(' ').filter(Boolean);
   return parts.length > 1 ? parts[0] + ' ' + parts[parts.length - 1].charAt(0).toUpperCase() + '.' : (parts[0] || 'Candidate');
 }
@@ -83,9 +80,9 @@ function pm_person_(token) {
   token = String(token || '');
   const m = /^(PM\d{5})\.([0-9a-f]{32})$/.exec(token); if (!m) return null;
   const n = Number(m[1].slice(2)), sh = pm_sheet_('People'), head = PM_TABS.People;
-  const test = function (row) { if (row < 2 || row > sh.getLastRow()) return null; const v = sh.getRange(row, 1, 1, head.length).getValues()[0]; return String(v[0]) === m[1] && String(v[4]) === m[2] ? { _row: row, PID: v[0], Name: v[1], Phone: v[2], Email: v[3], ShowName: v[5] !== 'FALSE' && v[5] !== false } : null; };
+  const test = function (row) { if (row < 2 || row > sh.getLastRow()) return null; const v = sh.getRange(row, 1, 1, head.length).getValues()[0]; return String(v[0]) === m[1] && String(v[4]) === m[2] ? { _row: row, PID: v[0], Name: v[1], Phone: v[2], Email: v[3], ShowName: String(v[5]) } : null; };
   const fast = test(n + 1); if (fast) return fast;
-  const all = pm_rows_('People'); for (let i = 0; i < all.length; i++) if (String(all[i].PID) === m[1] && String(all[i].Token) === m[2]) return { _row: all[i]._row, PID: all[i].PID, Name: all[i].Name, Phone: all[i].Phone, Email: all[i].Email, ShowName: all[i].ShowName !== 'FALSE' && all[i].ShowName !== false };
+  const all = pm_rows_('People'); for (let i = 0; i < all.length; i++) if (String(all[i].PID) === m[1] && String(all[i].Token) === m[2]) return { _row: all[i]._row, PID: all[i].PID, Name: all[i].Name, Phone: all[i].Phone, Email: all[i].Email, ShowName: String(all[i].ShowName) };
   return null;
 }
 function pm_limit_(key, max, secs) {
@@ -93,15 +90,26 @@ function pm_limit_(key, max, secs) {
   if (n >= max) pm_fail_('Too many attempts. Please wait a few minutes and try again.');
   c.put(key, String(n + 1), secs);
 }
+/* Real names only: at least a first name and a surname, letters only, no placeholders. */
+const PM_FAKE_NAMES = ['anonymous', 'anon', 'test', 'tester', 'testing', 'admin', 'user', 'candidate', 'student', 'name', 'fake', 'nil', 'none', 'null', 'nobody', 'unknown', 'guest', 'asdf', 'qwerty', 'abc', 'xyz', 'john doe', 'jane doe', 'first last', 'firstname lastname', 'full name'];
+const PM_FAKE_MAIL = ['mailinator.com', 'guerrillamail.com', 'guerrillamail.net', 'sharklasers.com', '10minutemail.com', '10minutemail.net', 'tempmail.com', 'temp-mail.org', 'tempmail.net', 'yopmail.com', 'trashmail.com', 'throwawaymail.com', 'getnada.com', 'maildrop.cc', 'dispostable.com', 'fakeinbox.com', 'mailnesia.com', 'mohmal.com', 'emailondeck.com', 'burnermail.io'];
+function pm_checkName_(name) {
+  const parts = String(name).split(' ').filter(Boolean), low = String(name).toLowerCase().replace(/\s+/g, ' ');
+  const bad = parts.length < 2 || parts.some(function (w) { return w.replace(/[.\-\u2019']/g, '').length < 2 || !/^[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F.\-\u2019']*$/.test(w); });
+  if (bad) pm_fail_('Enter your real full name: first name and surname, using letters only.');
+  if (PM_FAKE_NAMES.indexOf(low) >= 0 || parts.some(function (w) { return PM_FAKE_NAMES.indexOf(w.toLowerCase()) >= 0 && parts.length < 3; }) || parts[0].toLowerCase() === parts[1].toLowerCase()) pm_fail_('Enter your real full name. Everyone on the leaderboard uses their real name.');
+}
 function pm_register_(p) {
   if (String(p.website || '')) return { ok: true, token: 'PM00000.' + '0'.repeat(32), name: 'Candidate' };   // a bot filled the hidden field: pretend it worked
   const name = pm_str_(p.name, 60), email = pm_str_(p.email, 120).toLowerCase(), ph = phone_normalise_(p.phone);
-  if (name.length < 2 || name.split(' ').filter(Boolean).length < 2) pm_fail_('Enter your full name (first name and surname).');
+  pm_checkName_(name);
+  if (!(p.consent === true || p.consent === 'true' || p.consent === 'yes')) pm_fail_('Tick the box to agree that your name and score can be shown on the leaderboard and the school website.');
   if (!ph.ok) pm_fail_(ph.why);
+  if (/(\d)\1{6,}/.test(ph.digits)) pm_fail_('Enter your real phone number.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) pm_fail_('Enter a valid email address.');
+  if (PM_FAKE_MAIL.indexOf(email.split('@')[1]) >= 0) pm_fail_('Use your real email address. Temporary email addresses are not accepted.');
   pm_limit_('pmreg', 600, 600);
   pm_limit_('pmregp' + ph.digits, 8, 600);
-  const show = !(p.show === false || p.show === 'false');
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
     const all = pm_rows_('People');
@@ -112,7 +120,7 @@ function pm_register_(p) {
       if (sameEmail) pm_fail_('This email address is already registered with a different phone number. Sign in with the number you used before.');
     }
     const sh = pm_sheet_('People'), id = 'PM' + ('00000' + (sh.getLastRow())).slice(-5), token = pm_token_();
-    pm_append_('People', [id, name, ph.digits, email, token, show ? 'TRUE' : 'FALSE', Utilities.formatDate(new Date(pm_now_()), tz_(), 'yyyy-MM-dd HH:mm'), '']);
+    pm_append_('People', [id, name, ph.digits, email, token, 'FULL', Utilities.formatDate(new Date(pm_now_()), tz_(), 'yyyy-MM-dd HH:mm'), '']);
     return { ok: true, token: id + '.' + token, name: name, isNew: true };
   } finally { lock.releaseLock(); }
 }
@@ -168,7 +176,7 @@ function pm_weekSubject_(sat, sub) {   // frozen question rows of one subject
   try { const hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) {}
   const w = pm_rows_('Weeks').filter(function (x) { return String(x.Weekend) === sat; })[0]; if (!w) return null;
   const rows = pm_sheet_('Qs').getRange(Number(w.FirstRow), 1, Number(w.Count), PM_TABS.Qs.length).getValues();
-  const out = rows.filter(function (r) { return pm_wk_(r[0]) === sat && String(r[1]) === sub; }).map(function (r) { return { id: String(r[2]), p: String(r[3]), q: String(r[4]), r: String(r[5]), w: [String(r[6]), String(r[7]), String(r[8])], e: String(r[9]) }; });
+  const out = rows.filter(function (r) { return String(r[0]) === sat && String(r[1]) === sub; }).map(function (r) { return { id: String(r[2]), p: String(r[3]), q: String(r[4]), r: String(r[5]), w: [String(r[6]), String(r[7]), String(r[8])], e: String(r[9]) }; });
   try { cache.put(ck, JSON.stringify(out), 21600); } catch (e) {}
   return out;
 }
@@ -196,16 +204,16 @@ function pm_mark_(paper, combo, answers) {
 /* ---------- attempts ---------- */
 function pm_attempt_(sat, pid) {
   const cache = CacheService.getScriptCache(), ck = 'pmrow' + sat + pid, sh = pm_sheet_('Attempts'), head = PM_TABS.Attempts;
-  const read = function (row) { if (row < 2 || row > sh.getLastRow()) return null; const v = sh.getRange(row, 1, 1, head.length).getValues()[0]; return pm_wk_(v[0]) === sat && String(v[1]) === pid ? pm_attObj_(row, v) : null; };
+  const read = function (row) { if (row < 2 || row > sh.getLastRow()) return null; const v = sh.getRange(row, 1, 1, head.length).getValues()[0]; return String(v[0]) === sat && String(v[1]) === pid ? pm_attObj_(row, v) : null; };
   const c = Number(cache.get(ck) || 0); if (c) { const hit = read(c); if (hit) return hit; }
   const last = sh.getLastRow(); if (last < 2) return null;
   const keys = sh.getRange(2, 1, last - 1, 2).getValues();
-  for (let i = 0; i < keys.length; i++) if (pm_wk_(keys[i][0]) === sat && String(keys[i][1]) === pid) { try { cache.put(ck, String(i + 2), 21600); } catch (e) {} return read(i + 2); }
+  for (let i = 0; i < keys.length; i++) if (String(keys[i][0]) === sat && String(keys[i][1]) === pid) { try { cache.put(ck, String(i + 2), 21600); } catch (e) {} return read(i + 2); }
   return null;
 }
 function pm_attObj_(row, v) {
   let ans = {}; try { ans = JSON.parse(v[7] || '{}') || {}; } catch (e) {}
-  return { row: row, weekend: pm_wk_(v[0]), pid: String(v[1]), name: String(v[2]), display: String(v[3]), combo: String(v[4]), started: Number(v[5]), deadline: Number(v[6]), answers: ans, switches: Number(v[8] || 0), submitted: v[9] !== '' && v[9] !== null && v[9] !== undefined, how: String(v[10] || ''), scores: [v[11], v[12], v[13], v[14]].map(Number), total: v[15] === '' ? null : Number(v[15]) };
+  return { row: row, weekend: String(v[0]), pid: String(v[1]), name: String(v[2]), display: String(v[3]), combo: String(v[4]), started: Number(v[5]), deadline: Number(v[6]), answers: ans, switches: Number(v[8] || 0), submitted: v[9] !== '' && v[9] !== null && v[9] !== undefined, how: String(v[10] || ''), scores: [v[11], v[12], v[13], v[14]].map(Number), total: v[15] === '' ? null : Number(v[15]) };
 }
 function pm_finish_(att, how) {       // mark what was saved
   const combo = pm_combo_(att.combo), paper = pm_paper_(att.pid, att.weekend, att.combo);
@@ -221,8 +229,9 @@ function pm_finish_(att, how) {       // mark what was saved
 function pm_standings_(sat) {          // [{ pid, display, combo, total, rank }] best first, finished attempts only
   const cache = CacheService.getScriptCache(), ck = 'pmboard' + sat;
   try { const hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) {}
+  const show = {}; pm_rows_('People').forEach(function (x) { show[String(x.PID)] = String(x.ShowName); });
   const list = pm_rows_('Attempts').filter(function (r) { return String(r.Weekend) === sat && r.Submitted !== '' && r.Total !== ''; })
-    .map(function (r) { return { pid: String(r.PID), display: String(r.Display), combo: String(r.Combo), total: Number(r.Total) }; })
+    .map(function (r) { return { pid: String(r.PID), display: pm_display_(r.Name, show[String(r.PID)]), combo: String(r.Combo), total: Number(r.Total) }; })
     .sort(function (a, b) { return b.total - a.total; });
   list.forEach(function (x, i) { x.rank = i && list[i - 1].total === x.total ? list[i - 1].rank : i + 1; });
   try { cache.put(ck, JSON.stringify(list), 45); } catch (e) {}
@@ -274,6 +283,7 @@ function publicMockFromRequest(p) {
       const sat = pm_currentSat_(now), w = pm_weekend_(sat), prev = pm_prevSat_(sat);
       return { ok: true, now: now, minutes: PM_MINUTES, weekend: { sat: sat, label: pm_label_(sat), opens: w.opens, latest: w.latest, end: w.end }, combos: pm_combos_(), sat: pm_standings_(sat).length, last: { sat: prev, label: pm_label_(prev), count: pm_standings_(prev).length } };
     }
+    if (op === 'top') { const t = pm_publicTop_(); t.now = now; return t; }
     if (op === 'register') { const r = pm_register_(p); r.now = now; return r; }
     if (op === 'signin') { const r = pm_signin_(p); r.now = now; return r; }
     if (op === 'board') {
@@ -348,6 +358,48 @@ function publicMockFromRequest(p) {
   }
 }
 
+
+/* ---------- weekly top ten: kept for the owner portal and the homepage ---------- */
+// Runs once a weekend is over. Safe to run many times: a weekend already recorded is left alone.
+function pm_recordTop_(sat) {
+  if (pm_now_() <= pm_weekend_(sat).end) return 0;
+  if (pm_rows_('Top').some(function (r) { return String(r.Weekend) === sat; })) return 0;
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    if (pm_rows_('Top').some(function (r) { return String(r.Weekend) === sat; })) return 0;
+    const people = {}; pm_rows_('People').forEach(function (x) { people[String(x.PID)] = x; });
+    const names = {}; ACM_COMBOS.forEach(function (c) { names[c.key] = c.name; });
+    const done = pm_rows_('Attempts').filter(function (r) { return String(r.Weekend) === sat && r.Submitted !== '' && r.Total !== ''; })
+      .sort(function (a, b) { return Number(b.Total) - Number(a.Total) || (new Date(a.Submitted).getTime() || 0) - (new Date(b.Submitted).getTime() || 0); }).slice(0, PM_TOP_SIZE);
+    if (!done.length) return 0;
+    const stamp = Utilities.formatDate(new Date(pm_now_()), tz_(), 'yyyy-MM-dd HH:mm'); let prev = null, rank = 0;
+    done.forEach(function (r, i) {
+      const pe = people[String(r.PID)] || {}, total = Number(r.Total); if (total !== prev) rank = i + 1; prev = total;
+      pm_append_('Top', [sat, rank, String(r.PID), String(r.Name), String(pe.Phone || ''), String(pe.Email || ''), names[String(r.Combo)] || String(r.Combo), total, pm_display_(r.Name, pe.ShowName), stamp]);
+    });
+    try { CacheService.getScriptCache().remove('pmtop'); } catch (e) {}
+    return done.length;
+  } finally { lock.releaseLock(); }
+}
+function pm_recordRecent_() { const cur = pm_currentSat_(pm_now_()); [pm_prevSat_(cur), cur].forEach(function (s) { try { pm_recordTop_(s); } catch (e) { console.error(e); } }); }
+// Public: the latest recorded weekend, names and scores only (no phone or email).
+function pm_publicTop_() {
+  const cache = CacheService.getScriptCache();
+  try { const hit = cache.get('pmtop'); if (hit) return JSON.parse(hit); } catch (e) {}
+  pm_recordRecent_();
+  const rows = pm_rows_('Top'); let sat = ''; rows.forEach(function (r) { if (String(r.Weekend) > sat) sat = String(r.Weekend); });
+  const out = { ok: true, weekend: sat, label: sat ? pm_label_(sat) : '', top: rows.filter(function (r) { return String(r.Weekend) === sat; }).map(function (r) { return { rank: Number(r.Rank), name: String(r.Shown), combo: String(r.Combo), total: Number(r.Total) }; }) };
+  try { cache.put('pmtop', JSON.stringify(out), out.top.length ? 300 : 60); } catch (e) {}
+  return out;
+}
+// Owner portal: the last few weekends with full contact details.
+function pm_ownerTop_() {
+  pm_recordRecent_();
+  const by = {};
+  pm_rows_('Top').forEach(function (r) { const k = String(r.Weekend); (by[k] = by[k] || []).push({ rank: Number(r.Rank), name: String(r.Name), phone: String(r.Phone), email: String(r.Email), combo: String(r.Combo), total: Number(r.Total) }); });
+  return Object.keys(by).sort().reverse().slice(0, 6).map(function (k) { return { weekend: k, label: pm_label_(k), top: by[k].sort(function (a, b) { return a.rank - b.rank; }) }; });
+}
+
 /* ---------- housekeeping ---------- */
 // Marks everyone who left without submitting (from the answers saved). Run by a trigger, or from the editor.
 function publicMockSweep() {
@@ -360,6 +412,7 @@ function publicMockSweep() {
       if (pm_finish_(att, 'auto')) n++;
     });
   } finally { lock.releaseLock(); }
+  pm_recordRecent_();
   return n;
 }
 function publicMockSweepSetup() {

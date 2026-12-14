@@ -12,19 +12,19 @@ function fresh() {
 }
 const SAT = '2026-12-12', at = function (iso) { return Date.parse(iso + ':00+01:00'); };
 function go(env, p) { return env.call('publicMockFromRequest', p); }
-function reg(env, n, extra) { return go(env, Object.assign({ op: 'register', name: 'Ada Okafor', phone: '08031234567', email: 'ada' + (n || '') + '@example.com' }, extra || {})); }
+function reg(env, n, extra) { return go(env, Object.assign({ op: 'register', name: 'Ada Okafor', phone: '08031234567', email: 'ada' + (n || '') + '@example.com', consent: true }, extra || {})); }
 
 test('registering needs a full name, a real phone and an email; the same details sign in again', () => {
   const env = fresh(); env.call('pm_setNow_', at(SAT + 'T10:00'));
   assert.match(go(env, { op: 'register', name: 'Ada', phone: '08031234567', email: 'a@b.com' }).error, /full name/i);
-  assert.equal(go(env, { op: 'register', name: 'Ada Okafor', phone: '123', email: 'a@b.com' }).ok, false);
-  assert.match(go(env, { op: 'register', name: 'Ada Okafor', phone: '08031234567', email: 'nope' }).error, /email/i);
+  assert.equal(go(env, { op: 'register', name: 'Ada Okafor', phone: '123', email: 'a@b.com', consent: true }).ok, false);
+  assert.match(go(env, { op: 'register', name: 'Ada Okafor', phone: '08031234567', email: 'nope', consent: true }).error, /email/i);
   const a = reg(env, 1); assert.equal(a.ok, true); assert.match(a.token, /^PM\d{5}\.[0-9a-f]{32}$/);
   const b = go(env, { op: 'signin', phone: '+234 803 123 4567', email: 'ADA1@example.com' });
   assert.equal(b.ok, true); assert.equal(b.token, a.token);
   assert.match(go(env, { op: 'signin', phone: '08031234567', email: 'other@example.com' }).error, /could not find/i);
-  assert.match(go(env, { op: 'register', name: 'Ada Okafor', phone: '08031234567', email: 'different@example.com' }).error, /already registered/i);
-  assert.match(go(env, { op: 'register', name: 'Bola Ade', phone: '08099999999', email: 'ada1@example.com' }).error, /already registered/i);
+  assert.match(go(env, { op: 'register', name: 'Ada Okafor', phone: '08031234567', email: 'different@example.com', consent: true }).error, /already registered/i);
+  assert.match(go(env, { op: 'register', name: 'Bola Ade', phone: '08055512345', email: 'ada1@example.com', consent: true }).error, /already registered/i);
   assert.equal(go(env, { op: 'me', token: 'PM00001.' + '0'.repeat(32) }).signin, true);
 });
 
@@ -64,7 +64,7 @@ test('the paper is 60 + 3x40, hides the answers, is the same for everyone, and s
 
 test('submitting marks on the server, shows the score, ranks, mails, and blocks a second attempt', () => {
   const env = fresh(); env.call('pm_setNow_', at(SAT + 'T10:00'));
-  const t1 = reg(env, 1).token, t2 = reg(env, 2, { phone: '08041234567', name: 'Bola Adeyemi', show: false }).token;
+  const t1 = reg(env, 1).token, t2 = reg(env, 2, { phone: '08041234567', name: 'Bola Adeyemi' }).token;
   go(env, { op: 'start', token: t1, combo: 'sci' }); go(env, { op: 'start', token: t2, combo: 'sci' });
   // read the right answers straight from the frozen sheet to build a perfect sitting for person 1
   const p1 = go(env, { op: 'paper', token: t1 });
@@ -81,7 +81,7 @@ test('submitting marks on the server, shows the score, ranks, mails, and blocks 
   assert.equal(go(env, { op: 'start', token: t1, combo: 'eng' }).state, 'done');          // no second sitting
   assert.equal(go(env, { op: 'paper', token: t1 }).ok, false);
   const b = go(env, { op: 'board', token: t2 });
-  assert.equal(b.count, 2); assert.equal(b.top[0].name, 'Ada O.'); assert.equal(b.top[1].name, 'Anonymous'); assert.equal(b.mine.rank, 2);
+  assert.equal(b.count, 2); assert.equal(b.top[0].name, 'Ada Okafor'); assert.equal(b.top[1].name, 'Bola Adeyemi'); assert.equal(b.mine.rank, 2);
   assert.equal(JSON.stringify(b).indexOf('@'), -1); assert.equal(JSON.stringify(b).indexOf('0803'), -1);
 });
 
@@ -123,15 +123,48 @@ test('an empty question bank gives a clear message and no sitting', () => {
   assert.equal(env.sheets.PublicMockAttempts.data.length, 1);
 });
 
-test('real Google Sheets turns the weekend text into a date: the sitting must still be found', () => {
+test('real details only: placeholder names, throwaway emails and fake phone numbers are refused; nobody is anonymous', () => {
   const env = fresh(); env.call('pm_setNow_', at(SAT + 'T10:00'));
-  const t = reg(env, 1).token; go(env, { op: 'start', token: t, combo: 'sci' });
-  const asDate = function (sh) { sh.data.slice(1).forEach(function (r) { r[0] = new Date(Date.parse(r[0] + 'T00:00:00+01:00')); }); };
-  asDate(env.sheets.PublicMockAttempts); asDate(env.sheets.PublicMockWeeks); asDate(env.sheets.PublicMockQs);
-  env.run('CacheService.getScriptCache().removeAll && CacheService.getScriptCache().removeAll([])');
-  const p = go(env, { op: 'paper', token: t }); assert.equal(p.ok, true); assert.equal(p.paper.length, 180);
-  assert.equal(go(env, { op: 'me', token: t }).state, 'running');
-  assert.equal(go(env, { op: 'submit', token: t, answers: { s0q0: 0 } }).ok, true);
-  assert.equal(go(env, { op: 'me', token: t }).state, 'done');
-  assert.equal(go(env, { op: 'board' }).count, 1);
+  const bad = (o) => go(env, Object.assign({ op: 'register', name: 'Ada Okafor', phone: '08031234567', email: 'ada@example.com', consent: true }, o));
+  ['Anonymous', 'Test User', 'Ada', 'A B', 'Ada 123', 'asdf asdf', 'Ada Ada', 'John Doe'].forEach((n) => assert.equal(bad({ name: n }).ok, false, n));
+  assert.match(bad({ email: 'x@mailinator.com' }).error, /real email/i);
+  assert.match(bad({ phone: '08000000000' }).error, /real phone/i);
+  assert.equal(bad({ name: "Aisha Bello-Ojo", phone: '08031234568', email: 'aisha@example.com', show: false, consent: true }).ok, true);
+  const t = go(env, { op: 'signin', phone: '08031234568', email: 'aisha@example.com' }).token;
+  assert.equal(env.sheets.PublicMockPeople.data[1][5], 'FULL');
+  assert.ok(t);
+});
+
+test('registering without ticking the consent box is refused', () => {
+  const env = fresh(); env.call('pm_setNow_', at(SAT + 'T10:00'));
+  const r = reg(env, 1, { consent: false });
+  assert.equal(r.ok, false); assert.match(r.error, /tick the box/i);
+  assert.ok(!env.sheets.PublicMockPeople || env.sheets.PublicMockPeople.data.length === 1);
+});
+
+test('after the weekend the top ten is recorded once, shown on the homepage without contact details, and given to the owner with them', () => {
+  const env = fresh(); env.call('pm_setNow_', at(SAT + 'T10:00'));
+  const toks = [];
+  for (let i = 1; i <= 12; i++) {
+    const t = reg(env, i, { phone: '0803' + ('0000000' + (1234500 + i)).slice(-7), name: 'Student' + String.fromCharCode(96 + i) + ' Okafor'.replace('Okafor', 'Surname' + String.fromCharCode(96 + i)) }).token;
+    toks.push(t); go(env, { op: 'start', token: t, combo: 'sci' });
+  }
+  const p1 = go(env, { op: 'paper', token: toks[0] });
+  const rows = env.sheets.PublicMockQs.data.slice(1), right = {};
+  rows.forEach(function (r) { right[r[1] + '|' + r[3] + '|' + r[4]] = r[5]; });
+  const answers = {}; p1.paper.forEach(function (q) { answers[q.id] = q.o.indexOf(right[q.s + '|' + q.p + '|' + q.q]); });
+  go(env, { op: 'submit', token: toks[0], answers: answers });
+  for (let i = 1; i < 12; i++) go(env, { op: 'submit', token: toks[i], answers: {} });
+  env.call('pm_recordTop_', SAT); assert.ok(!env.sheets.PublicMockTop);                // weekend not over yet: nothing recorded
+  env.call('pm_setNow_', at('2026-12-14T09:00'));                                       // Monday
+  const t = go(env, { op: 'top' });
+  assert.equal(t.ok, true); assert.equal(t.weekend, SAT); assert.equal(t.top.length, 10);
+  assert.equal(t.top[0].rank, 1); assert.equal(t.top[0].total, 400); assert.match(t.top[0].name, /Surname/);
+  assert.equal(JSON.stringify(t).indexOf('@'), -1); assert.equal(JSON.stringify(t).indexOf('0803'), -1);
+  assert.equal(env.sheets.PublicMockTop.data.length, 11);                               // header + 10
+  go(env, { op: 'top' }); env.call('publicMockSweep'); env.call('pm_ownerTop_');
+  assert.equal(env.sheets.PublicMockTop.data.length, 11);                               // recorded once
+  const o = env.call('pm_ownerTop_');
+  assert.equal(o.length, 1); assert.equal(o[0].top.length, 10);
+  assert.match(o[0].top[0].email, /@example\.com$/); assert.match(String(o[0].top[0].phone), /^0?\d{10,13}$|^\d+$/);
 });

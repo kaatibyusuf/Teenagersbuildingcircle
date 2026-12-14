@@ -65,6 +65,7 @@ function ownerFromRequest(p) {
     try { out.students = dean_students_(); } catch (e) { console.error(e); out.students = []; }
     try { out.salaries = sal_payload_(p); } catch (e) { console.error(e); out.salaries = null; }
     try { out.projection = typeof pj_payload_ === 'function' ? pj_payload_(out, out.salaries) : null; } catch (e) { console.error(e); out.projection = null; }
+    try { out.mockTop = typeof pm_ownerTop_ === 'function' ? pm_ownerTop_() : []; } catch (e) { console.error(e); out.mockTop = []; }
     return out;
   } catch (err) {
     console.error(err);
