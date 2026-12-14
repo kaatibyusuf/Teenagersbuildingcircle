@@ -619,7 +619,7 @@ function examtRequest(p) {
   }
 }
 
-function ex_tCanEdit_(me, e) { return tchAdmin_(me) || key_(e.CreatedBy) === key_(me.TeacherID); }
+function ex_tCanEdit_(me, e) { /*OWN_DRAFTS*/ const by = key_(e.CreatedBy); return tchAdmin_(me) || (by !== '' && (by === key_(me.TeacherID) || by === key_(me.Name))); }
 /* The students of an exam that this teacher may see: the exam's creator and admins see the whole level, others only their own students. */
 function ex_tStudents_(me, e) {
   const all = table_('Students').rows.filter(function (r) { return r.StudentID && key_(r.Active) !== 'FALSE' && matches_(e.Level, [key_(r.Level), key_(r.StudentID)]); });
