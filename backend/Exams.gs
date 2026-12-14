@@ -79,6 +79,23 @@ const EX_MAX_WRITTEN_CHARS = 3000;
 const EX_DT = "yyyy-MM-dd'T'HH:mm";
 const EX_DTS = "yyyy-MM-dd'T'HH:mm:ss";
 
+/* Run once from the Apps Script editor (Run > examOpenLiveNow). Makes every Draft exam of an open level Live straight away, whatever its start time.
+ * It skips exams that have no questions. Nothing else is touched. Safe to run again. */
+function examOpenLiveNow() {
+  const t = ex_table_('Exams'), notes = []; let made = 0;
+  t.rows.forEach(function (e) {
+    if (ex_state_(e) !== 'Draft') return;
+    const open = String(e.Level || '').split(/[,;|]/).some(function (l) { return EX_OPEN_LEVELS.indexOf(ex_levelKey_(l)) >= 0; });
+    if (!open) return;
+    const qs = ex_questions_(e.ExamID), tot = ex_totals_(e, qs);
+    if (!qs.length && tot.oral === 0) { notes.push(e.ExamID + ' (' + e.Title + '): skipped, it has no questions'); return; }
+    put_(t, e._row, 'State', 'Live', true); made++; notes.push(e.ExamID + ' (' + e.Title + '): now Live');
+  });
+  notes.unshift(made + ' exam(s) made live');
+  Logger.log(notes.join('\n'));
+  try { ss_().toast(notes[0], SCHOOL_NAME); } catch (err) {}
+  return { ok: true, made: made, notes: notes };
+}
 function examSetup() {
   Object.keys(EX_TABS).forEach(ex_table_);
   try { ss_().toast('The exam tabs are ready. Teachers create exams on exam-teacher.', SCHOOL_NAME); } catch (e) {}

@@ -20,7 +20,7 @@ const PM_LAST_START_HOUR = 21;     // Sunday, school time: nobody can start afte
 const PM_MINUTES = 120;
 const PM_GRACE_SEC = 45;
 const PM_BOARD_SIZE = 50;
-const PM_TOP_SIZE = 10;
+const PM_TOP_SIZE = 5;
 const PM_SITE = 'https://www.himaayahschools.com';
 const PM_TABS = {
   People: ['PID', 'Name', 'Phone', 'Email', 'Token', 'ShowName', 'Created', 'LastSeen'],
@@ -359,7 +359,7 @@ function publicMockFromRequest(p) {
 }
 
 
-/* ---------- weekly top ten: kept for the owner portal and the homepage ---------- */
+/* ---------- weekly top five: kept for the owner portal and the homepage ---------- */
 // Runs once a weekend is over. Safe to run many times: a weekend already recorded is left alone.
 function pm_recordTop_(sat) {
   if (pm_now_() <= pm_weekend_(sat).end) return 0;

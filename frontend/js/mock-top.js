@@ -1,4 +1,4 @@
-/* Homepage: last weekend's UTME mock top ten. Mounts into #pmTop and stays hidden until there is a result. */
+/* Homepage: last weekend's UTME mock top five. Mounts into #pmTop and stays hidden until there is a result. */
 (function () {
   var box = document.getElementById('pmTop'); if (!box) return;
   var API = 'https://script.google.com/macros/s/AKfycby0AsifBuB_Ad7g1SjDXCipaDU27-BrzYWf67muw5jeY_C0_0uz8AhQYYXdiNRQhvqX/exec';
@@ -10,7 +10,7 @@
       if (!d || !d.ok || !d.top || !d.top.length) return;
       var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
       box.className = 'pmt';
-      box.innerHTML = '<div class="h-wrap"><div class="pmt-in"><p class="pmt-eye">UTME weekend mock</p><h2>Top ten for ' + esc(d.label) + '</h2><p class="pmt-sub">Our best scores out of 400 from last weekend’s free mock. Sit the next one on Saturday and see where you land.</p><ol>' +
+      box.innerHTML = '<div class="h-wrap"><div class="pmt-in"><p class="pmt-eye">UTME weekend mock</p><h2>Top five for ' + esc(d.label) + '</h2><p class="pmt-sub">Our best scores out of 400 from last weekend’s free mock. Sit the next one on Saturday and see where you land.</p><ol>' +
         d.top.map(function (x) { return '<li><b class="r">' + esc(x.rank) + '</b><span class="n">' + esc(x.name) + '<small>' + esc(x.combo) + '</small></span><span class="t">' + esc(x.total) + ' <small>/ 400</small></span></li>'; }).join('') +
         '</ol><a class="pmt-b" href="utme-mock">Sit the next mock</a></div></div>';
       box.hidden = false;

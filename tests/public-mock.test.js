@@ -142,7 +142,7 @@ test('registering without ticking the consent box is refused', () => {
   assert.ok(!env.sheets.PublicMockPeople || env.sheets.PublicMockPeople.data.length === 1);
 });
 
-test('after the weekend the top ten is recorded once, shown on the homepage without contact details, and given to the owner with them', () => {
+test('after the weekend the top five is recorded once, shown on the homepage without contact details, and given to the owner with them', () => {
   const env = fresh(); env.call('pm_setNow_', at(SAT + 'T10:00'));
   const toks = [];
   for (let i = 1; i <= 12; i++) {
@@ -158,13 +158,13 @@ test('after the weekend the top ten is recorded once, shown on the homepage with
   env.call('pm_recordTop_', SAT); assert.ok(!env.sheets.PublicMockTop);                // weekend not over yet: nothing recorded
   env.call('pm_setNow_', at('2026-12-14T09:00'));                                       // Monday
   const t = go(env, { op: 'top' });
-  assert.equal(t.ok, true); assert.equal(t.weekend, SAT); assert.equal(t.top.length, 10);
+  assert.equal(t.ok, true); assert.equal(t.weekend, SAT); assert.equal(t.top.length, 5);
   assert.equal(t.top[0].rank, 1); assert.equal(t.top[0].total, 400); assert.match(t.top[0].name, /Surname/);
   assert.equal(JSON.stringify(t).indexOf('@'), -1); assert.equal(JSON.stringify(t).indexOf('0803'), -1);
-  assert.equal(env.sheets.PublicMockTop.data.length, 11);                               // header + 10
+  assert.equal(env.sheets.PublicMockTop.data.length, 6);                                // header + 5
   go(env, { op: 'top' }); env.call('publicMockSweep'); env.call('pm_ownerTop_');
-  assert.equal(env.sheets.PublicMockTop.data.length, 11);                               // recorded once
+  assert.equal(env.sheets.PublicMockTop.data.length, 6);                                // recorded once
   const o = env.call('pm_ownerTop_');
-  assert.equal(o.length, 1); assert.equal(o[0].top.length, 10);
+  assert.equal(o.length, 1); assert.equal(o[0].top.length, 5);
   assert.match(o[0].top[0].email, /@example\.com$/); assert.match(String(o[0].top[0].phone), /^0?\d{10,13}$|^\d+$/);
 });
