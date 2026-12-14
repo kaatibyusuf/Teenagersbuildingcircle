@@ -55,4 +55,4 @@ async function list(db, me) {
   return { ok: true, teacher: { name: me.Name, admin: tchAdmin(me) }, exams: out, levels: Object.keys(levels).sort(), now: K.fmt(now), terms: Object.keys(seen).sort().reverse(), term: K.schoolTerm(),
     weights: C.EX_WEIGHTS, examsFrom: C.EX_EXAMS_FROM, examsFromText: K.nice(C.EX_EXAMS_FROM), bands: C.BANDS };
 }
-module.exports = { list };
+module.exports = { list, canEdit, tchAdmin, tchOwns };

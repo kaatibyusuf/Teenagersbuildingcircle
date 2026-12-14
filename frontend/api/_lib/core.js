@@ -61,4 +61,12 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const nice = (day) => { const m = String(day).split('-'); return Number(m[2]) + ' ' + MONTHS[Number(m[1]) - 1] + ' ' + m[0]; };
 const fmt = (ms) => new Date(ms + C.WAT_MS).toISOString().slice(0, 16);          // "2026-12-01T09:00" in West Africa time
 const schoolTerm = () => { const T = C.SCHOOL_TERM; return { Name: T.Name, Session: T.Session, Hijri: T.Hijri, Key: T.Session + ' ' + T.Name, Label: T.Name + ' · ' + T.Session + ' · ' + T.Hijri, LabelAr: T.NameAr + ' · ' + T.SessionAr + ' · ' + T.HijriAr }; };
-module.exports = { key, num, grade, kind, isWritten, marks, options, qid, camera, draw, state, mins, pass, start, windowHours, beginBy, end, rng, shuffle, drawn, totals, compute, matches, nice, fmt, schoolTerm, HARD_STOP_MS };
+const fmtS = (ms) => new Date(ms + C.WAT_MS).toISOString().slice(0, 19);       // "2026-12-01T09:00:05"
+const penalty = (q) => { const n = Number(q.Penalty); return n > 0 && n <= 1 ? n : 0; };
+const levelKey = (v) => String(v == null ? '' : v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1');
+function mcqScore(qs, answers) {
+  let n = 0;
+  qs.forEach((q) => { if (isWritten(q)) return; const y = key(answers[qid(q)]).slice(0, 1); if (y === '') return; if (y === key(q.Correct)) n += marks(q); else n -= penalty(q) * marks(q); });
+  return Math.max(0, Math.round(n * 100) / 100);
+}
+module.exports = { fmtS, penalty, levelKey, mcqScore, key, num, grade, kind, isWritten, marks, options, qid, camera, draw, state, mins, pass, start, windowHours, beginBy, end, rng, shuffle, drawn, totals, compute, matches, nice, fmt, schoolTerm, HARD_STOP_MS };
