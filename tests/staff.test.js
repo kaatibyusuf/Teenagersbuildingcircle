@@ -20,7 +20,8 @@ test('registering gives each person a unique ID inside their role, and asks noth
   assert.deepEqual([a.staffId, b.staffId, c.staffId, d.staffId], ['HIM-MKT-0001', 'HIM-MKT-0002', 'HIM-SMM-0001', 'HIM-FIN-0001']);
   assert.equal(new Set([a, b, c, d].map((x) => x.staffId)).size, 4);
   assert.equal(JSON.stringify(env.sheets.StaffRegistry.data[0]).toLowerCase().indexOf('account'), -1);
-  assert.equal(call(env, { action: 'st_roles' }).roles.length, 3);
+  const rl = call(env, { action: 'st_roles' }); assert.equal(rl.roles.length, 12); assert.ok(rl.roles.some((r) => r.name === 'Dean of Students Affairs') && rl.roles.some((r) => r.name === 'Social Media Manager'));
+  assert.equal(new Set(rl.roles.map((r) => r.code)).size, 12);
 });
 
 test('real details only: full name, valid email and phone, a known role, consent, no duplicates', () => {
@@ -93,4 +94,26 @@ test('declining a registration keeps the ID but blocks sign-in', () => {
   assert.equal(call(env, { action: 'st_admin_decline', id: 'OW-1', code: 'owner-code', staffId: a.staffId }).ok, true);
   assert.equal(call(env, { action: 'st_admin_list', id: 'OW-1', code: 'owner-code' }).people[0].status, 'Declined');
   assert.equal(call(env, Object.assign({}, ADA, { name: 'Ada Okafor', phone: '08031234567' })).ok, true);   // can register again after a decline
+});
+
+test('current staff give their real joining date and an optional department; the owner sees it before approving', () => {
+  const env = world();
+  const t = call(env, Object.assign({}, ADA, { role: 'TCH', name: 'Hafsat Bello', email: 'h@example.com', phone: '08031230000', joined: '2024-09-01', dept: 'Academy' }));
+  assert.equal(t.staffId, 'HIM-TCH-0001');
+  const d = call(env, Object.assign({}, ADA, { role: 'DSA', name: 'Dean Ali', email: 'd@example.com', phone: '08031230001' }));
+  assert.equal(d.staffId, 'HIM-DSA-0001');
+  assert.match(call(env, Object.assign({}, ADA, { name: 'Bad Date', email: 'b@example.com', phone: '08031230002', joined: '2099-01-01' })).error, /joined/i);
+  assert.match(call(env, Object.assign({}, ADA, { name: 'Bad Date', email: 'b@example.com', phone: '08031230002', joined: 'yesterday' })).error, /joined/i);
+  assert.match(call(env, Object.assign({}, ADA, { name: 'Bad Dept', email: 'c@example.com', phone: '08031230003', dept: 'Narnia' })).error, /department/i);
+  const list = call(env, { action: 'st_admin_list', id: 'OW-1', code: 'owner-code' }).people;
+  const h = list.filter((x) => x.staffId === 'HIM-TCH-0001')[0];
+  assert.equal(h.joined, '2024-09-01'); assert.equal(h.dept, 'Academy'); assert.equal(h.appointed, '');
+});
+
+test('an older StaffRegistry tab without the Joined column gets it added', () => {
+  const env = world();
+  env.run("ss_().insertSheet('StaffRegistry')"); env.sheets.StaffRegistry.data = [['StaffID', 'Name', 'Email', 'Phone', 'Department', 'Role', 'Status', 'Active', 'AccessCode', 'Appointed', 'Created', 'LastSeen']];
+  const r = call(env, Object.assign({}, ADA, { joined: '2025-01-05' })); assert.equal(r.ok, true);
+  assert.ok(env.sheets.StaffRegistry.data[0].indexOf('Joined') >= 0);
+  assert.equal(call(env, { action: 'st_admin_list', id: 'OW-1', code: 'owner-code' }).people[0].joined, '2025-01-05');
 });

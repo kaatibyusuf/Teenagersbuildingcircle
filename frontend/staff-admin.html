@@ -13,7 +13,7 @@
 </form>
 </section>
 <section id="app" hidden>
-<h1>Staff registrations</h1><p class="lead">Set the appointment date to approve. The access code is emailed to the person and shown to you once.</p>
+<h1>Staff registrations</h1><p class="lead">Set the appointment date to approve. For current staff it starts as the joining date they gave; check it before you press Approve. The access code is emailed to the person and shown to you once.</p>
 <div class="tabs" id="tabs" role="tablist"><button class="tab" role="tab" data-t="people" aria-selected="true" type="button">People</button><button class="tab" role="tab" data-t="logs" aria-selected="false" type="button">Work logs</button></div>
 <p class="okmsg" id="flash" role="status"></p>
 <div id="people"></div><div id="logs" hidden></div>
@@ -28,10 +28,10 @@ function pill(s) { return '<span class="pill ' + (s === 'Active' ? 'ok' : s === 
 function loadPeople() {
   call('st_admin_list').then(function (d) {
     if (!d || !d.ok) { $('people').innerHTML = '<p class="err">' + esc((d && d.error) || 'Could not load.') + '</p>'; return; }
-    $('people').innerHTML = d.people.length ? '<div class="card tablewrap"><table><thead><tr><th>ID</th><th>Name</th><th>Role</th><th>Contact</th><th>Status</th><th>Appointed</th><th></th></tr></thead><tbody>' + d.people.map(function (p) {
+    $('people').innerHTML = d.people.length ? '<div class="card tablewrap"><table><thead><tr><th>ID</th><th>Name</th><th>Role</th><th>Contact</th><th>Status</th><th>Joined (they said)</th><th>Appointed</th><th></th></tr></thead><tbody>' + d.people.map(function (p) {
       var act = p.status === 'Active' ? '<button class="btn line sm" data-a="code" data-id="' + esc(p.staffId) + '" type="button">New code</button>' :
-        '<input type="date" id="ap-' + esc(p.staffId) + '" value="' + esc(d.today) + '" style="min-height:36px;width:auto"> <button class="btn sm" data-a="approve" data-id="' + esc(p.staffId) + '" type="button">Approve</button>' + (p.status === 'Pending' ? ' <button class="btn line sm" data-a="decline" data-id="' + esc(p.staffId) + '" type="button">Decline</button>' : '');
-      return '<tr><td><b>' + esc(p.staffId) + '</b></td><td>' + esc(p.name) + '</td><td>' + esc(p.role) + '<br><small>' + esc(p.dept) + '</small></td><td>' + esc(p.email) + '<br>' + esc(p.phone) + '</td><td>' + pill(p.status) + '</td><td>' + esc(stDate(p.appointed)) + '</td><td>' + act + '</td></tr>';
+        '<input type="date" id="ap-' + esc(p.staffId) + '" value="' + esc(p.joined || d.today) + '" style="min-height:36px;width:auto"> <button class="btn sm" data-a="approve" data-id="' + esc(p.staffId) + '" type="button">Approve</button>' + (p.status === 'Pending' ? ' <button class="btn line sm" data-a="decline" data-id="' + esc(p.staffId) + '" type="button">Decline</button>' : '');
+      return '<tr><td><b>' + esc(p.staffId) + '</b></td><td>' + esc(p.name) + '</td><td>' + esc(p.role) + '<br><small>' + esc(p.dept) + '</small></td><td>' + esc(p.email) + '<br>' + esc(p.phone) + '</td><td>' + pill(p.status) + '</td><td>' + esc(stDate(p.joined)) + '</td><td>' + esc(stDate(p.appointed)) + '</td><td>' + act + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<div class="card"><p>No one has registered yet. Share the page: <b>staff-register</b>.</p></div>';
   });
 }

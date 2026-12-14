@@ -6,7 +6,7 @@
  * for example HIM-MKT-0001, HIM-SMM-0001, HIM-FIN-0001. The number counts up inside each role, so no two people ever share an ID.
  *
  * Tabs
- *   StaffRegistry  StaffID, Name, Email, Phone, Department, Role, Status, Active, AccessCode, Appointed, Created, LastSeen
+ *   StaffRegistry  StaffID, Name, Email, Phone, Department, Role, Status, Active, AccessCode, Appointed, Created, LastSeen, Joined
  *   StaffLog       StaffID, Date, Kind, Title, Detail, Amount, Created
  *
  * Actions (all start with st_, routed from Code.gs by apply-staff.js)
@@ -24,12 +24,23 @@
  */
 
 const ST_TAB = 'StaffRegistry', ST_LOGTAB = 'StaffLog', ST_SITE = 'https://www.himaayahschools.com';
-const ST_HEAD = ['StaffID', 'Name', 'Email', 'Phone', 'Department', 'Role', 'Status', 'Active', 'AccessCode', 'Appointed', 'Created', 'LastSeen'];
+const ST_HEAD = ['StaffID', 'Name', 'Email', 'Phone', 'Department', 'Role', 'Status', 'Active', 'AccessCode', 'Appointed', 'Created', 'LastSeen', 'Joined'];
 const ST_LOGHEAD = ['StaffID', 'Date', 'Kind', 'Title', 'Detail', 'Amount', 'Created'];
+const ST_WORK = ['Task', 'Report'];
+const ST_DEPTS = ['Madrasah', 'Academy', 'Teenagers Circle', 'Skills School', 'Administration', 'Marketing', 'Finance', 'Student Affairs', 'Leadership'];
 const ST_ROLES = [
   { code: 'MKT', name: 'Marketing Officer', dept: 'Marketing', kinds: ['Campaign', 'Lead', 'Report'] },
   { code: 'SMM', name: 'Social Media Manager', dept: 'Marketing', kinds: ['Post', 'Idea', 'Report'] },
-  { code: 'FIN', name: 'Financial Operations Officer', dept: 'Finance', kinds: ['Income', 'Expense', 'Reconciliation note'] }
+  { code: 'FIN', name: 'Financial Operations Officer', dept: 'Finance', kinds: ['Income', 'Expense', 'Reconciliation note'] },
+  { code: 'DSA', name: 'Dean of Students Affairs', dept: 'Student Affairs', kinds: ST_WORK },
+  { code: 'DIR', name: 'Director', dept: 'Leadership', kinds: ST_WORK },
+  { code: 'DDR', name: 'Deputy Director', dept: 'Leadership', kinds: ST_WORK },
+  { code: 'ADM', name: 'Administrative Officer', dept: 'Administration', kinds: ST_WORK },
+  { code: 'FSE', name: 'Financial Secretary', dept: 'Finance', kinds: ['Income', 'Expense', 'Reconciliation note'] },
+  { code: 'TCH', name: 'Madrasah Teacher', dept: 'Madrasah', kinds: ST_WORK },
+  { code: 'TUT', name: 'Academy Tutor', dept: 'Academy', kinds: ST_WORK },
+  { code: 'MEN', name: 'Mentor', dept: 'Academy', kinds: ST_WORK },
+  { code: 'GRD', name: 'Graphic Designer', dept: 'Marketing', kinds: ['Design', 'Idea', 'Report'] }
 ];
 const ST_MONEY_KINDS = ['Income', 'Expense'];
 
@@ -39,6 +50,10 @@ function st_str_(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u00
 function st_tab_(name, head) {
   const ss = ss_(); let sh = ss.getSheetByName(name);
   if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  else {                                                      // a column added in a later version is added to the end of an older tab
+    const have = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(function (h) { return String(h).trim(); });
+    head.forEach(function (h) { if (have.indexOf(h) < 0) { have.push(h); sh.getRange(1, have.length).setValue(h).setFontWeight('bold'); } });
+  }
   return sh;
 }
 function st_reg_() { st_tab_(ST_TAB, ST_HEAD); return table_(ST_TAB); }
@@ -75,11 +90,13 @@ function st_nextId_(role, rows) {           // call under the lock
 /* ---------- registration ---------- */
 function st_register_(p) {
   if (String(p.website || '')) return { ok: true, staffId: 'HIM-XXX-0000' };                 // a bot filled the hidden field
-  const name = st_str_(p.name, 80), email = st_str_(p.email, 120).toLowerCase(), ph = phone_normalise_(p.phone), role = st_role_(p.role);
+  const name = st_str_(p.name, 80), email = st_str_(p.email, 120).toLowerCase(), ph = phone_normalise_(p.phone), role = st_role_(p.role), deptIn = st_str_(p.dept, 40), joined = String(p.joined || '').trim();
   st_checkName_(name);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) st_fail_('Enter a valid email address.');
   if (!ph.ok) st_fail_(ph.why);
   if (!role) st_fail_('Choose your role.');
+  if (deptIn && ST_DEPTS.indexOf(deptIn) < 0) st_fail_('Choose your department from the list.');
+  if (joined && (!/^\d{4}-\d{2}-\d{2}$/.test(joined) || isNaN(Date.parse(joined)) || joined > st_today_() || joined < '2015-01-01')) st_fail_('Enter the real date you joined Himaayah Schools, or leave it blank if you are new.');
   if (!(p.consent === true || p.consent === 'true')) st_fail_('Tick the box to confirm that your details are correct and may be used for your staff record and ID card.');
   st_limit_('streg', 120, 600);
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
@@ -91,7 +108,7 @@ function st_register_(p) {
       if (String(r.Phone).replace(/\D/g, '') === ph.digits) st_fail_('This phone number is already registered. Your ID is ' + String(r.StaffID) + '.');
     });
     const id = st_nextId_(role, t.rows);
-    append_(t, { StaffID: id, Name: name, Email: email, Phone: ph.digits, Department: role.dept, Role: role.name, Status: 'Pending', Active: 'FALSE', Created: Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm') }, ['StaffID', 'Phone']);
+    append_(t, { StaffID: id, Name: name, Email: email, Phone: ph.digits, Department: deptIn || role.dept, Role: role.name, Status: 'Pending', Active: 'FALSE', Joined: joined, Created: Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm') }, ['StaffID', 'Phone']);
     st_mail_(email, SCHOOL_NAME + ': we received your staff registration',
       'Assalamu alaikum ' + name.split(' ')[0] + ',\n\nThank you for registering as ' + role.name + ' at ' + SCHOOL_NAME + '.\n\nYour staff ID: ' + id + '\n\nThe school will confirm your appointment and then send your access code to this email address. Keep your staff ID safe.\n\n' + SCHOOL_NAME);
     return { ok: true, staffId: id, role: role.name };
@@ -139,7 +156,7 @@ function st_verify_(p) {
 
 /* ---------- the owner ---------- */
 function st_owner_(p) { const au = acd_auth_(OW_TAB, 'OwnerID', p); return au.error ? { error: au.error } : { ok: true }; }
-function st_adminRow_(r) { return { staffId: String(r.StaffID).trim(), name: String(r.Name), email: String(r.Email), phone: String(r.Phone), dept: String(r.Department), role: String(r.Role), status: String(r.Status), appointed: String(r.Appointed || '').slice(0, 10), created: String(r.Created || ''), lastSeen: String(r.LastSeen || '') }; }
+function st_adminRow_(r) { return { staffId: String(r.StaffID).trim(), name: String(r.Name), email: String(r.Email), phone: String(r.Phone), dept: String(r.Department), role: String(r.Role), status: String(r.Status), appointed: String(r.Appointed || '').slice(0, 10), joined: String(r.Joined || '').slice(0, 10), created: String(r.Created || ''), lastSeen: String(r.LastSeen || '') }; }
 function st_admin_(p) {
   const o = st_owner_(p); if (o.error) return { ok: false, error: o.error };
   const op = String(p.op || '');
@@ -167,7 +184,7 @@ function st_admin_(p) {
 function staffFromRequest(p) {
   try {
     const op = String(p.action || ''); p.op = op;
-    if (op === 'st_roles') return { ok: true, roles: ST_ROLES.map(function (r) { return { code: r.code, name: r.name, dept: r.dept }; }) };
+    if (op === 'st_roles') return { ok: true, roles: ST_ROLES.map(function (r) { return { code: r.code, name: r.name, dept: r.dept }; }), depts: ST_DEPTS };
     if (op === 'st_register') return st_register_(p);
     if (op === 'st_verify') return st_verify_(p);
     if (op === 'st_me') return st_me_(p);
