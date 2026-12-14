@@ -58,17 +58,19 @@
     setTimeout(function () { if (!root.classList.contains('go') && root.getBoundingClientRect().top < window.innerHeight) { io.disconnect(); play(root); } }, 1500);
   }
 
+  function show(d) {
+    var has = !!(d && d.ok && d.top && d.top.length);
+    if (!has && !box.hasAttribute('data-always')) return;
+    var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    box.className = 'pmt';
+    var head = '<div class="pmt-in"><h2>Our Top Performers for the week</h2>';
+    var btn = '<a class="pmt-b" href="utme-mock">Sit the next mock</a></div>';
+    if (!has) { box.innerHTML = head + '<p class="pmt-sub">The five best scores from the weekend mock appear here after it closes. Sit the next one on Saturday.</p>' + btn; box.hidden = false; box.style.display = 'block'; return; }
+    box.innerHTML = head + '<p class="pmt-sub">' + esc(d.label) + '. The best scores out of 400 in our free weekend mock.</p>' + build(d.top.slice(0, 5)) + btn;
+    box.hidden = false; box.style.display = 'block'; watch(box);
+  }
   fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pmock', op: 'top' }) })
     .then(function (r) { return r.json(); })
-    .then(function (d) {
-      var has = !!(d && d.ok && d.top && d.top.length);
-      if (!has && !box.hasAttribute('data-always')) return;
-      var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
-      box.className = 'pmt';
-      var head = '<div class="pmt-in"><h2>Our Top Performers for the week</h2>';
-      var btn = '<a class="pmt-b" href="utme-mock">Sit the next mock</a></div>';
-      if (!has) { box.innerHTML = head + '<p class="pmt-sub">The five best scores from the weekend mock appear here after it closes. Sit the next one on Saturday.</p>' + btn; box.hidden = false; return; }
-      box.innerHTML = head + '<p class="pmt-sub">' + esc(d.label) + '. The best scores out of 400 in our free weekend mock.</p>' + build(d.top.slice(0, 5)) + btn;
-      box.hidden = false; watch(box);
-    }).catch(function () {});
+    .then(show)
+    .catch(function () { show(null); });   // if the server cannot be reached, a page with data-always still shows the heading and the "coming" note
 })();
