@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Staff ID card design | Himaayah Schools</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/staff-id-card.css">
+</head>
+<body class="sid-page">
+<main>
+<h1>Staff ID card</h1>
+<p class="lead">Preview with sample details. Placeholders in square brackets show where real details will go.</p>
+<div id="demo"></div>
+</main>
+<script src="js/qrcode.js"></script>
+<script src="js/staff-id-card.js"></script>
+<script>
+StaffID.mount(document.getElementById('demo'), { name: '[Full name]', title: '[Designation]', dept: '[Department]', staffId: '[Staff ID]', verifyUrl: location.origin + '/verify?c=SAMPLE' });
+</script>
+</body>
+</html>
