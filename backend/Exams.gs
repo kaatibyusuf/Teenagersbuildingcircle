@@ -438,7 +438,7 @@ function ex_studentStart_(st, p) {
       sit = ex_sitting_(ex_table_('ExamSittings'), e.ExamID, sid);
     } else ex_fail_('You have already submitted this exam.');
   }
-  if (sit && !sit.Started && String(sit.GrantUntil || '').trim()) {            // the teacher has allowed this student a late sitting or a resit
+  if (sit && !sit.Started && String(sit.GrantUntil || '').trim() && !(/*EXPIRED_GRANT_OPEN*/ ex_openAnytime_(st, e) && now > ex_epoch_(String(sit.GrantUntil)))) {            // the teacher has allowed this student a late sitting or a resit
     if (now > ex_epoch_(String(sit.GrantUntil))) ex_fail_('Your teacher\u2019s permission to sit this exam has run out. Please speak to your teacher.');
     const mins = Math.max(5, ex_num_(sit.GrantMinutes) || ex_num_(e.Minutes));
     put_(sittings, sit._row, 'Started', ex_fmt_(now, true), true); put_(sittings, sit._row, 'Deadline', ex_fmt_(Math.min(now + mins * 60000, ex_stop_()), true), true);
