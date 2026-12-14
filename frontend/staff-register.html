@@ -29,8 +29,15 @@
 </main>
 <script src="js/staff-common.js"></script>
 <script>
+var ROLES = [['MKT','Marketing Officer'],['SMM','Social Media Manager'],['FIN','Financial Operations Officer'],['DSA','Dean of Students Affairs'],['DIR','Director'],['DDR','Deputy Director'],['ADM','Administrative Officer'],['FSE','Financial Secretary'],['TCH','Madrasah Teacher'],['TUT','Academy Tutor'],['MEN','Mentor'],['GRD','Graphic Designer']];
+var DEPTS = ['Madrasah','Academy','Teenagers Circle','Skills School','Administration','Marketing','Finance','Student Affairs','Leadership'];
+function fillLists(roles, depts) {
+  $('role').innerHTML = '<option value="">Choose your role</option>' + roles.map(function (r) { return '<option value="' + esc(r[0]) + '">' + esc(r[1]) + '</option>'; }).join('');
+  $('dept').innerHTML = '<option value="">Usual department for my role</option>' + depts.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
+}
+fillLists(ROLES, DEPTS);
 stApi({ action: 'st_roles' }).then(function (d) {
-  if (d && d.ok) { $('role').innerHTML = '<option value="">Choose your role</option>' + d.roles.map(function (r) { return '<option value="' + esc(r.code) + '">' + esc(r.name) + '</option>'; }).join(''); $('dept').innerHTML = '<option value="">Usual department for my role</option>' + (d.depts || []).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join(''); }
+  if (d && d.ok && d.roles && d.roles.length) { var keep = $('role').value; fillLists(d.roles.map(function (r) { return [r.code, r.name]; }), d.depts || DEPTS); $('role').value = keep; }
 });
 $('f').addEventListener('submit', function (e) {
   e.preventDefault(); var b = $('go'), er = $('err'); er.textContent = '';

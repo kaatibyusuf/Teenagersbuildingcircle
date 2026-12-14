@@ -44,3 +44,8 @@ body.st { margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--tex
 .st .kv b { display: block; margin-top: 2px; font-size: 16px; overflow-wrap: anywhere; }
 .st .big { font: 700 28px Fraunces, Georgia, serif; color: var(--deep); letter-spacing: .02em; }
 .st [hidden] { display: none !important; }
+
+/* iPhone: date fields ignore width:100% unless reset */
+.st input, .st select, .st textarea { box-sizing: border-box; max-width: 100%; min-width: 0; }
+.st input[type="date"] { -webkit-appearance: none; appearance: none; display: block; text-align: left; }
+.st input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 1.4em; }
