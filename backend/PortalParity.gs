@@ -36,3 +36,29 @@ function deanParityCheck() {
   bad.forEach(function (l) { console.log('DIFF  ' + l); });
   if (!bad.length) console.log('All the same.');
 }
+
+/* The Madrasah student dashboard: the numbers of the first screen (progress, results, assignments, payments, materials) must be the same on both sides,
+   for each of up to 30 active students (the school's day; the fee-locked ones too). Announcements, timetable, recordings, routine and the personal note
+   stay on Apps Script, so they are not compared. */
+const PPA_STUDENT_URL = 'https://www.himaayahschools.com/api/student';
+function studentParityCheck(limit) {
+  if (typeof portalSyncNow === 'function') { try { portalSyncNow(); } catch (e) { console.log('Could not refresh the copy first: ' + String(e && e.message || e)); } }
+  const secret = PropertiesService.getScriptProperties().getProperty('EXAM_SYNC_SECRET');
+  if (!secret || String(secret).length < 24) throw new Error('Add the script property EXAM_SYNC_SECRET first.');
+  const rows = table_('Students').rows.filter(function (r) { return r.StudentID && key_(r.Active) !== 'FALSE'; }).slice(0, Math.max(1, Number(limit) || 30));
+  const reqs = rows.map(function (r) { return { url: PPA_STUDENT_URL, method: 'post', contentType: 'application/json', payload: JSON.stringify({ part: 'check', secret: secret, id: String(r.StudentID).trim(), tz: '' }), muteHttpExceptions: true }; });
+  const answers = UrlFetchApp.fetchAll(reqs), bad = [];
+  const was = REQ_TZ_; REQ_TZ_ = '';
+  try {
+    rows.forEach(function (r, i) {
+      let mine; try { mine = JSON.parse(answers[i].getContentText()); } catch (e) { bad.push(r.StudentID + ': the new database did not answer properly (HTTP ' + answers[i].getResponseCode() + ')'); return; }
+      if (!mine || mine.ok === false) { bad.push(r.StudentID + ': ' + ((mine && mine.error) || 'no answer')); return; }
+      const sheet = JSON.parse(JSON.stringify(payloadBase_(r)));
+      ['announcements', 'timetable', 'note'].concat(sheet.track && sheet.track.hifdh === false ? [] : ['recordings', 'routine']).forEach(function (k) { delete sheet[k]; delete mine[k]; });
+      const d = exp_diff_(sheet, mine, r.StudentID); if (d) bad.push(d);
+    });
+  } finally { REQ_TZ_ = was; }
+  console.log('Student dashboard parity: ' + rows.length + ' students compared. Differences: ' + bad.length + '.');
+  bad.slice(0, 30).forEach(function (l) { console.log('DIFF  ' + l); });
+  if (!bad.length) console.log('All the same.');
+}

@@ -15,6 +15,7 @@
 <script src="js/auth-guard.js"></script>
 <script src="js/tz.js"></script>
 <script src="js/force-change.js"></script>
+<script src="js/student-backend.js"></script>
 <script src="js/portal-help.js" defer></script>
 <script src="js/groups.js" defer></script>
 <script src="js/student-chat.js" defer></script>
@@ -644,7 +645,7 @@ function render(d) {
   ${remind.length ? `<section class="remind" aria-label="Reminders">${remind.map((r) => `<a href="${r.a}" class="${r.u ? 'urgent' : ''}"${r.k ? ` data-nudge="${r.k}"` : ''}>${r.t}<span>${r.tag}</span></a>`).join('')}</section>` : ''}
   <div class="grid">
     ${noteCard(d)}
-    <article class="c" id="next" style="--i:0"><div class="k">Next class</div>${s.NextClass ? `<div class="big">${fdate(s.NextClass, true)}</div>${safeUrl(s.ClassLink) ? `<p class="sub"><a class="btn btn-ink" style="margin-top:12px" href="${esc(s.ClassLink)}" target="_blank" rel="noopener">Join class</a></p>` : '<p class="sub">Your teacher will share the join link.</p>'}` : '<p class="empty">No class scheduled yet.</p>'}</article>
+    <article class="c" id="next" style="--i:0"><div class="k">Next class</div>${s.NextClass ? `<div class="big">${fdate(s.NextClass, true)}</div>${safeUrl(s.ClassLink) ? `<p class="sub"><a class="btn btn-ink" style="margin-top:12px" href="${esc(s.ClassLink)}" target="_blank" rel="noopener">Join class</a></p>` : '<p class="sub">Your teacher will share the join link.</p>'}` : '<p class="empty">' + (d.__partial ? 'Checking your timetable…' : 'No class scheduled yet.') + '</p>'}</article>
     <article class="c" id="pay" style="--i:1"><div class="k">Payment</div><span class="pill ${pcls}">${esc(s.PaymentStatus || 'Due')}</span>
       ${status === 'exempt' ? '<div class="big" style="margin-top:12px">Nothing to pay</div>' : `<div class="big" style="margin-top:12px">${isNaN(due) ? 'No date set' : fdate(s.NextDue)}</div><p class="sub">Next payment due${s.MonthlyFee ? ': ' + naira(s.MonthlyFee) : ''}. Pay by card and this page updates straight away. If you pay by bank transfer, send the receipt on <a href="https://wa.me/${PAYMENT_WA}" target="_blank" rel="noopener" class="lnk">WhatsApp</a>.</p><p class="pay-btns"><a class="btn ${status === 'paid' ? 'btn-line' : 'btn-ink'}" href="pay?id=${encodeURIComponent(s.StudentID)}">${status === 'paid' ? 'Pay ahead by card' : 'Pay by card'}</a></p>`}</article>
     <article class="c" style="--i:2"><div class="k">Attendance</div><div class="big">${att === null ? 'No data yet' : att + '%'}</div>
@@ -680,7 +681,7 @@ function render(d) {
     <article class="c" style="--i:7"><h2>Your level</h2>${lvlIdx < 0 && /hifdh|muraajah/i.test(String(s.Level)) ? `<div class="big">${esc(s.Level)}</div><p class="sub">${/muraajah/i.test(String(s.Level)) ? 'You are on the Muraajah track: steady revision to keep your hifdh firm.' : 'You are on the Hifdh track.'} Your progress is the juz and surahs in your Hifdh tracker.</p>` : `<div class="path">${LEVELS.map((l, i) => `<span class="${i < lvlIdx ? 'done' : i === lvlIdx ? 'now' : ''}">${esc(l)}</span>`).join('')}</div>
       <p class="sub" style="margin-top:14px"><a href="admissions#madrasah-levels" class="lnk">See what the next level requires</a></p>`}</article>
 
-    <article class="c w6" style="--i:8"><h2>Announcements</h2><ul class="list">${(d.announcements || []).map((a) => `<li style="display:block"><b>${esc(a.Title)}</b> <span style="float:inline-end">${fdate(a.Date)}</span><div class="sub">${esc(a.Body)}</div></li>`).join('') || '<li class="empty">Nothing new.</li>'}</ul></article>
+    <article class="c w6" style="--i:8"><h2>Announcements</h2><ul class="list">${(d.announcements || []).map((a) => `<li style="display:block"><b>${esc(a.Title)}</b> <span style="float:inline-end">${fdate(a.Date)}</span><div class="sub">${esc(a.Body)}</div></li>`).join('') || (d.__partial ? '<li class="empty">Loading announcements…</li>' : '<li class="empty">Nothing new.</li>')}</ul></article>
     <article class="c w6" style="--i:9"><h2>Materials</h2><ul class="list">${(d.materials || []).map((m) => `<li>${safeUrl(m.URL) ? `<a href="${esc(m.URL)}" target="_blank" rel="noopener">${esc(m.Title)}</a>` : esc(m.Title)}</li>`).join('') || '<li class="empty">No materials yet.</li>'}</ul></article>
 
     <article class="c w12" id="telegram" style="--i:11"><h2>Haaris on Telegram</h2><p class="sub">Connect Telegram to chat with Haaris about your own classes, fees and assignments, and get your reminders there too. It takes one tap, and you can disconnect any time by sending /unlink to the bot.</p>
@@ -709,12 +710,29 @@ function show(data, id, code) {
   sessionStorage.setItem('hs', JSON.stringify({ id, code }));
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(data); window.scrollTo(0, 0);
 }
+function slowNote(msg) {   // shown when the first screen came from the new database but Apps Script then failed
+  let n = $('slowNote');
+  if (!n) { n = document.createElement('div'); n.id = 'slowNote'; n.setAttribute('role', 'status'); n.style.cssText = 'position:fixed;inset-inline:16px;bottom:16px;z-index:50;padding:12px 16px;border-radius:10px;background:#143d2b;color:#fff;font-size:14px;text-align:center'; document.body.appendChild(n); }
+  n.textContent = msg; n.hidden = false; setTimeout(() => { n.hidden = true; }, 6000);
+}
 async function signIn(id, code, silent) {
   const btn = $('go'), err = $('err'); err.textContent = ''; btn.disabled = true; btn.textContent = 'Signing in…';
+  let early = false, full = false;
   try {
+    // With student-backend 'fast', the new database's answer is shown as soon as it arrives; Apps Script then fills in the rest.
+    if (window.StudentBackend && StudentBackend.on() && API_URL) StudentBackend.login(id, code).then((n) => {
+      if (n && n.ok && !n.locked && !full && !early) { early = true; n.__partial = true; show(n, id, code); }
+    });
     const d = await api(id, code);
-    if (d.ok) show(d, id, code); else if (!silent) err.textContent = d.error || 'Could not sign in.'; else sessionStorage.removeItem('hs');
-  } catch (e) { if (!silent) err.textContent = 'Could not reach the school server. Please try again.'; }
+    full = true;
+    if (d.ok) show(d, id, code);
+    else if (early) slowNote('Some sections could not load. Please refresh the page.');
+    else if (!silent) err.textContent = d.error || 'Could not sign in.'; else sessionStorage.removeItem('hs');
+  } catch (e) {
+    full = true;
+    if (early) slowNote('Some sections could not load. Please refresh the page.');
+    else if (!silent) err.textContent = 'Could not reach the school server. Please try again.';
+  }
   btn.disabled = false; btn.textContent = 'Sign in';
 }
 $('demoNote').hidden = !!API_URL;

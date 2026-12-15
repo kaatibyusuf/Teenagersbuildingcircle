@@ -8,8 +8,9 @@
  */
 const PSY_URL = 'https://www.himaayahschools.com/api/portal-sync';
 const PSY_TABS = ['Students', 'AcademyStudents', 'SkillsStudents', 'Payments', 'AcademyPayments', 'SkillsPayments', 'Enrolments', 'Referrers', 'Referral earnings',
-  'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners', 'Deans', 'StaffRegistry', 'StaffLog'];
-const PSY_SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry'];            // only these send an access code, and only a protected one (h1$...)
+  'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners', 'Deans', 'StaffRegistry', 'StaffLog',
+  'Hifdh', 'Murajaah', 'Results', 'Materials', 'Assignments', 'Submissions'];
+const PSY_SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry', 'Students'];            // only these send an access code, and only a protected one (h1$...)
 const PSY_DEAN_SKIP = /^(Email|Telegram)$/i;
 const PSY_SKIP_COLS = /^(BankName|AccountNumber|AccountName|Account Details)$/i;
 const PSY_MAX_CHARS = 3000000;

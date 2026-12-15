@@ -37,3 +37,14 @@ Not on the new database yet for the Dean: free class bookings, placement tests, 
 - Not on the new database: registering, adding a work-log entry, approve / decline / new code, the public ID check page (`staff-verify`), and the ID card itself
   (its check code is made with a secret that stays in Apps Script). In `fast` mode the card tab says "Loading your card…" until Apps Script answers.
 - `api/staff.js` holds a copy of the role list (`ST_ROLES` in Staff.gs). When a role is added, change both; `staffParityCheck` shows a difference if they drift.
+
+## Madrasah student dashboard (dashboard.html)
+
+What the new database carries on the first screen: the student card, hifdh, murajaah, results, materials, assignments (without voice answers), payments and the plan track.
+What still comes from Apps Script, and fills in a moment later: announcements, timetable (and so "next class" when none is set on the student), recordings, the daily routine, the personal note.
+
+- Extra tabs copied: Hifdh, Murajaah, Results, Materials, Assignments, Submissions. The Students tab now also sends each student's **protected** access code (`h1$...`). A plain, old-style code is never sent.
+- A student whose fee is overdue, or whose code has not been copied (an old plain code), is not answered by the new database. Apps Script handles them exactly as before, including the pay-now screen.
+- The student's own time zone is sent, so "overdue" and "due soon" follow their day, as in Apps Script.
+- Router `js/student-backend.js` ships on `'old'`. Try it in one browser: `localStorage.setItem('student-backend','fast')`. Go back with `'old'`.
+- Check it on your real data: run `studentParityCheck` in Apps Script (compares up to 30 active students; pass a number for more, e.g. `studentParityCheck(60)`).

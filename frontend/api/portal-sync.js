@@ -1,13 +1,14 @@
 'use strict';
 // Vercel function: POST /api/portal-sync. Receives copies of chosen sheet tabs from Apps Script (PortalSync.gs).
 // Needs the secret EXAM_SYNC_SECRET (the same one the exam sync uses). Bank details are never stored: those columns are dropped here even if they are sent.
-// Access codes are kept only for the Owners, Deans and StaffRegistry tabs, and only in their protected form (h1$...).
+// Access codes are kept only for the Owners, Deans, StaffRegistry and Students tabs, and only in their protected form (h1$...).
 const crypto = require('crypto');
 const { getDb } = require('./_lib/db');
 
 const TABS = ['Students', 'AcademyStudents', 'SkillsStudents', 'Payments', 'AcademyPayments', 'SkillsPayments', 'Enrolments', 'Referrers', 'Referral earnings',
-  'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners', 'Deans', 'StaffRegistry', 'StaffLog'];
-const SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry'];                                    // the only tabs whose (protected) access codes are kept, for signing in on the new backend
+  'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners', 'Deans', 'StaffRegistry', 'StaffLog',
+  'Hifdh', 'Murajaah', 'Results', 'Materials', 'Assignments', 'Submissions'];
+const SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry', 'Students'];                                    // the only tabs whose (protected) access codes are kept, for signing in on the new backend
 const DEAN_DROP = /^(Email|Telegram)$/i;                                   // the Dean panel does not need these
 const BANK = /^(BankName|AccountNumber|AccountName|Account Details)$/i;
 const safeEq = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
