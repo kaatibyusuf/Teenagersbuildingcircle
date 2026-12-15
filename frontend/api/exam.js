@@ -13,6 +13,21 @@ const P = require('./_lib/protect');
 const STUDENT_WRITE = { start: 1, save: 1, submit: 1, flag: 1, snap: 1, resit: 1 };
 const READ_OPS = { exam: 1, detail: 1, sitting: 1, snaps: 1 }, WRITE_OPS = { save: 1, state: 1, delete: 1, mark: 1, oral: 1 }, G_READ = { book: 1 }, G_WRITE = { gscore: 1, units: 1, grant: 1 };
 
+/* Runs one teacher-side action for a signed-in teacher (or, from exam-admin.js, for the Owner/Dean with an Admin identity). */
+async function teacherOp(db, me, body, deps) {
+  deps = deps || {};
+  const op = String(body.op || 'list'), writesOn = deps.writes !== undefined ? deps.writes : process.env.EXAM_API_WRITES === '1';
+  try {
+    if (deps.protect !== false && op !== 'list' && await P.teacherProtected(db, body)) return P.USE_OLD;
+    if (op === 'list') return await T.list(db, me);
+    if (READ_OPS[op]) return await O[op](db, me, body);
+    if (G_READ[op]) return await G[op](db, me, body);
+    if (G_WRITE[op]) return writesOn ? await G[op](db, me, body) : { ok: false, error: 'Changes are switched off on the new backend.' };
+    if (WRITE_OPS[op]) return writesOn ? await O[op](db, me, body) : { ok: false, error: 'Changes are switched off on the new backend.' };
+  } catch (e) { if (e && e.user) return { ok: false, error: e.message }; throw e; }
+  return { ok: false, error: 'This action is not on the new backend yet.' };
+}
+
 async function handle(body, deps) {
   deps = deps || {};
   const db = deps.db || getDb(), pepper = deps.pepper !== undefined ? deps.pepper : process.env.CODE_PEPPER;
@@ -20,16 +35,7 @@ async function handle(body, deps) {
   if (body.action === 'examt') {
     const a = await teacherAuth(db, body.id, body.code, pepper);
     if (a.error) return { ok: false, error: a.error };
-    const op = String(body.op || 'list'), writesOn = deps.writes !== undefined ? deps.writes : process.env.EXAM_API_WRITES === '1';
-    try {
-      if (deps.protect !== false && op !== 'list' && await P.teacherProtected(db, body)) return P.USE_OLD;
-      if (op === 'list') return await T.list(db, a.me);
-      if (READ_OPS[op]) return await O[op](db, a.me, body);
-      if (G_READ[op]) return await G[op](db, a.me, body);
-      if (G_WRITE[op]) return writesOn ? await G[op](db, a.me, body) : { ok: false, error: 'Changes are switched off on the new backend.' };
-      if (WRITE_OPS[op]) return writesOn ? await O[op](db, a.me, body) : { ok: false, error: 'Changes are switched off on the new backend.' };
-    } catch (e) { if (e && e.user) return { ok: false, error: e.message }; throw e; }
-    return { ok: false, error: 'This action is not on the new backend yet.' };
+    return await teacherOp(db, a.me, body, deps);
   }
   if (body.action === 'exams') {
     const a = await studentAuth(db, body.id, body.code, pepper);
@@ -63,3 +69,4 @@ module.exports = async (req, res) => {
   } catch (e) { console.error(e); res.statusCode = 200; res.end(JSON.stringify({ ok: false, error: 'Something went wrong. Please try again.' })); }
 };
 module.exports.handle = handle;
+module.exports.teacherOp = teacherOp;
