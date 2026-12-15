@@ -64,7 +64,8 @@ function assignments(st, A, S, today) {                                         
 
 async function studentPayload(db, st, tz, now) {
   const today = todayIn(tz, now), id = key(st.StudentID), lvl = key(st.Level);
-  const T = {}; for (const n of ['Hifdh', 'Murajaah', 'Results', 'Materials', 'Assignments', 'Submissions', 'Payments']) T[n] = await tab(db, n);
+  const T = { Hifdh: [], Murajaah: [], Results: [], Materials: [], Assignments: [], Submissions: [], Payments: [] };   // one query for all tabs: fewer database connections at busy times
+  (await db.query('select tab, data from sheet_mirror where tab = any($1::text[]) order by tab, row_no', [Object.keys(T)])).forEach((r) => T[r.tab].push(typeof r.data === 'string' ? JSON.parse(r.data) : r.data));
   const mine = (n) => T[n].filter((r) => key(r.StudentID) === id);
   const locked = payStatus(st, today) === 'Overdue', tr = track(st);
   const out = {

@@ -46,14 +46,23 @@ function studentParityCheck(limit) {
   const secret = PropertiesService.getScriptProperties().getProperty('EXAM_SYNC_SECRET');
   if (!secret || String(secret).length < 24) throw new Error('Add the script property EXAM_SYNC_SECRET first.');
   const rows = table_('Students').rows.filter(function (r) { return r.StudentID && key_(r.Active) !== 'FALSE'; }).slice(0, Math.max(1, Number(limit) || 30));
-  const reqs = rows.map(function (r) { return { url: PPA_STUDENT_URL, method: 'post', contentType: 'application/json', payload: JSON.stringify({ part: 'check', secret: secret, id: String(r.StudentID).trim(), tz: '' }), muteHttpExceptions: true }; });
-  const answers = UrlFetchApp.fetchAll(reqs), bad = [];
+  const ask = function (r) { return { url: PPA_STUDENT_URL, method: 'post', contentType: 'application/json', payload: JSON.stringify({ part: 'check', secret: secret, id: String(r.StudentID).trim(), tz: '' }), muteHttpExceptions: true }; };
+  const answers = [], bad = [];
+  for (let i = 0; i < rows.length; i += 4) {   // a few at a time, so the check does not flood the database's connection limit
+    const got = UrlFetchApp.fetchAll(rows.slice(i, i + 4).map(ask));
+    got.forEach(function (g, j) {
+      let t = g.getContentText(), ok; try { ok = JSON.parse(t).ok !== false; } catch (e) { ok = false; }
+      if (!ok) { Utilities.sleep(800); t = UrlFetchApp.fetch(PPA_STUDENT_URL, ask(rows[i + j])).getContentText(); }   // one more try
+      answers.push({ getContentText: function () { return t; }, getResponseCode: function () { return g.getResponseCode(); } });
+    });
+  }
   const was = REQ_TZ_; REQ_TZ_ = '';
   try {
     rows.forEach(function (r, i) {
       let mine; try { mine = JSON.parse(answers[i].getContentText()); } catch (e) { bad.push(r.StudentID + ': the new database did not answer properly (HTTP ' + answers[i].getResponseCode() + ')'); return; }
       if (!mine || mine.ok === false) { bad.push(r.StudentID + ': ' + ((mine && mine.error) || 'no answer')); return; }
       const sheet = JSON.parse(JSON.stringify(payloadBase_(r)));
+      (sheet.assignments || []).forEach(function (x) { if (x.Submission) delete x.Submission.Rec; }); (mine.assignments || []).forEach(function (x) { if (x.Submission) delete x.Submission.Rec; });   // voice answers come from Apps Script
       ['announcements', 'timetable', 'note'].concat(sheet.track && sheet.track.hifdh === false ? [] : ['recordings', 'routine']).forEach(function (k) { delete sheet[k]; delete mine[k]; });
       const d = exp_diff_(sheet, mine, r.StudentID); if (d) bad.push(d);
     });

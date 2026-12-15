@@ -87,3 +87,5 @@ function portalSyncStatus() {
   const last = Number(psy_props_().getProperty('PSY_LAST') || 0), marks = JSON.parse(psy_props_().getProperty('PSY_HASHES') || '{}');
   console.log('Trigger: ' + (on ? 'on' : 'off') + ' | last sheet change copied: ' + (last ? new Date(last) : 'never') + ' | tabs copied: ' + Object.keys(marks).length + ' of ' + PSY_TABS.length);
 }
+
+/* end of PortalSync.gs */
