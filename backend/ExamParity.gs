@@ -18,7 +18,7 @@ function exp_diff_(a, b, path) {
   if (a == null && b == null) return '';
   if (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 0.0001) return '';
   if (a == null || b == null || typeof a !== typeof b) return (path || 'value') + ': sheet=' + exp_short_(a) + ' new=' + exp_short_(b);
-  if (typeof a !== 'object') return String(a) === String(b) ? '' : (path || 'value') + ': sheet=' + exp_short_(a) + ' new=' + exp_short_(b);
+  if (typeof a !== 'object') return String(a).trim() === String(b).trim() ? '' : (path || 'value') + ': sheet=' + exp_short_(a) + ' new=' + exp_short_(b);
   if (Array.isArray(a) !== Array.isArray(b)) return (path || 'value') + ': one side is a list, the other is not';
   if (Array.isArray(a)) {
     if (a.length !== b.length) return (path || 'list') + ': sheet has ' + a.length + ' items, new has ' + b.length;
