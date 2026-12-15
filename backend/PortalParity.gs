@@ -13,7 +13,7 @@ function portalParityCheck() {
   const sheet = JSON.parse(JSON.stringify(ow_payload_({ OwnerID: 'PARITY', Name: 'Parity check' })));
   ['mail', 'reports', 'sponsors', 'testimonials', 'trials', 'placement', 'salaries', 'projection'].forEach(function (k) { delete sheet[k]; });
   sheet.referrals.due.forEach(function (d) { delete d.Bank; delete d.AccountNumber; delete d.AccountName; });
-  const parts = ['today', 'term', 'kpi', 'months', 'enquiries', 'active', 'enrol', 'overdue', 'referrals', 'waitlist', 'newsletter', 'attention'], bad = [];
+  const parts = ['today', 'term', 'kpi', 'months', 'resits', 'sources', 'enquiries', 'active', 'enrol', 'overdue', 'referrals', 'waitlist', 'newsletter', 'attention'], bad = [];
   parts.forEach(function (k) { const d = exp_diff_(JSON.parse(JSON.stringify(sheet[k])), JSON.parse(JSON.stringify(mine[k])), k); if (d) bad.push(d); });
   console.log('Owner dashboard parity: ' + parts.length + ' sections compared. Differences: ' + bad.length + '.');
   bad.forEach(function (l) { console.log('DIFF  ' + l); });

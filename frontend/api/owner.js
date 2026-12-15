@@ -180,6 +180,18 @@ async function payload(db, me) {
   });
   const enquiries = { open: list.filter((x) => x.Status === 'New').length, items: list.reverse().slice(0, 60) };
 
+  const srcOut = {}; let srcTotal = 0, srcTagged = 0;                       // ow_sources_
+  T.Enrolments.forEach((r) => {
+    if (!r.Ref || /^(rejected|cancelled)/i.test(str(r.Status))) return;
+    const src = str(r.Source).trim() || 'Direct or not recorded';
+    const o = srcOut[src] || (srcOut[src] = { Source: src, Enquiries: 0, Paid: 0, ThisMonth: 0 });
+    o.Enquiries++; srcTotal++; if (str(r.Source).trim()) srcTagged++;
+    if (/^(confirmed|account created|card paid)/i.test(str(r.Status))) o.Paid++;
+    if (iso(r.Submitted).slice(0, 7) === month) o.ThisMonth++;
+  });
+  const sources = { list: Object.keys(srcOut).map((k) => srcOut[k]).sort((a, b) => b.Paid - a.Paid || b.Enquiries - a.Enquiries).slice(0, 25), total: srcTotal, tagged: srcTagged };
+  const resits = Number((await db.query("select count(*)::int as n from exam_resits where coalesce(nullif(btrim(status), ''), 'Pending') = 'Pending'"))[0].n);   // ex_resitPending_
+
   const thisM = money[month];
   return {
     ok: true, today, term: schoolTerm(), me: { OwnerID: str(me.OwnerID), Name: str(me.Name) },
@@ -187,7 +199,7 @@ async function payload(db, me) {
       active: Object.keys(active).reduce((t, k) => t + active[k], 0), overdue: overdue.length, overdueAmount: overdue.reduce((t, o) => t + o.Fee, 0),
       dueSoon, paidUp, referralDue: ref.dueTotal, waitlist: wl.total, subscribers: nl.active },
     months: months.map((m) => ({ Month: m, Total: money[m].total, Card: money[m].card, ByProg: money[m].byProg })),
-    enquiries, active, enrol: enr, overdue, referrals: ref, waitlist: wl, newsletter: nl, attention
+    resits, enquiries, active, enrol: enr, overdue, referrals: ref, waitlist: wl, newsletter: nl, attention, sources
   };
 }
 
