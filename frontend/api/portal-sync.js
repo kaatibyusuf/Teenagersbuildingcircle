@@ -7,7 +7,7 @@ const { getDb } = require('./_lib/db');
 
 const TABS = ['Students', 'AcademyStudents', 'SkillsStudents', 'Payments', 'AcademyPayments', 'SkillsPayments', 'Enrolments', 'Referrers', 'Referral earnings',
   'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners', 'Deans', 'StaffRegistry', 'StaffLog',
-  'Hifdh', 'Murajaah', 'Results', 'Materials', 'Assignments', 'Submissions'];
+  'Hifdh', 'Murajaah', 'Results', 'Materials', 'Assignments', 'Submissions', 'Library'];
 const SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry', 'Students'];                                    // the only tabs whose (protected) access codes are kept, for signing in on the new backend
 const DEAN_DROP = /^(Email|Telegram)$/i;                                   // the Dean panel does not need these
 const BANK = /^(BankName|AccountNumber|AccountName|Account Details)$/i;

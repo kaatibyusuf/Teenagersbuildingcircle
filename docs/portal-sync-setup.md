@@ -47,4 +47,5 @@ What still comes from Apps Script, and fills in a moment later: announcements, t
 - A student whose fee is overdue, or whose code has not been copied (an old plain code), is not answered by the new database. Apps Script handles them exactly as before, including the pay-now screen.
 - The student's own time zone is sent, so "overdue" and "due soon" follow their day, as in Apps Script.
 - Router `js/student-backend.js` ships on `'old'`. Try it in one browser: `localStorage.setItem('student-backend','fast')`. Go back with `'old'`.
+- The student shelf (student-library.html) uses the same router and sign-in; the Library tab is copied too.
 - Check it on your real data: run `studentParityCheck` in Apps Script (compares up to 30 active students; pass a number for more, e.g. `studentParityCheck(60)`).

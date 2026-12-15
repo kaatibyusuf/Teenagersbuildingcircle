@@ -1,7 +1,7 @@
 'use strict';
 // Vercel function: POST /api/student. The Madrasah student dashboard, read from the copy of the sheet in the new database (see portal-sync.js).
 // A port of payloadRaw_ / payloadBase_ in Code.gs for the parts that depend only on the copied tabs: the student card, hifdh, murajaah, results, materials,
-// assignments (without voice answers), payments and the plan track. The rest (announcements, timetable, recordings, daily routine, personal note) stays on
+// assignments (without voice answers), payments and the plan track, and the student shelf (action 'library', Library.gs). The rest (announcements, timetable, recordings, daily routine, personal note) stays on
 // Apps Script: the page keeps asking it and fills those in when it answers.
 // A student whose fee is overdue is never answered here (useOld): Apps Script shows the pay-now screen. Everything that changes data stays on Apps Script.
 const { getDb } = require('./_lib/db');
@@ -120,6 +120,19 @@ async function signIn(db, id, code, pepper) {
   return { row };
 }
 
+async function library(db, st) {                                                       // libraryRequest in Library.gs
+  const lvl = key(st.Level);
+  const items = (await tab(db, 'Library')).filter((r) => r.Title && /^https?:\/\//i.test(str(r.URL).trim()) && key(r.Active) !== 'FALSE').map((r) => {
+    const type = str(r.Type).trim().toLowerCase();
+    return {
+      Title: str(r.Title), Author: str(r.Author || ''), Type: type === 'link' ? 'Link' : type === 'book' ? 'Book' : 'PDF',
+      Subject: str(r.Subject).trim() || 'General', Level: str(r.Level).trim() || 'All', Url: str(r.URL).trim(), Description: str(r.Description || ''),
+      Added: iso(r.Added), forMe: matches(r.Level, [lvl])
+    };
+  });
+  return { ok: true, student: { name: st.Name, level: st.Level }, items };
+}
+
 async function handle(body, deps) {
   deps = deps || {};
   const db = deps.db || getDb(), pepper = deps.pepper !== undefined ? deps.pepper : process.env.CODE_PEPPER;
@@ -131,14 +144,14 @@ async function handle(body, deps) {
     if (!safeEq(body.secret, secret)) return { ok: false, error: 'Not allowed.' };
     const st = (await tab(db, 'Students')).filter((r) => key(r.StudentID) === key(body.id))[0];
     if (!st) return { ok: false, error: 'No such student.' };
-    return studentPayload(db, st, tz, now);
+    return body.what === 'library' ? library(db, st) : studentPayload(db, st, tz, now);
   }
-  if (a !== 'login' && a !== '') return USE_OLD;                                       // everything that changes data stays on Apps Script
+  if (a !== 'login' && a !== '' && a !== 'library') return USE_OLD;                                       // everything that changes data stays on Apps Script
   const au = await signIn(db, body.id, body.code, pepper);
   if (au.useOld) return USE_OLD;
   if (au.error) return { ok: false, error: au.error };
   if (payStatus(au.row, todayIn(tz, now)) === 'Overdue') return USE_OLD;              // the pay-now screen comes from Apps Script (FeeLock.gs)
-  return studentPayload(db, au.row, tz, now);
+  return a === 'library' ? library(db, au.row) : studentPayload(db, au.row, tz, now);
 }
 
 module.exports = async (req, res) => {

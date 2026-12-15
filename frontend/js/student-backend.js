@@ -16,8 +16,10 @@
     mode: function () { return MODE; },
     on: function () { return MODE === 'fast'; },
     /* resolves with the new database's answer, or null if it could not be reached or does not handle this student */
-    login: function (id, code) {
-      return fetch(URL_NEW, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'login', id: id, code: code, tz: tz }) })
+    login: function (id, code) { return this.ask('login', id, code); },
+    /* the same, for another page of the student: 'library' (the student shelf) */
+    ask: function (action, id, code) {
+      return fetch(URL_NEW, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: action, id: id, code: code, tz: tz }) })
         .then(function (r) { return r.json(); }).catch(function () { return null; });
     }
   };
