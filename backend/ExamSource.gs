@@ -4,14 +4,15 @@
  * It does nothing until the script property  EXAM_SOURCE  is set to  new.  Leave it unset today and every function below hands straight
  * back to the sheet version, exactly as before. Set it on the switch day (the same day EXAM_API_WRITES=1 is set in Vercel). Delete it to go back.
  *
- * Rabi'ah Ibtida'iyyah students (and so the Shahaadah exam) always stay on the sheet.
+ * Every level, Rabi'ah Ibtida'iyyah and the Shahaadah exam included, uses the new database. To keep a level on the sheet, put its key in EXS_PROTECTED_LEVELS
+ * here and in EX_PROTECTED_LEVELS in the new backend (api/_lib/config.js), for example 'rabiahibtidaiyah'.
  *
  * The patch script (scripts/patch-exam-source.js) renames four functions in Exams.gs to  ...Sheet_  and this file defines the new
  * ex_studentReport_, ex_resitList_, ex_resitPending_ and ex_resitDecide_ in their place.
  * Uses the script property EXAM_SYNC_SECRET (the same one ExamSync.gs uses).
  */
 const EXS_ADMIN_URL = 'https://www.himaayahschools.com/api/exam-admin';
-const EXS_PROTECTED_LEVELS = ['rabiahibtidaiyah'];            // same list as EX_PROTECTED_LEVELS in the new backend
+const EXS_PROTECTED_LEVELS = [];            // levels that stay on the sheet. Empty: every level uses the new database. Same list as EX_PROTECTED_LEVELS in the new backend
 
 function exs_new_() { return PropertiesService.getScriptProperties().getProperty('EXAM_SOURCE') === 'new'; }
 function exs_protectedLevel_(level) {
@@ -70,14 +71,20 @@ function ex_resitDecide_(me, p) {
   return { ok: true, message: d.message };
 }
 
-/* ===== any teacher action as an Admin (for the Owner/Dean exam panel: see Dean.gs) =====
-   Returns the new backend's answer, or null when this one belongs on the sheet (not switched, or a Rabi'ah Ibtida'iyyah exam or student). */
-function exs_adminOp_(who, op, args) {
-  if (!exs_new_()) return null;
-  const d = exs_call_({ part: 'op', op: op, args: args || {}, by: String(who && (who.Name || who.OwnerID) || ''), id: String(who && (who.OwnerID || who.TeacherID) || '') });
-  if (d && d.useOld) return null;
+/* ===== the Owner/Dean exam panel (exam_panel_ in Dean.gs) =====
+   Each one answers from the new database when EXAM_SOURCE=new, and from the sheet otherwise. A level kept on the sheet gets the sheet's answer. */
+function exs_panel_(me, op, args, sheetFn) {
+  if (!exs_new_()) return sheetFn();
+  const d = exs_call_({ part: 'op', op: op, args: args || {}, by: String(me && me.Name || ''), id: String(me && (me.TeacherID || me.OwnerID) || '') });
+  if (d && d.useOld) return sheetFn();
+  if (!d || d.ok === false) ex_fail_((d && d.error) || 'The new exam database could not do this.');
   return d;
 }
+function exs_tList_(me) { return exs_panel_(me, 'list', {}, function () { return ex_tList_(me); }); }
+function exs_tDetail_(me, p) { return exs_panel_(me, 'detail', { examId: p.examId }, function () { return ex_tDetail_(me, p); }); }
+function exs_tState_(me, p) { return exs_panel_(me, 'state', { examId: p.examId, state: p.state }, function () { return ex_tState_(me, p); }); }
+function exs_tSnaps_(me, p) { return exs_panel_(me, 'snaps', { examId: p.examId, studentId: p.studentId }, function () { return ex_tSnaps_(me, p); }); }
+function exs_tGrant_(me, p) { return exs_panel_(me, 'grant', { examId: p.examId, studentId: p.studentId, minutes: p.minutes, hours: p.hours }, function () { return ex_tGrant_(me, p); }); }
 
 /* Run this once from the Apps Script editor to check the link to the new exam database (it reads only). */
 function examSourceCheck() {

@@ -178,20 +178,20 @@ function dean_owing_() {
   return out;
 }
 
-/* ===== exams: scores, who missed an exam, and resits (Exams.gs does the work; the Dean and the Owner act as an admin teacher) ===== */
+/* ===== exams: scores, who missed an exam, and resits (Exams.gs does the work, or ExamSource.gs when the new exam database is in use; the Dean and the Owner act as an admin teacher) ===== */
 function exam_panel_(person, a, p) {
   const owner = String(p._panel) === 'owner', pid = String(person.OwnerID || person.DeanID);
   const me = { TeacherID: (owner ? 'OWNER:' : 'DEAN:') + pid, Name: String(person.Name || (owner ? 'Owner' : 'Dean')), Role: 'Admin' };
   a = String(a).replace(/^(dean_|ow_)/, '');
   try {
     if (a === 'exams') {
-      const l = ex_tList_(me);
+      const l = exs_tList_(me);
       return { ok: true, exams: l.exams.filter(function (e) { return e.Questions > 0 || e.OralMarks > 0; }).slice(0, 60).map(function (e) {
         return { ExamID: e.ExamID, Title: e.Title, Subject: e.Subject, Level: e.Level, Start: e.Start, Minutes: e.Minutes, Kind: e.Kind, State: e.State, Marks: e.Marks,
           Students: e.Students, Sat: e.Sat, ToMark: owner ? e.ToMark : 0, OralLeft: owner ? e.OralLeft : 0, Ended: e.Ended }; }) };
     }
     if (a === 'examdetail') {
-      const d = ex_tDetail_(me, p);
+      const d = exs_tDetail_(me, p);
       if (!owner) {   // the Dean sees attendance, allows and decides resits, but never scores, grades or marks
         return { ok: true, exam: d.exam, students: d.students.map(function (s) {
           const st = ['Absent', 'Resit allowed', 'Not yet'].indexOf(s.Status) >= 0 ? s.Status : 'Sat';
@@ -210,16 +210,16 @@ function exam_panel_(person, a, p) {
       if (!owner) return { ok: false, error: 'Unknown action.' };
       if (['Live', 'Draft'].indexOf(String(p.state)) < 0) return { ok: false, error: 'Unknown state.' };
       const lk2 = LockService.getScriptLock(); lk2.waitLock(20000);
-      try { ex_tState_(me, { examId: p.examId, state: p.state }); }
+      try { exs_tState_(me, { examId: p.examId, state: p.state }); }
       catch (er) { if (/start time has already passed/.test(String(er && er.message))) return { ok: false, error: 'The start time has already passed. Ask the teacher to set a new start time, then make it live.' }; throw er; }
       finally { lk2.releaseLock(); }
       return { ok: true, message: p.state === 'Live' ? 'The exam is live. Students at that level can see it now.' : 'The exam is back to draft.' };
     }
-    if (a === 'examsnaps') { if (!owner) return { ok: false, error: 'Unknown action.' }; return ex_tSnaps_(me, p); }
+    if (a === 'examsnaps') { if (!owner) return { ok: false, error: 'Unknown action.' }; return exs_tSnaps_(me, p); }
     if (a !== 'examgrant') return { ok: false, error: 'Unknown action.' };
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
-      const r = ex_tGrant_(me, p);
+      const r = exs_tGrant_(me, p);
       return { ok: true, message: 'Resit allowed. The student has ' + r.minutes + ' minutes once they press Start' + (r.until ? ', and can begin until ' + r.until.slice(0, 16).replace('T', ' ') : '') + '.' };
     } finally { lock.releaseLock(); }
   } catch (err) {

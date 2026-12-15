@@ -5,7 +5,8 @@
  *   MODE 'all'    reads and changes go to the new backend. Use this only after EXAM_API_WRITES=1 is set in Vercel and the sheet sync has been stopped.
  *
  * To go back at any time, set MODE to 'old' and push. Nothing else needs undoing.
- * Rabi'ah Ibtida'iyyah students and their exams (including the Shahaadah exam) are always answered by Apps Script: the new backend says so, and this file asks Apps Script.
+ * Every level, Rabi'ah Ibtida'iyyah and the Shahaadah exam included, uses the new backend. If a level is ever kept on Apps Script (EX_PROTECTED_LEVELS in api/_lib/config.js), the new
+ * backend answers "useOld" for it and this file asks Apps Script instead.
  * To try a mode in your own browser only, run this in the browser console, then reload:  localStorage.setItem('exam-backend', 'reads')   (remove it with localStorage.removeItem('exam-backend')).
  */
 (function () {
