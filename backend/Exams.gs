@@ -385,7 +385,7 @@ function ex_studentResit_(st, p) {
   return { ok: true, message: 'Your request has been sent. The school will reply here.' };
 }
 /* The Owner's list of requests, newest first. */
-function ex_resitList_() {
+function ex_resitListSheet_() {
   const resits = ex_table_('ExamResits'), exams = ex_table_('Exams'), studs = table_('Students'), byEx = {}, byStu = {};
   exams.rows.forEach(function (e) { byEx[key_(e.ExamID)] = e; });
   studs.rows.forEach(function (s) { byStu[key_(s.StudentID)] = s; });
@@ -395,8 +395,8 @@ function ex_resitList_() {
       Reason: String(r.Reason || ''), At: String(r.At || ''), Status: String(r.Status || 'Pending'), DecidedBy: String(r.DecidedBy || ''), Live: ex_state_(e) === 'Live' };
   }).sort(function (a, b) { return a.At < b.At ? 1 : -1; });
 }
-function ex_resitPending_() { return ex_table_('ExamResits').rows.filter(function (r) { return r.ExamID && String(r.Status || 'Pending') === 'Pending'; }).length; }
-function ex_resitDecide_(me, p) {
+function ex_resitPendingSheet_() { return ex_table_('ExamResits').rows.filter(function (r) { return r.ExamID && String(r.Status || 'Pending') === 'Pending'; }).length; }
+function ex_resitDecideSheet_(me, p) {
   const resits = ex_table_('ExamResits'), r = ex_resitRow_(resits, p.examId, p.studentId);
   if (!r) ex_fail_('That request was not found.');
   if (String(r.Status || 'Pending') !== 'Pending') ex_fail_('This request has already been answered.');
@@ -1004,7 +1004,7 @@ function ex_tGscore_(me, p) {
 }
 
 /* The student's own term report: CA 1 /20, CA 2 /20, Exam /60 per subject. Only published exam scores and teacher-typed scores are shown. */
-function ex_studentReport_(st, p) {
+function ex_studentReportSheet_(st, p) {
   const cur = schoolTerm_(), term = ex_str_(p.term, 40) || cur.Key, sid = String(st.StudentID).trim();
   const g = ex_gbCompute_(term, [st], true), cells = g.cells[sid] || {};
   const terms = {}; terms[cur.Key] = true;
