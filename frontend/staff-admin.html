@@ -19,21 +19,23 @@
 <div id="people"></div><div id="logs" hidden></div>
 </section>
 </main>
+<script src="js/staff-backend.js"></script>
 <script src="js/staff-common.js"></script>
 <script>
 var CR = null;
 function call(a, o) { return stApi(Object.assign({ action: a, id: CR.id, code: CR.code }, o || {})); }
 function tab(t) { ['people', 'logs'].forEach(function (x) { $(x).hidden = x !== t; }); document.querySelectorAll('#tabs .tab').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.t === t)); }); if (t === 'logs') loadLogs(); }
 function pill(s) { return '<span class="pill ' + (s === 'Active' ? 'ok' : s === 'Declined' ? 'bad' : '') + '">' + esc(s) + '</span>'; }
-function loadPeople() {
-  call('st_admin_list').then(function (d) {
+function loadPeople() { call('st_admin_list').then(drawPeople); }
+function drawPeople(d) {
+  {
     if (!d || !d.ok) { $('people').innerHTML = '<p class="err">' + esc((d && d.error) || 'Could not load.') + '</p>'; return; }
     $('people').innerHTML = d.people.length ? '<div class="card tablewrap"><table><thead><tr><th>ID</th><th>Name</th><th>Role</th><th>Contact</th><th>Status</th><th>Joined (they said)</th><th>Appointed</th><th></th></tr></thead><tbody>' + d.people.map(function (p) {
       var act = p.status === 'Active' ? '<button class="btn line sm" data-a="code" data-id="' + esc(p.staffId) + '" type="button">New code</button>' :
         '<input type="date" id="ap-' + esc(p.staffId) + '" value="' + esc(p.joined || d.today) + '" style="min-height:36px;width:auto"> <button class="btn sm" data-a="approve" data-id="' + esc(p.staffId) + '" type="button">Approve</button>' + (p.status === 'Pending' ? ' <button class="btn line sm" data-a="decline" data-id="' + esc(p.staffId) + '" type="button">Decline</button>' : '');
       return '<tr><td><b>' + esc(p.staffId) + '</b></td><td>' + esc(p.name) + '</td><td>' + esc(p.role) + '<br><small>' + esc(p.dept) + '</small></td><td>' + esc(p.email) + '<br>' + esc(p.phone) + '</td><td>' + pill(p.status) + '</td><td>' + esc(stDate(p.joined)) + '</td><td>' + esc(stDate(p.appointed)) + '</td><td>' + act + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<div class="card"><p>No one has registered yet. Share the page: <b>staff-register</b>.</p></div>';
-  });
+  }
 }
 function loadLogs() {
   call('st_admin_logs').then(function (d) {
@@ -53,7 +55,16 @@ document.addEventListener('click', function (e) {
 $('lf').addEventListener('submit', function (e) {
   e.preventDefault(); var b = $('go'), er = $('err'); er.textContent = ''; var id = $('oid').value.trim(), code = $('ocode').value.trim(); if (!id || !code) { er.textContent = 'Enter your Owner ID and access code.'; return; }
   b.disabled = true; CR = { id: id, code: code };
-  call('st_admin_list').then(function (d) { b.disabled = false; if (d && d.ok) { $('login').hidden = true; $('app').hidden = false; $('ocode').value = ''; loadPeople(); } else { CR = null; er.textContent = (d && d.error) || 'Could not sign in.'; } });
+  var early = false;
+  // With staff-backend 'fast', the new database's list is shown as soon as it arrives; Apps Script's answer then replaces it.
+  if (window.StaffBackend && StaffBackend.on()) StaffBackend.ask('st_admin_list', id, code).then(function (n) {
+    if (n && n.ok && !early && $('app').hidden) { early = true; $('login').hidden = true; $('app').hidden = false; $('ocode').value = ''; drawPeople(n); }
+  });
+  call('st_admin_list').then(function (d) {
+    b.disabled = false;
+    if (d && d.ok) { if (!early) { $('login').hidden = true; $('app').hidden = false; $('ocode').value = ''; } drawPeople(d); }
+    else if (!early) { CR = null; er.textContent = (d && d.error) || 'Could not sign in.'; }
+  });
 });
 </script>
 </body></html>

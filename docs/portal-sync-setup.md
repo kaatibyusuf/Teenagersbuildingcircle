@@ -28,3 +28,12 @@ progress reports, the email allowance, referral bank details. All actions that c
 - A Dean whose code is not yet protected simply signs in through Apps Script as before.
 - `api/owner.js` also changed: an enrolment that already has a Student ID or a confirmed payment no longer shows as waiting (this matches `Owner.gs`). Run `portalParityCheck` again.
 Not on the new database yet for the Dean: free class bookings, placement tests, stories, progress reports, exams, and everything that changes data.
+
+## Staff portal and Staff registrations page
+- `api/staff.js`: the staff member's first screen (`st_me`) and the owner's two lists (`st_admin_list`, `st_admin_logs`). Staff sign in with a protected code; the owner with the Owner code.
+- `js/staff-backend.js`: ships on `'old'`. Try it in your own browser: `localStorage.setItem('staff-backend','fast')` (undo with `'old'`).
+- `PortalSync.gs` now also copies `StaffRegistry` (protected code only; the staff email and phone are copied, because the owner list shows them) and `StaffLog`
+  (not in the sheet until the first work-log entry: "Tabs not found" for it is normal). Run `portalSyncAll` once, then `staffParityCheck`.
+- Not on the new database: registering, adding a work-log entry, approve / decline / new code, the public ID check page (`staff-verify`), and the ID card itself
+  (its check code is made with a secret that stays in Apps Script). In `fast` mode the card tab says "Loading your card…" until Apps Script answers.
+- `api/staff.js` holds a copy of the role list (`ST_ROLES` in Staff.gs). When a role is added, change both; `staffParityCheck` shows a difference if they drift.

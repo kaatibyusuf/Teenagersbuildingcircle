@@ -2,14 +2,14 @@
  *
  * Run  portalSyncNow  once (the first copy), then  portalSyncSetup  (repeats every minute). It sends a tab only when its contents changed,
  * and does nothing at all when the sheet has not changed. Bank details (BankName, AccountNumber, AccountName) are NEVER sent. Access codes are
- * sent only for the Owners and Deans tabs, and only in their protected form (h1$...).
+ * sent only for the Owners, Deans and StaffRegistry tabs, and only in their protected form (h1$...).
  * Uses the script property EXAM_SYNC_SECRET (the same one ExamSync.gs uses).
  *  portalSyncStatus  shows when it last ran.  portalSyncStop  removes the trigger.
  */
 const PSY_URL = 'https://www.himaayahschools.com/api/portal-sync';
 const PSY_TABS = ['Students', 'AcademyStudents', 'SkillsStudents', 'Payments', 'AcademyPayments', 'SkillsPayments', 'Enrolments', 'Referrers', 'Referral earnings',
-  'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners', 'Deans'];
-const PSY_SIGN_IN_TABS = ['Owners', 'Deans'];            // only these send an access code, and only a protected one (h1$...)
+  'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners', 'Deans', 'StaffRegistry', 'StaffLog'];
+const PSY_SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry'];            // only these send an access code, and only a protected one (h1$...)
 const PSY_DEAN_SKIP = /^(Email|Telegram)$/i;
 const PSY_SKIP_COLS = /^(BankName|AccountNumber|AccountName|Account Details)$/i;
 const PSY_MAX_CHARS = 3000000;

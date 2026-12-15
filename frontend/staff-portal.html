@@ -28,6 +28,7 @@
 </main>
 <script src="js/qrcode.js"></script>
 <script src="js/staff-id-card.js"></script>
+<script src="js/staff-backend.js"></script>
 <script src="js/staff-common.js"></script>
 <script>
 var S = null, CREDS = null, GUIDE = {
@@ -61,6 +62,7 @@ function drawLog() {
 }
 function drawCard() {
   var c = S.card, box = $('card');
+  if (!c) { box.innerHTML = '<div class="card narrow"><h2>My ID card</h2><p>Loading your card…</p></div>'; return; }
   if (!c.ready) { box.innerHTML = '<div class="card narrow"><h2>My ID card</h2><p>' + esc(c.why) + '</p></div>'; return; }
   box.innerHTML = '<div class="card"><h2>My ID card</h2><p class="lead">Add your passport photo when you are ready to print. It is not needed to view the card.</p><div id="cardMount"></div></div>';
   StaffID.mount($('cardMount'), { name: c.name, title: c.title, dept: c.dept, staffId: c.staffId, appointed: c.appointed, verifyUrl: c.verifyUrl });
@@ -70,9 +72,17 @@ $('lf').addEventListener('submit', function (e) {
   e.preventDefault(); var b = $('go'), er = $('err'); er.textContent = '';
   var id = $('sid').value.trim().toUpperCase(), code = $('scode').value.trim(); if (!id || !code) { er.textContent = 'Enter your staff ID and access code.'; return; }
   b.disabled = true; b.textContent = 'Checking…';
+  var early = false;
+  // With staff-backend 'fast', the new database's answer is shown as soon as it arrives. Apps Script answers too and supplies the ID card.
+  if (window.StaffBackend && StaffBackend.on()) StaffBackend.ask('st_me', id, code).then(function (n) {
+    if (n && n.ok && !S && !early) { early = true; CREDS = { id: id, code: code }; $('scode').value = ''; show(n); }
+  });
   stApi({ action: 'st_me', id: id, code: code }).then(function (d) {
     b.disabled = false; b.textContent = 'Sign in';
-    if (d && d.ok) { CREDS = { id: id, code: code }; $('scode').value = ''; show(d); } else er.textContent = (d && d.error) || 'Could not sign in.';
+    if (early) {
+      S.card = d && d.ok ? d.card : { ready: false, why: 'Could not load your ID card. Please sign in again.' };
+      if (!$('card').hidden) drawCard();
+    } else if (d && d.ok) { CREDS = { id: id, code: code }; $('scode').value = ''; show(d); } else er.textContent = (d && d.error) || 'Could not sign in.';
   });
 });
 document.addEventListener('click', function (e) { var g = e.target.closest && e.target.closest('[data-go]'); if (g) tab(g.dataset.go); var t = e.target.closest && e.target.closest('#tabs .tab'); if (t) tab(t.dataset.t); });
