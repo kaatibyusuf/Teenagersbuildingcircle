@@ -69,14 +69,14 @@ async function tab(db, name) {
   return (await db.query('select data from sheet_mirror where tab = $1 order by row_no', [name])).map((r) => (typeof r.data === 'string' ? JSON.parse(r.data) : r.data));
 }
 
-/* ---- sign in (acd_auth_ for the Owners tab) ---- */
-async function ownerAuth(db, id, code, pepper) {
+/* ---- sign in (acd_auth_ for the Owners tab, and for the Deans tab: only the tab, the id column and the lockout prefix differ) ---- */
+async function authTab(db, tabName, idField, prefix, id, code, pepper) {
   id = key(id).slice(0, 40); code = str(code).trim();
   if (!id || !code) return { error: 'Enter your ID and access code.' };
-  const lk = 'O:' + id;
+  const lk = prefix + id;
   const a = (await db.query('select fails, updated_at, locked_until from login_attempts where key = $1', [lk]))[0];
   if (a && a.locked_until && new Date(a.locked_until).getTime() > Date.now()) return { error: 'Too many attempts. Please try again in 15 minutes.' };
-  const row = (await tab(db, 'Owners')).filter((r) => key(r.OwnerID) === id)[0];
+  const row = (await tab(db, tabName)).filter((r) => key(r[idField]) === id)[0];
   const ok = !!row && key(row.Active) !== 'FALSE' && str(row.AccessCode).trim() !== '' && codeOk(row.AccessCode, code, pepper);
   if (!ok) {
     const stale = !a || Date.now() - new Date(a.updated_at).getTime() > C.LOCKOUT_SECONDS * 1000;
@@ -88,6 +88,7 @@ async function ownerAuth(db, id, code, pepper) {
   if (a) await db.query('delete from login_attempts where key = $1', [lk]);
   return { row };
 }
+const ownerAuth = (db, id, code, pepper) => authTab(db, 'Owners', 'OwnerID', 'O:', id, code, pepper);
 
 /* ---- the numbers (ow_payload_) ---- */
 async function payload(db, me) {
@@ -126,11 +127,16 @@ async function payload(db, me) {
   T.SkillsPayments.forEach((p) => addPay(p.Date, Number(p.Amount) || 0, p.Method, 'Skills School'));
 
   const enr = { month: 0, last: 0, byProg: {}, pending: [] };
+  const paidRefs = {};                                                         // an enrolment whose payment is already confirmed anywhere is not waiting any more
+  [['Payments', true], ['AcademyPayments', false], ['SkillsPayments', false]].forEach((x) => {
+    T[x[0]].forEach((p) => { const ok = !x[1] || str(p.Status).trim().toLowerCase() === 'confirmed'; if (ok && p.Reference) paidRefs[str(p.Reference).trim()] = true; });
+  });
   T.Enrolments.forEach((r) => {
     if (!r.Ref) return;
     const m = iso(r.Submitted).slice(0, 7), st = str(r.Status);
     if (m === month) { enr.month++; enr.byProg[r.Programme || 'Other'] = (enr.byProg[r.Programme || 'Other'] || 0) + 1; }
     if (m === last) enr.last++;
+    if (str(r.StudentID).trim() || paidRefs[str(r.Ref).trim()]) return;           // already confirmed or has an account
     if (['Receipt sent', 'Card paid'].indexOf(st) >= 0 || (st === 'Awaiting card payment' && dn(today) - dn(iso(r.Submitted) || today) <= 7)) {
       enr.pending.push({ Ref: str(r.Ref), Submitted: iso(r.Submitted, true), Name: str(r.StudentName), Programme: str(r.Programme), Plan: str(r.Plan), Status: st,
         Amount: Number(r.Amount) || 0, Phone: str(r.KinPhone), WhatsApp: waLink(r.KinPhone, 'Assalaamu alaykum. This is Himaayah Schools about the enrolment for ' + str(r.StudentName).split(' ')[0] + ' (' + r.Ref + ').') });
@@ -233,3 +239,5 @@ module.exports = async (req, res) => {
   } catch (e) { console.error(e); res.statusCode = 200; res.end(JSON.stringify({ ok: false, error: 'Something went wrong. Please try again.' })); }
 };
 module.exports.handle = handle;
+// shared with dean.js (the Dean panel reads the same copied tabs)
+module.exports.lib = { payload, tab, authTab, key, str, iso, dn, nice, payStatus, waLink, payLink, todayOf, fmtWat, schoolTerm, safeEq, DAY };

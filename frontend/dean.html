@@ -52,6 +52,7 @@ window.PORTAL_SHELL = {
 <script src="js/theme.js"></script>
 <script src="js/auth-guard.js"></script>
 <script src="js/force-change.js"></script>
+<script src="js/dean-backend.js"></script>
 <script src="js/portal-help.js" defer></script>
 <script src="js/i18n.js"></script>
 <script src="js/cookie-notice.js" defer></script>
@@ -100,7 +101,9 @@ const fdate = (iso, t) => { if (!iso) return '–'; const d = new Date(iso); ret
 const plural = (n, w) => n + ' ' + (n === 1 ? w : /[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : /(s|sh|ch|x)$/.test(w) ? w + 'es' : w + 's');
 const TABS = [['overview', 'Overview'], ['enrolments', 'Enrolments'], ['payments', 'Payments'], ['owing', 'Who owes'], ['students', 'Students'], ['exams', 'Exams'], ['trials', 'Free classes'], ['placement', 'Placement tests'], ['stories', 'Stories'], ['growth', 'Growth'], ['announce', 'Announcements'], ['chats', 'Student groups'], ['reset', 'Reset code'], ['account', 'Account']];
 let D = null;
-const S = { tab: 'overview', open: {}, q: '', prog: '', owe: '', exl: undefined, exd: null };
+/* With dean-backend 'fast' the page opens on the new database's answer; these sections need the parts that only Apps Script has, so they wait for it. */
+const WAIT_FULL = { trials: 1, placement: 1, stories: 1, growth: 1 };
+const S = { partial: false, tab: 'overview', open: {}, q: '', prog: '', owe: '', exl: undefined, exd: null };
 
 /* ---------- talking to the school server ---------- */
 const creds = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; } };
@@ -117,7 +120,7 @@ async function act(action, extra, btn) {
   busy = true; const old = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
   try {
     const d = await api(action, extra);
-    if (d.ok) { D = d; if (d.message) toast(d.message); render(); return true; }
+    if (d.ok) { D = d; S.partial = false; if (d.message) toast(d.message); render(); return true; }
     toast(d.error || 'Could not save. Please try again.', true);
   } catch (e) { toast('Could not reach the school server. Please try again.', true); }
   finally { busy = false; if (btn && document.contains(btn)) { btn.disabled = false; btn.textContent = old; } }
@@ -159,7 +162,7 @@ function vOverview() {
         ${tile(k.dueSoon, 'due in the next week')}
         ${tile(k.waitlist, 'on the waitlist')}
       </div></article>
-    <article class="c w12 ow-todo"><h2>Needs your attention</h2>${todo.length ? `<ul class="ow-list">${todo.map((t) => `<li><span>${t[0]}</span><button class="btn btn-line btn-sm" type="button" data-act="${t[2] ? 'jump' : 'tab'}" data-t="${t[1]}" data-to="${t[2] || ''}">Open</button></li>`).join('')}</ul>` : empty('Nothing waiting. Alhamdulillah.')}</article>
+    <article class="c w12 ow-todo"><h2>Needs your attention</h2>${todo.length ? `<ul class="ow-list">${todo.map((t) => `<li><span>${t[0]}</span><button class="btn btn-line btn-sm" type="button" data-act="${t[2] ? 'jump' : 'tab'}" data-t="${t[1]}" data-to="${t[2] || ''}">Open</button></li>`).join('')}</ul>` : empty(S.partial ? 'Checking for anything else…' : 'Nothing waiting. Alhamdulillah.')}</article>
     <article class="c w6"><h2>Just enrolled</h2>${newest.length ? tbl(['Student', 'Programme', 'Status', 'Sent'], newest.map((r) => `<tr><td><b>${esc(r.Name)}</b>${r.StudentID ? `<br><span class="sub" translate="no">${esc(r.StudentID)}</span>` : ''}</td><td>${esc(r.Programme)}<br><span class="sub">${esc(r.Plan)}</span></td><td><span class="pill p-sky">${esc(r.Status)}</span></td><td>${fdate(r.Submitted, 1)}</td></tr>`)) : empty('No enrolments in the last 30 days.')}</article>
     <article class="c w6"><h2>Just paid</h2>${latest.length ? tbl(['Student', 'Amount', 'Method', 'Date'], latest.map((p) => `<tr><td><b>${esc(p.Name || p.StudentID)}</b><br><span class="sub">${esc(p.Programme)}</span></td><td>${naira(p.Amount)}</td><td>${esc(p.Method)}</td><td>${fdate(p.Date)}</td></tr>`)) : empty('No payments in the last 30 days.')}</article>
     <article class="c w6"><h2>Active students</h2>${hbars(D.active)}</article>
@@ -337,7 +340,7 @@ function render() {
     <div class="chips"><span>${fdate(D.today)}</span>${D.term ? `<span>Madrasah: ${esc(D.term.Label)}</span>` : ''}<span>${plural(k.active, 'active student')}</span><span>${k.overdue} overdue</span><span>${plural(k.enrolMonth, 'enrolment')} this month</span></div></div>
     <button class="btn btn-line btn-sm" type="button" data-act="refresh" data-tab="refresh">Refresh</button></section>
   <nav class="tabs acx-tabs" role="tablist" aria-label="Sections">${TABS.map(([t, l]) => `<button role="tab" type="button" data-act="tab" data-tab="${t}" data-t="${t}" aria-selected="${S.tab === t}">${l}</button>`).join('')}</nav>
-  <div id="view">${VIEWS[S.tab]()}</div>
+  <div id="view">${S.partial && WAIT_FULL[S.tab] ? '<p class="sub" role="status">Loading this section…</p>' : VIEWS[S.tab]()}</div>
   <p class="foot">Figures come straight from the school sheet.</p>`;
 }
 
@@ -417,11 +420,20 @@ function showApp() { $('login').hidden = true; app.hidden = false; $('out').hidd
 async function signIn(id, code, silent) {
   const btn = $('go'), err = $('err'); err.textContent = ''; btn.disabled = true; btn.textContent = 'Signing in…';
   sessionStorage.setItem(KEY, JSON.stringify({ id, code }));
+  let early = false;
   try {
+    // With dean-backend 'fast', the new database's answer is shown as soon as it arrives; Apps Script then fills in the rest.
+    if (window.DeanBackend && DeanBackend.on()) DeanBackend.login(id, code).then((n) => {
+      if (n && n.ok && !D && !early) { early = true; D = DeanBackend.partial(n); S.partial = true; showApp(); }
+    });
     const d = await api('dean_login');
-    if (d.ok) { D = d; showApp(); }
+    if (d.ok) { D = d; S.partial = false; if (early) render(); else showApp(); }
+    else if (early) { toast(d.error || 'Some sections could not load. Tap Refresh to try again.', true); }
     else { sessionStorage.removeItem(KEY); if (!silent) err.textContent = d.error || 'Could not sign in.'; }
-  } catch (e) { if (!silent) { sessionStorage.removeItem(KEY); err.textContent = 'Could not reach the school server. Please try again.'; } }
+  } catch (e) {
+    if (early) toast('Some sections could not load. Tap Refresh to try again.', true);
+    else if (!silent) { sessionStorage.removeItem(KEY); err.textContent = 'Could not reach the school server. Please try again.'; }
+  }
   btn.disabled = false; btn.textContent = 'Sign in';
 }
 $('lf').addEventListener('submit', (e) => { e.preventDefault(); const id = $('tid').value.trim(), code = $('tcode').value.trim(); if (!id || !code) { $('err').textContent = 'Enter your Dean ID and access code.'; return; } signIn(id, code); });

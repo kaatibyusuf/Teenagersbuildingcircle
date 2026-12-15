@@ -1,12 +1,14 @@
 'use strict';
 // Vercel function: POST /api/portal-sync. Receives copies of chosen sheet tabs from Apps Script (PortalSync.gs).
 // Needs the secret EXAM_SYNC_SECRET (the same one the exam sync uses). Bank details are never stored: those columns are dropped here even if they are sent.
-// Access codes are kept only for the Owners tab, and only in their protected form (h1$...).
+// Access codes are kept only for the Owners and Deans tabs, and only in their protected form (h1$...).
 const crypto = require('crypto');
 const { getDb } = require('./_lib/db');
 
 const TABS = ['Students', 'AcademyStudents', 'SkillsStudents', 'Payments', 'AcademyPayments', 'SkillsPayments', 'Enrolments', 'Referrers', 'Referral earnings',
-  'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners'];
+  'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners', 'Deans'];
+const SIGN_IN_TABS = ['Owners', 'Deans'];                                    // the only tabs whose (protected) access codes are kept, for signing in on the new backend
+const DEAN_DROP = /^(Email|Telegram)$/i;                                   // the Dean panel does not need these
 const BANK = /^(BankName|AccountNumber|AccountName|Account Details)$/i;
 const safeEq = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
 
@@ -14,7 +16,8 @@ function clean(tab, row) {
   const o = {};
   Object.keys(row || {}).forEach((k) => {
     if (BANK.test(k)) return;
-    if (/^AccessCode$/i.test(k)) { if (tab === 'Owners' && /^h1\$/.test(String(row[k]))) o[k] = row[k]; return; }
+    if (tab === 'Deans' && DEAN_DROP.test(k)) return;
+    if (/^AccessCode$/i.test(k)) { if (SIGN_IN_TABS.indexOf(tab) >= 0 && /^h1\$/.test(String(row[k]))) o[k] = row[k]; return; }
     o[k] = row[k];
   });
   return o;

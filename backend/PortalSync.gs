@@ -2,13 +2,15 @@
  *
  * Run  portalSyncNow  once (the first copy), then  portalSyncSetup  (repeats every minute). It sends a tab only when its contents changed,
  * and does nothing at all when the sheet has not changed. Bank details (BankName, AccountNumber, AccountName) are NEVER sent. Access codes are
- * sent only for the Owners tab, in their protected form.
+ * sent only for the Owners and Deans tabs, and only in their protected form (h1$...).
  * Uses the script property EXAM_SYNC_SECRET (the same one ExamSync.gs uses).
  *  portalSyncStatus  shows when it last ran.  portalSyncStop  removes the trigger.
  */
 const PSY_URL = 'https://www.himaayahschools.com/api/portal-sync';
 const PSY_TABS = ['Students', 'AcademyStudents', 'SkillsStudents', 'Payments', 'AcademyPayments', 'SkillsPayments', 'Enrolments', 'Referrers', 'Referral earnings',
-  'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners'];
+  'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners', 'Deans'];
+const PSY_SIGN_IN_TABS = ['Owners', 'Deans'];            // only these send an access code, and only a protected one (h1$...)
+const PSY_DEAN_SKIP = /^(Email|Telegram)$/i;
 const PSY_SKIP_COLS = /^(BankName|AccountNumber|AccountName|Account Details)$/i;
 const PSY_MAX_CHARS = 3000000;
 
@@ -25,7 +27,8 @@ function psy_rows_(name) {
     const o = { _row: i + 1 }; let any = false;
     for (let c = 0; c < head.length; c++) {
       if (!head[c] || PSY_SKIP_COLS.test(head[c])) continue;
-      if (/^AccessCode$/i.test(head[c]) && name !== 'Owners') continue;       // codes of other people never leave the sheet
+      if (name === 'Deans' && PSY_DEAN_SKIP.test(head[c])) continue;
+      if (/^AccessCode$/i.test(head[c]) && (PSY_SIGN_IN_TABS.indexOf(name) < 0 || !/^h1\$/.test(String(v[i][c])))) continue;   // codes of other people, and unprotected codes, never leave the sheet
       const x = psy_cell_(v[i][c]); if (x !== '' && x != null) any = true; o[head[c]] = x;
     }
     if (any) out.push(o);
@@ -67,6 +70,8 @@ function portalSyncNow(force) {
     if (sent.length || missing.length) console.log('Portal sync: sent ' + (sent.join(', ') || 'nothing') + (missing.length ? '. Tabs not found: ' + missing.join(', ') : '') + '.');
   } finally { lock.releaseLock(); }
 }
+/* Sends every tab again, even if nothing changed. Run it once after a new tab (such as Deans) is added to the list. */
+function portalSyncAll() { portalSyncNow(true); }
 function portalSyncSetup() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'portalSyncNow') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('portalSyncNow').timeBased().everyMinutes(1).create();

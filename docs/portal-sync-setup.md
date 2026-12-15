@@ -19,3 +19,12 @@ Steps
 
 Not on the new database yet (the page keeps getting these from Apps Script): staff pay, sponsorships, testimonials, trial classes, placement tests,
 progress reports, the email allowance, referral bank details. All actions that change data (mark paid, confirm an enrolment, and so on).
+
+## Dean panel (dean.html)
+- `api/dean.js`: the Dean dashboard numbers (overview, enrolments, payments, who owes, students), built from the same copy. Sign-in uses the `Deans` tab.
+- `js/dean-backend.js`: ships on `'old'` (nobody notices). Your own browser can try it with `localStorage.setItem('dean-backend','fast')` (undo with `'old'`).
+- `PortalSync.gs` now also copies the `Deans` tab: only the protected access code (`h1$...`) is sent. The Dean's email and Telegram are not sent.
+  After adding the file, run `portalSyncAll` once so the new tab goes across, then `deanParityCheck` (expect `Differences: 0`).
+- A Dean whose code is not yet protected simply signs in through Apps Script as before.
+- `api/owner.js` also changed: an enrolment that already has a Student ID or a confirmed payment no longer shows as waiting (this matches `Owner.gs`). Run `portalParityCheck` again.
+Not on the new database yet for the Dean: free class bookings, placement tests, stories, progress reports, exams, and everything that changes data.
