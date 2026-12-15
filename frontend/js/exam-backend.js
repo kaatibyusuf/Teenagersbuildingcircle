@@ -10,7 +10,7 @@
  * To try a mode in your own browser only, run this in the browser console, then reload:  localStorage.setItem('exam-backend', 'reads')   (remove it with localStorage.removeItem('exam-backend')).
  */
 (function () {
-  var MODE = 'old';
+  var MODE = 'reads';
   var OLD_URL = 'https://script.google.com/macros/s/AKfycby0AsifBuB_Ad7g1SjDXCipaDU27-BrzYWf67muw5jeY_C0_0uz8AhQYYXdiNRQhvqX/exec';
   var HOST = location.hostname, SAME = /(^|\.)himaayahschools\.com$/.test(HOST);
   var NEW_URL = SAME ? '/api/exam' : 'https://www.himaayahschools.com/api/exam';      // from localhost the live API is used (it allows localhost)
