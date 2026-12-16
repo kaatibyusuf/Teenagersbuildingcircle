@@ -57,7 +57,7 @@ Still on Apps Script, filling in a moment later: the personal note. Everything t
 
 - Extra tabs copied: AcademyTutors, AcademyMocks, AcademyReading, AcademyAnnouncements, AcademyAttendance, AcademyTasks, AcademyTaskSubmissions, AcademyTests, AcademyAttempts, AcademyGroups, AcademyFamilies, AcademyFamilyPosts, AcademySessions.
 - **AcademyStudents now sends each student's protected access code** (`h1$...`), like Students. A plain, old-style code is never sent; that student signs in through Apps Script as before.
-- Never copied: tutor access codes, tutor email and WhatsApp, each student's CBT answers (the `Answers` column), the question bank and question keys (AcademyQuestions, AcademyMockBank), AcademyAdmins.
+- Never copied: each student's CBT answers (the `Answers` column), the question bank and question keys (AcademyQuestions, AcademyMockBank).
 - A student whose fee is overdue, or whose code was not copied, is answered by Apps Script (including the pay-now screen).
 - Students sign in with the Student ID or the matric number, as before. Wrong tries are counted separately on the new side (prefix `A:`), 5 tries then 15 minutes.
 - After pasting `PortalSync.gs` and `PortalParity.gs`, run `portalSyncAll` once, then `academyParityCheck` (expect `Differences: 0`; pass a number for more students, e.g. `academyParityCheck(60)`).
@@ -65,6 +65,15 @@ Still on Apps Script, filling in a moment later: the personal note. Everything t
 ## Academy mentor portal (academy-tutor.html)
 
 - New function `/api/academy-tutor` answers the mentor's sign-in screen (students, tasks and submissions, tests, families and boards, classes, register). Everything that saves still goes to Apps Script.
-- `AcademyTutors` is now a sign-in tab: a mentor's access code is copied only in its protected form (`h1$...`). A mentor whose code is not protected is answered by Apps Script. Mentor email and WhatsApp are never copied.
+- `AcademyTutors` is now a sign-in tab: a mentor's access code is copied only in its protected form (`h1$...`). A mentor whose code is not protected is answered by Apps Script. Mentor email and WhatsApp are now copied too (the admin forms show them); see the admin section below.
 - After pasting `PortalSync.gs` and `PortalParity.gs`: run `portalSyncAll`, then `academyTutorParityCheck` (expect "Differences: 0").
+- Rollback: set `MODE` to `'old'` in `js/academy-backend.js` and push, or in one browser `localStorage.setItem('academy-backend','old')`.
+
+## Academy admin portal (academy-admin.html)
+
+- New function `/api/academy-admin` answers the admin's sign-in screen (reports, students, removed students, mentors, families and boards, class groups, payments). Everything that saves, the mock analytics tab and the read-only student view stay on Apps Script.
+- `AcademyAdmins` is now a sign-in tab: an admin's access code is copied only in its protected form (`h1$...`); an admin whose code is not protected is answered by Apps Script. The admin's own email is never copied.
+- Mentor email and WhatsApp are copied now (the admin's mentor form shows them). Student email and WhatsApp were already copied.
+- Wrong tries are counted separately on the new side (prefix `AA:`), 5 tries then 15 minutes.
+- After pasting `PortalSync.gs` and `PortalParity.gs`: run `portalSyncAll`, then `academyAdminParityCheck` (expect "Differences: 0").
 - Rollback: set `MODE` to `'old'` in `js/academy-backend.js` and push, or in one browser `localStorage.setItem('academy-backend','old')`.

@@ -14,6 +14,7 @@
 <script src="js/theme.js"></script>
 <script src="js/auth-guard.js"></script>
 <script src="js/tz.js"></script>
+<script src="js/academy-backend.js"></script>
 <script src="js/force-change.js"></script>
 <script src="js/portal-help.js" defer></script>
 <script src="js/groups.js" defer></script>
@@ -418,12 +419,24 @@ function show(data, id, code) {
 async function resume(testId) {
   try { const d = await api('acd_cbt_start', { testId }); if (d.ok) startRun(d.attempt); else { try { sessionStorage.removeItem('hc-run'); } catch (e) {} } } catch (e) {}
 }
+const typingNow = () => { const e = document.activeElement; return !!e && $('app').contains(e) && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName); };
+/* Sign-in asks Apps Script and, when the fast path is on, the new database too. The first good answer from the new database is shown at once; Apps Script's full answer (with the personal note) replaces it.
+   If Apps Script then says no, the page goes back to the login screen. A fee-locked student or an uncopied code is answered by Apps Script alone. */
+async function loginBoth(id, code, silent) {
+  let early = false, settled = false;
+  if (!VIEW && window.AcademyBackend && AcademyBackend.on()) AcademyBackend.login(id, code).then((d) => { if (d && d.ok && !D && !settled) { early = true; show(d, id, code); } });
+  try {
+    const d = await call({ action: 'acd_login', id, code }); settled = true;
+    if (d.ok && !d.locked) { if (early) { D = d; if (!RUN && !typingNow()) render(); } else show(d, id, code); return null; }
+    if (d.ok) { show(d, id, code); return null; }
+    if (early) { D = null; sessionStorage.removeItem(KEY); $('app').hidden = true; $('app').innerHTML = ''; $('out').hidden = true; $('login').hidden = false; $('scode').value = ''; return d.error || 'Could not sign in.'; }
+    if (silent) sessionStorage.removeItem(KEY);
+    return silent ? null : (d.error || 'Could not sign in.');
+  } catch (e) { settled = true; return early || silent ? null : 'Could not reach the school server. Please try again.'; }
+}
 async function signIn(id, code) {
   const btn = $('go'), err = $('err'); err.textContent = ''; btn.disabled = true; btn.textContent = 'Signing in…';
-  try {
-    const d = await call({ action: 'acd_login', id, code });
-    if (d.ok) show(d, id, code); else err.textContent = d.error || 'Could not sign in.';
-  } catch (e) { err.textContent = 'Could not reach the school server. Please try again.'; }
+  const m = await loginBoth(id, code, false); if (m) err.textContent = m;
   btn.disabled = false; btn.textContent = 'Sign in';
 }
 $('demoNote').hidden = true;
@@ -529,7 +542,7 @@ if (VIEW) {
     .catch(() => { $('app').hidden = false; $('app').innerHTML = '<p class="foot">Could not reach the school server. Please try again.</p>'; });
 } else {
   const c = creds();
-  if (c) call({ action: 'acd_login', id: c.id, code: c.code }).then((d) => { if (d.ok) show(d, c.id, c.code); else sessionStorage.removeItem(KEY); }).catch(() => {});
+  if (c) loginBoth(c.id, c.code, true);
 }
 /* Connect Telegram: asks for a one-time link (valid 15 minutes) and shows it as a button to tap */
 document.addEventListener('click', async (e) => {

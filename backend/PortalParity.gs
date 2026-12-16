@@ -135,3 +135,25 @@ function academyTutorParityCheck() {
   bad.slice(0, 30).forEach(function (l) { console.log('DIFF  ' + l); });
   if (!bad.length) console.log('All the same.');
 }
+
+/* The Academy admin portal (academy-admin.html): the whole page for each active admin, compared with the new database's answer. Same rules as the checks above. */
+const PPA_ADMIN_URL = 'https://www.himaayahschools.com/api/academy-admin';
+function academyAdminParityCheck() {
+  if (typeof portalSyncNow === 'function') { try { portalSyncNow(); } catch (e) { console.log('Could not refresh the copy first: ' + String(e && e.message || e)); } }
+  const secret = PropertiesService.getScriptProperties().getProperty('EXAM_SYNC_SECRET');
+  if (!secret || String(secret).length < 24) throw new Error('Add the script property EXAM_SYNC_SECRET first.');
+  const rows = acd_t_(ACD.Admins).rows.filter(function (r) { return r.AdminID && key_(r.Active) !== 'FALSE'; });
+  const ask = function (r) { return { url: PPA_ADMIN_URL, method: 'post', contentType: 'application/json', payload: JSON.stringify({ part: 'check', secret: secret, id: String(r.AdminID).trim() }), muteHttpExceptions: true }; };
+  const bad = [];
+  CacheService.getScriptCache().remove('acd_board');
+  rows.forEach(function (r) {
+    let t = UrlFetchApp.fetch(PPA_ADMIN_URL, ask(r)).getContentText(), mine; try { mine = JSON.parse(t); } catch (e) { mine = null; }
+    if (!mine || mine.ok === false) { Utilities.sleep(800); t = UrlFetchApp.fetch(PPA_ADMIN_URL, ask(r)).getContentText(); try { mine = JSON.parse(t); } catch (e) { mine = null; } }
+    if (!mine || mine.ok === false) { bad.push(r.AdminID + ': ' + ((mine && mine.error) || 'the new database did not answer properly')); return; }
+    const sheet = JSON.parse(JSON.stringify(acd_adminPayload_(r)));
+    const d = exp_diff_(sheet, mine, r.AdminID); if (d) bad.push(d);
+  });
+  console.log('Academy admin parity: ' + rows.length + ' admins compared. Differences: ' + bad.length + '.');
+  bad.slice(0, 30).forEach(function (l) { console.log('DIFF  ' + l); });
+  if (!bad.length) console.log('All the same.');
+}

@@ -49,6 +49,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="js/reset-panel.js"></script>
+<script src="js/academy-backend.js"></script>
 <script>
 /* ===== SETTINGS ===== Same Apps Script web app as the other portals. */
 const API_URL = 'https://script.google.com/macros/s/AKfycby0AsifBuB_Ad7g1SjDXCipaDU27-BrzYWf67muw5jeY_C0_0uz8AhQYYXdiNRQhvqX/exec';
@@ -419,14 +420,21 @@ app.addEventListener('submit', (e) => {
 
 /* ---------- login ---------- */
 function showApp() { $('login').hidden = true; app.hidden = false; $('out').hidden = false; render(); window.scrollTo(0, 0); }
+const typing = () => { const e = document.activeElement; return !!e && app.contains(e) && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName); };
 async function signIn(id, code, silent) {
   const btn = $('go'), err = $('err'); err.textContent = ''; btn.disabled = true; btn.textContent = 'Signing in…';
   sessionStorage.setItem(KEY, JSON.stringify({ id, code }));
+  let early = null, settled = false;
+  if (window.AcademyBackend && AcademyBackend.on()) AcademyBackend.adminLogin(id, code).then((d) => { if (d && d.ok && !D && !settled) { early = d; D = d; showApp(); } });   // the first good answer from the new database is shown at once
   try {
-    const d = await api('acda_login');
-    if (d.ok) { D = d; showApp(); }
-    else { sessionStorage.removeItem(KEY); if (!silent) err.textContent = d.error || 'Could not sign in.'; }
-  } catch (e) { if (!silent) { sessionStorage.removeItem(KEY); err.textContent = 'Could not reach the school server. Please try again.'; } }
+    const d = await api('acda_login'); settled = true;
+    if (d.ok) { const shown = early && D === early; D = d; if (!early) showApp(); else if (shown && !typing() && !busy) render(); }   // the full answer replaces the early one, unless a change was saved or a box is being typed in
+    else {
+      sessionStorage.removeItem(KEY);
+      if (early) { D = null; S.created = null; app.hidden = true; app.innerHTML = ''; $('out').hidden = true; $('login').hidden = false; $('tcode').value = ''; }
+      if (!silent || early) err.textContent = d.error || 'Could not sign in.';
+    }
+  } catch (e) { settled = true; if (!early) { sessionStorage.removeItem(KEY); if (!silent) err.textContent = 'Could not reach the school server. Please try again.'; } }
   btn.disabled = false; btn.textContent = 'Sign in';
 }
 $('demoNote').hidden = true;
