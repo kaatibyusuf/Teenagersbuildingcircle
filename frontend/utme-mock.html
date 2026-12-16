@@ -446,7 +446,7 @@
     'Every question has four options and one right answer. There is no negative marking, so answer every question.',
     'Your answers are saved as you go. When time ends, the mock is submitted for you.',
     'You can sit once each weekend. Your score shows the moment you submit, and the leaderboard updates as people finish.',
-    'The answers and explanations open on Monday, after the weekend is over, so nobody can pass answers to a candidate still writing.',
+    'The answers and explanations open on Sunday night, just after 11pm when the weekend is over, so nobody can pass answers to a candidate still writing.',
     'Switching to another tab is recorded. Sit it the way you will sit the real UTME: alone, no phone, no book.'
   ];
   const fillRules = (id) => { $(id).innerHTML = RULES().map((x) => '<li>' + esc(x) + '</li>').join(''); };
@@ -618,7 +618,7 @@
     $('pmBars').innerHTML = r.subjects.map((s, i) => '<div class="pm-bar1"><span>' + esc(s) + '</span><i><u style="width:' + Math.max(0, Math.min(100, Number(r.scores[i]) || 0)) + '%"></u></i><em>' + esc(r.scores[i]) + '</em></div>').join('');
     $('pmRank').textContent = r.rank ? 'You are ' + ord(r.rank) + ' of ' + r.of + ' candidate' + (r.of > 1 ? 's' : '') + ' so far this weekend.' : 'Your rank will show when the board updates.';
     $('pmReviewBtn').hidden = !r.review; $('pmReviewBtn').dataset.rv = r.weekend;
-    $('pmReviewNote').textContent = r.review ? '' : 'The answers and explanations open on Monday morning. Come back and review every question you missed.';
+    $('pmReviewNote').textContent = r.review ? '' : 'The answers and explanations open on Sunday night, just after 11pm. Come back and review every question you missed.';
   }
   async function openReview(weekend) {
     try {
