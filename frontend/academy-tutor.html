@@ -17,6 +17,7 @@
 <script src="js/portal-help.js" defer></script>
 <script src="js/groups.js" defer></script>
 <script src="js/i18n.js"></script>
+<script src="js/academy-backend.js"></script>
 <script src="js/cookie-notice.js" defer></script>
 <script src="js/source-track.js" defer></script>
 <!-- Vercel Analytics: counts visits once enabled in the Vercel dashboard -->
@@ -394,13 +395,21 @@ app.addEventListener('submit', async (e) => {
 
 /* ---------- login ---------- */
 function showApp() { $('login').hidden = true; app.hidden = false; $('out').hidden = false; render(); window.scrollTo(0, 0); }
+const typing = () => { const e = document.activeElement; return !!e && app.contains(e) && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName); };
 async function signIn(id, code, silent) {
   const btn = $('go'), err = $('err'); err.textContent = ''; btn.disabled = true; btn.textContent = 'Signing in…';
   sessionStorage.setItem(KEY, JSON.stringify({ id, code }));
+  let early = false, settled = false;
+  if (window.AcademyBackend && AcademyBackend.on()) AcademyBackend.tutorLogin(id, code).then((d) => { if (d && d.ok && !D && !settled) { early = true; D = d; showApp(); } });   // the first good answer from the new database is shown at once
   try {
-    const d = await api('acdt_login');
-    if (d.ok) { D = d; showApp(); } else { sessionStorage.removeItem(KEY); if (!silent) err.textContent = d.error || 'Could not sign in.'; }
-  } catch (e) { if (!silent) { sessionStorage.removeItem(KEY); err.textContent = 'Could not reach the school server. Please try again.'; } }
+    const d = await api('acdt_login'); settled = true;
+    if (d.ok) { const had = early; D = d; if (!had) showApp(); else if (!typing()) render(); }
+    else {
+      sessionStorage.removeItem(KEY);
+      if (early) { D = null; app.hidden = true; app.innerHTML = ''; $('out').hidden = true; $('login').hidden = false; $('tcode').value = ''; }
+      if (!silent || early) err.textContent = d.error || 'Could not sign in.';
+    }
+  } catch (e) { settled = true; if (!early) { sessionStorage.removeItem(KEY); if (!silent) err.textContent = 'Could not reach the school server. Please try again.'; } }
   btn.disabled = false; btn.textContent = 'Sign in';
 }
 $('demoNote').hidden = true;

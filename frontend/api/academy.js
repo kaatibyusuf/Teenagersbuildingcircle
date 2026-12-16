@@ -309,3 +309,4 @@ module.exports = async (req, res) => {
   } catch (e) { console.error(e); res.statusCode = 200; res.end(JSON.stringify({ ok: false, error: 'Something went wrong. Please try again.' })); }
 };
 module.exports.handle = handle;
+module.exports.h = { T, context, sittings, readingOf, metrics, board, familyPosts, sessionList, keys, matches, shift, monday, r1, num, SETTINGS };   // shared with academy-tutor.js

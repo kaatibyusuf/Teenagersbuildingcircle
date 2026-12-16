@@ -61,3 +61,10 @@ Still on Apps Script, filling in a moment later: the personal note. Everything t
 - A student whose fee is overdue, or whose code was not copied, is answered by Apps Script (including the pay-now screen).
 - Students sign in with the Student ID or the matric number, as before. Wrong tries are counted separately on the new side (prefix `A:`), 5 tries then 15 minutes.
 - After pasting `PortalSync.gs` and `PortalParity.gs`, run `portalSyncAll` once, then `academyParityCheck` (expect `Differences: 0`; pass a number for more students, e.g. `academyParityCheck(60)`).
+
+## Academy mentor portal (academy-tutor.html)
+
+- New function `/api/academy-tutor` answers the mentor's sign-in screen (students, tasks and submissions, tests, families and boards, classes, register). Everything that saves still goes to Apps Script.
+- `AcademyTutors` is now a sign-in tab: a mentor's access code is copied only in its protected form (`h1$...`). A mentor whose code is not protected is answered by Apps Script. Mentor email and WhatsApp are never copied.
+- After pasting `PortalSync.gs` and `PortalParity.gs`: run `portalSyncAll`, then `academyTutorParityCheck` (expect "Differences: 0").
+- Rollback: set `MODE` to `'old'` in `js/academy-backend.js` and push, or in one browser `localStorage.setItem('academy-backend','old')`.

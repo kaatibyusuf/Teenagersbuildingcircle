@@ -12,7 +12,7 @@ const PSY_TABS = ['Students', 'AcademyStudents', 'SkillsStudents', 'Payments', '
   'Hifdh', 'Murajaah', 'Results', 'Materials', 'Assignments', 'Submissions', 'Library',
   'AcademyTutors', 'AcademyMocks', 'AcademyReading', 'AcademyAnnouncements', 'AcademyAttendance', 'AcademyTasks', 'AcademyTaskSubmissions', 'AcademyTests',
   'AcademyAttempts', 'AcademyGroups', 'AcademyFamilies', 'AcademyFamilyPosts', 'AcademySessions'];
-const PSY_SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry', 'Students', 'AcademyStudents'];            // only these send an access code, and only a protected one (h1$...)
+const PSY_SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry', 'Students', 'AcademyStudents', 'AcademyTutors'];            // only these send an access code, and only a protected one (h1$...)
 const PSY_TAB_SKIP = { Deans: /^(Email|Telegram)$/i, AcademyTutors: /^(Email|WhatsApp)$/i, AcademyAttempts: /^Answers$/i };   // columns a tab never sends
 const PSY_SKIP_COLS = /^(BankName|AccountNumber|AccountName|Account Details)$/i;
 const PSY_MAX_CHARS = 3000000;

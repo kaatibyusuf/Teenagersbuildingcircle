@@ -10,7 +10,7 @@ const TABS = ['Students', 'AcademyStudents', 'SkillsStudents', 'Payments', 'Acad
   'Hifdh', 'Murajaah', 'Results', 'Materials', 'Assignments', 'Submissions', 'Library',
   'AcademyTutors', 'AcademyMocks', 'AcademyReading', 'AcademyAnnouncements', 'AcademyAttendance', 'AcademyTasks', 'AcademyTaskSubmissions', 'AcademyTests',
   'AcademyAttempts', 'AcademyGroups', 'AcademyFamilies', 'AcademyFamilyPosts', 'AcademySessions'];
-const SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry', 'Students', 'AcademyStudents'];                                    // the only tabs whose (protected) access codes are kept, for signing in on the new backend
+const SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry', 'Students', 'AcademyStudents', 'AcademyTutors'];                                    // the only tabs whose (protected) access codes are kept, for signing in on the new backend
 const DEAN_DROP = /^(Email|Telegram)$/i;                                   // the Dean panel does not need these
 const TAB_DROP = { Deans: DEAN_DROP, AcademyTutors: /^(Email|WhatsApp)$/i, AcademyAttempts: /^Answers$/i };   // columns a tab never sends: contacts the portals do not show; a student's answers
 const BANK = /^(BankName|AccountNumber|AccountName|Account Details)$/i;

@@ -106,3 +106,32 @@ function academyParityCheck(limit) {
   bad.slice(0, 30).forEach(function (l) { console.log('DIFF  ' + l); });
   if (!bad.length) console.log('All the same.');
 }
+
+/* The Academy mentor portal (academy-tutor.html): the whole page for each active mentor, compared with the new database's answer. Same rules as the checks above. */
+const PPA_TUTOR_URL = 'https://www.himaayahschools.com/api/academy-tutor';
+function academyTutorParityCheck() {
+  if (typeof portalSyncNow === 'function') { try { portalSyncNow(); } catch (e) { console.log('Could not refresh the copy first: ' + String(e && e.message || e)); } }
+  const secret = PropertiesService.getScriptProperties().getProperty('EXAM_SYNC_SECRET');
+  if (!secret || String(secret).length < 24) throw new Error('Add the script property EXAM_SYNC_SECRET first.');
+  const rows = acd_t_(ACD.Tutors).rows.filter(function (r) { return r.TutorID && key_(r.Active) !== 'FALSE'; });
+  const ask = function (r) { return { url: PPA_TUTOR_URL, method: 'post', contentType: 'application/json', payload: JSON.stringify({ part: 'check', secret: secret, id: String(r.TutorID).trim() }), muteHttpExceptions: true }; };
+  const answers = [], bad = [];
+  for (let i = 0; i < rows.length; i += 4) {
+    const got = UrlFetchApp.fetchAll(rows.slice(i, i + 4).map(ask));
+    got.forEach(function (g, j) {
+      let t = g.getContentText(), ok; try { ok = JSON.parse(t).ok !== false; } catch (e) { ok = false; }
+      if (!ok) { Utilities.sleep(800); t = UrlFetchApp.fetch(PPA_TUTOR_URL, ask(rows[i + j])).getContentText(); }
+      answers.push({ getContentText: function () { return t; }, getResponseCode: function () { return g.getResponseCode(); } });
+    });
+  }
+  const cache = CacheService.getScriptCache(); cache.remove('acd_board');
+  rows.forEach(function (r, i) {
+    let mine; try { mine = JSON.parse(answers[i].getContentText()); } catch (e) { bad.push(r.TutorID + ': the new database did not answer properly (HTTP ' + answers[i].getResponseCode() + ')'); return; }
+    if (!mine || mine.ok === false) { bad.push(r.TutorID + ': ' + ((mine && mine.error) || 'no answer')); return; }
+    const sheet = JSON.parse(JSON.stringify(acd_tutorPayload_(r)));
+    const d = exp_diff_(sheet, mine, r.TutorID); if (d) bad.push(d);
+  });
+  console.log('Academy mentor parity: ' + rows.length + ' mentors compared. Differences: ' + bad.length + '.');
+  bad.slice(0, 30).forEach(function (l) { console.log('DIFF  ' + l); });
+  if (!bad.length) console.log('All the same.');
+}
