@@ -146,6 +146,25 @@
       ],
       lost: 'Only the owner can reset an admin’s code. Ask the owner.'
     },
+    'staff-portal': {
+      title: 'Staff portal',
+      who: 'For Himaayah staff. Sign in with your Staff ID (for example HIM-MKT-0001) and your access code.',
+      find: [
+        'Overview: your role and what is expected of you.',
+        'Work log: add an entry for work you did and see your earlier entries.',
+        'My ID card: view your staff ID card once you are approved.'
+      ],
+      lost: 'Ask the owner to give you a new code. After you sign in with it you will be asked to choose your own.'
+    },
+    'staff-admin': {
+      title: 'Staff registrations',
+      who: 'For the school owner. Sign in with your Owner ID and access code.',
+      find: [
+        'People: approve or decline new staff registrations and set the appointment date.',
+        'Logs: see the work staff have logged.'
+      ],
+      lost: 'Another owner can reset your code. If you are the only owner, it has to be changed in the school sheet.'
+    },
     'owner': {
       title: 'Owner dashboard',
       who: 'For the school owner. Sign in with your Owner ID and access code.',
