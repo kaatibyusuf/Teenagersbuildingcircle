@@ -90,7 +90,7 @@ Still on Apps Script, filling in a moment later: the personal note. Everything t
 
 - Answered on the new side: sign-in only (`admin_login`, `tbca_login`). It returns students, teachers, levels and the 8 latest payments. Confirming a payment, assigning students and changing a code stay on Apps Script, and its answer replaces the first screen.
 - Both portals sign in on the Admins tab and share one lockout (key `AD:`), as in Apps Script. An admin whose code is not protected yet is answered by Apps Script.
-- New tabs copied: `Admins` (protected code only, email never) and `Teachers` (no codes, no email).
+- New tabs copied: `Admins` (protected code only, email never) and `Teachers` (no email; its protected codes were added with the Teacher portal).
 - If you edit `ADMIN_LEVELS` in Admin.gs or `TBC_COHORTS` in TBC.gs, change `LEVELS` or `COHORTS` at the top of `api/admin.js` too.
 - Check: run `portalSyncAll`, then `adminParityCheck`. Expect "Differences: 0."
 - Back out: set `MODE = 'old'` in `js/admin-backend.js` and push.
@@ -105,3 +105,14 @@ Still on Apps Script, filling in a moment later: the personal note. Everything t
 - If `PAR_LABEL` or the page rules in Parents.gs change, change `api/parents.js` the same way. `api/student.js` and `api/academy.js` now export the pieces `parents.js` reuses.
 - Check: run `portalSyncAll`, then `parentsParityCheck`. Expect "Differences: 0."
 - Back out: set `MODE = 'old'` in `js/parents-backend.js` and push.
+
+## Teacher portal
+
+`teacher.html` now shows its first screen from the new database (`/api/teacher`), the same way the other portals do.
+
+- Answered on the new side: sign-in only (`teacher_login`). It returns the teacher's students, hifdh, murajaah, results, attendance, assignments with each student's submission, and notices. Everything that changes data (attendance, results, assignments, marking, recitations, code changes) and listening to a recording stay on Apps Script.
+- The recitations and the voice answers on submissions (Recordings.gs) are not copied. The first screen says "Loading recitations…" and Apps Script's full answer, a moment later, fills them in.
+- New tabs copied: `Attendance`, and the `Teachers` access codes (protected form only, no email). A teacher whose code is not protected yet is answered by Apps Script without counting a wrong try. Wrong tries are counted under the key `TC:` (5 tries, then 15 minutes).
+- If the teacher rules in Teacher.gs or `tchNotices_` in Notices.gs change, change `api/teacher.js` the same way.
+- Check: run `portalSyncAll`, then `teacherParityCheck`. Expect "Differences: 0." (the recitations are left out of that comparison).
+- Back out: set `MODE = 'old'` in `js/teacher-backend.js` and push.

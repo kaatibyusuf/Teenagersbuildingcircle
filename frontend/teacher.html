@@ -90,6 +90,7 @@ window.PORTAL_SHELL = {
 <main id="app" class="wrap" hidden></main>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+<script src="js/teacher-backend.js"></script>
 <script>
 /* ===== SETTINGS =====
    Same web app URL as dashboard. While it is empty the page runs in DEMO mode. */
@@ -183,7 +184,7 @@ function vToday() {
     <button class="btn btn-ink" data-act="saveAtt" type="button">Save attendance</button>` : '<p class="empty" style="margin-top:12px">No students are assigned to you yet.</p>'}
   </article>
   <div class="c w4" style="display:grid;gap:16px;align-content:start;padding:0;background:none;box-shadow:none">
-    <article class="c" style="grid-column:auto"><h2>Needs marking</h2>${recWaiting().length ? `<ul class="list" style="margin-bottom:8px">${recWaiting().slice(0, 5).map((x) => `<li><span><b>${esc(x.Name)}</b><br><span class="sub">Recitation \u00B7 ${esc(x.Portion)}</span></span><button data-act="goRec" data-id="${esc(x.RecID)}" type="button">Listen</button></li>`).join('')}</ul>` : ''}${queue.length ? `<ul class="list">${queue.slice(0, 8).map((q) => `<li><span><b>${esc(q.r.Name)}</b><br><span class="sub">${esc(q.a.Title)}</span></span><button data-act="goMark" data-a="${esc(q.a.AssignmentID)}" type="button">Open</button></li>`).join('')}</ul>` : recWaiting().length ? '' : '<p class="empty">Nothing is waiting for you. Well done.</p>'}</article>
+    <article class="c" style="grid-column:auto"><h2>Needs marking</h2>${D.partial ? '<p class="sub">Loading recitations\u2026</p>' : ''}${recWaiting().length ? `<ul class="list" style="margin-bottom:8px">${recWaiting().slice(0, 5).map((x) => `<li><span><b>${esc(x.Name)}</b><br><span class="sub">Recitation \u00B7 ${esc(x.Portion)}</span></span><button data-act="goRec" data-id="${esc(x.RecID)}" type="button">Listen</button></li>`).join('')}</ul>` : ''}${queue.length ? `<ul class="list">${queue.slice(0, 8).map((q) => `<li><span><b>${esc(q.r.Name)}</b><br><span class="sub">${esc(q.a.Title)}</span></span><button data-act="goMark" data-a="${esc(q.a.AssignmentID)}" type="button">Open</button></li>`).join('')}</ul>` : recWaiting().length ? '' : '<p class="empty">Nothing is waiting for you. Well done.</p>'}</article>
     <article class="c" style="grid-column:auto"><h2>Next class</h2><p class="sub">Set the time and link for several students at once.</p>
       <form class="frm" data-form="class">${pick('cls', D.students, S.sel)}
       <div><label class="fl" for="ncw">Date and time</label><input class="in" type="datetime-local" id="ncw" name="nextClass"></div>
@@ -276,7 +277,7 @@ function vRecitations() {
   const list = S.recShow === 'marked' ? marked : waiting;
   return `<article class="c w12"><h2>Recitations</h2><p class="sub">Recordings sent by your Madrasah students. Listen, give a score out of 10 for memorisation and tajw\u012Bd and out of 5 for fluency, then choose Pass or Repeat. Any score can be left empty.</p>
     <div class="inline" style="margin:10px 0 4px"><button type="button" class="btn btn-sm ${S.recShow !== 'marked' ? 'btn-ink' : 'btn-line'}" data-act="recShow" data-v="waiting">Waiting (${waiting.length})</button><button type="button" class="btn btn-sm ${S.recShow === 'marked' ? 'btn-ink' : 'btn-line'}" data-act="recShow" data-v="marked">Marked (${marked.length})</button></div>
-    ${list.map(vRecItem).join('') || `<p class="empty" style="margin-top:12px">${S.recShow === 'marked' ? 'No marked recitations yet.' : 'No recitations are waiting. Students send them from their dashboard.'}</p>`}</article>`;
+    ${D.partial ? '<p class="empty" style="margin-top:12px">Loading recitations\u2026</p>' : list.map(vRecItem).join('') || `<p class="empty" style="margin-top:12px">${S.recShow === 'marked' ? 'No marked recitations yet.' : 'No recitations are waiting. Students send them from their dashboard.'}</p>`}</article>`;
 }
 async function recPlay(id, btn) {
   btn.disabled = true; btn.textContent = 'Loading\u2026';
@@ -392,14 +393,21 @@ app.addEventListener('submit', (e) => {
 
 /* ---------- login ---------- */
 function showApp() { $('login').hidden = true; app.hidden = false; $('out').hidden = false; render(); window.scrollTo(0, 0); }
+const typing = () => { const e = document.activeElement; return !!e && app.contains(e) && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName); };
 async function signIn(id, code, silent) {
   const btn = $('go'), err = $('err'); err.textContent = ''; btn.disabled = true; btn.textContent = 'Signing in…';
   sessionStorage.setItem('ht', JSON.stringify({ id, code }));
+  let early = null, settled = false;
+  if (API_URL && window.TeacherBackend && TeacherBackend.on()) TeacherBackend.login(id, code).then((d) => { if (d && d.ok && !D && !settled && creds().id) { d.partial = true; early = d; D = d; showApp(); } });   // the first good answer from the new database is shown at once (recitations still loading)
   try {
-    const d = await api('teacher_login');
-    if (d.ok) { D = d; showApp(); }
-    else { sessionStorage.removeItem('ht'); if (!silent) err.textContent = d.error || 'Could not sign in.'; }
-  } catch (e) { sessionStorage.removeItem('ht'); if (!silent) err.textContent = 'Could not reach the school server. Please try again.'; }
+    const d = await api('teacher_login'); settled = true;
+    if (d.ok) { if (!early) { D = d; showApp(); } else if (D === early) { D = d; if (!typing() && !busy) render(); } }   // the full answer replaces the early one, unless the teacher has already saved something or is typing
+    else {
+      sessionStorage.removeItem('ht');
+      if (early) { D = null; app.hidden = true; app.innerHTML = ''; $('out').hidden = true; $('login').hidden = false; $('tcode').value = ''; }
+      if (!silent || early) err.textContent = d.error || 'Could not sign in.';
+    }
+  } catch (e) { settled = true; if (!early) { sessionStorage.removeItem('ht'); if (!silent) err.textContent = 'Could not reach the school server. Please try again.'; } }
   btn.disabled = false; btn.textContent = 'Sign in';
 }
 $('demoNote').hidden = !!API_URL;

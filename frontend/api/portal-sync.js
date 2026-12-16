@@ -1,7 +1,7 @@
 'use strict';
 // Vercel function: POST /api/portal-sync. Receives copies of chosen sheet tabs from Apps Script (PortalSync.gs).
 // Needs the secret EXAM_SYNC_SECRET (the same one the exam sync uses). Bank details are never stored: those columns are dropped here even if they are sent.
-// Access codes are kept only for the Owners, Deans, StaffRegistry, Students, AcademyStudents, AcademyTutors, AcademyAdmins, Admins and Parents tabs, and only in their protected form (h1$...).
+// Access codes are kept only for the Owners, Deans, StaffRegistry, Students, AcademyStudents, AcademyTutors, AcademyAdmins, Admins, Parents and Teachers tabs, and only in their protected form (h1$...).
 const crypto = require('crypto');
 const { getDb } = require('./_lib/db');
 
@@ -9,8 +9,8 @@ const TABS = ['Students', 'Announcements', 'AcademyStudents', 'SkillsStudents', 
   'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners', 'Deans', 'StaffRegistry', 'StaffLog',
   'Hifdh', 'Murajaah', 'Results', 'Materials', 'Assignments', 'Submissions', 'Library',
   'AcademyTutors', 'AcademyAdmins', 'Admins', 'Teachers', 'AcademyMocks', 'AcademyReading', 'AcademyAnnouncements', 'AcademyAttendance', 'AcademyTasks', 'AcademyTaskSubmissions', 'AcademyTests',
-  'AcademyAttempts', 'AcademyGroups', 'AcademyFamilies', 'AcademyFamilyPosts', 'AcademySessions', 'Parents'];
-const SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry', 'Students', 'AcademyStudents', 'AcademyTutors', 'AcademyAdmins', 'Admins', 'Parents'];                                    // the only tabs whose (protected) access codes are kept, for signing in on the new backend
+  'AcademyAttempts', 'AcademyGroups', 'AcademyFamilies', 'AcademyFamilyPosts', 'AcademySessions', 'Parents', 'Attendance'];
+const SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry', 'Students', 'AcademyStudents', 'AcademyTutors', 'AcademyAdmins', 'Admins', 'Parents', 'Teachers'];                                    // the only tabs whose (protected) access codes are kept, for signing in on the new backend
 const DEAN_DROP = /^(Email|Telegram)$/i;                                   // the Dean panel does not need these
 const TAB_DROP = { Deans: DEAN_DROP, AcademyAdmins: /^Email$/i, Admins: /^Email$/i, Teachers: /^Email$/i, Parents: /^(Email|WhatsApp)$/i, AcademyAttempts: /^Answers$/i };   // columns a tab never sends: contacts the portals do not show (the admin's own email; mentor and student contacts are copied because the admin forms show them); a student's answers
 const BANK = /^(BankName|AccountNumber|AccountName|Account Details)$/i;
