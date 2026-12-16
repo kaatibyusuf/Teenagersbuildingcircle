@@ -2,16 +2,18 @@
  *
  * Run  portalSyncNow  once (the first copy), then  portalSyncSetup  (repeats every minute). It sends a tab only when its contents changed,
  * and does nothing at all when the sheet has not changed. Bank details (BankName, AccountNumber, AccountName) are NEVER sent. Access codes are
- * sent only for the Owners, Deans and StaffRegistry tabs, and only in their protected form (h1$...).
+ * sent only for the Owners, Deans, StaffRegistry, Students and AcademyStudents tabs, and only in their protected form (h1$...).
  * Uses the script property EXAM_SYNC_SECRET (the same one ExamSync.gs uses).
  *  portalSyncStatus  shows when it last ran.  portalSyncStop  removes the trigger.
  */
 const PSY_URL = 'https://www.himaayahschools.com/api/portal-sync';
 const PSY_TABS = ['Students', 'AcademyStudents', 'SkillsStudents', 'Payments', 'AcademyPayments', 'SkillsPayments', 'Enrolments', 'Referrers', 'Referral earnings',
   'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners', 'Deans', 'StaffRegistry', 'StaffLog',
-  'Hifdh', 'Murajaah', 'Results', 'Materials', 'Assignments', 'Submissions', 'Library'];
-const PSY_SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry', 'Students'];            // only these send an access code, and only a protected one (h1$...)
-const PSY_DEAN_SKIP = /^(Email|Telegram)$/i;
+  'Hifdh', 'Murajaah', 'Results', 'Materials', 'Assignments', 'Submissions', 'Library',
+  'AcademyTutors', 'AcademyMocks', 'AcademyReading', 'AcademyAnnouncements', 'AcademyAttendance', 'AcademyTasks', 'AcademyTaskSubmissions', 'AcademyTests',
+  'AcademyAttempts', 'AcademyGroups', 'AcademyFamilies', 'AcademyFamilyPosts', 'AcademySessions'];
+const PSY_SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry', 'Students', 'AcademyStudents'];            // only these send an access code, and only a protected one (h1$...)
+const PSY_TAB_SKIP = { Deans: /^(Email|Telegram)$/i, AcademyTutors: /^(Email|WhatsApp)$/i, AcademyAttempts: /^Answers$/i };   // columns a tab never sends
 const PSY_SKIP_COLS = /^(BankName|AccountNumber|AccountName|Account Details)$/i;
 const PSY_MAX_CHARS = 3000000;
 
@@ -28,7 +30,7 @@ function psy_rows_(name) {
     const o = { _row: i + 1 }; let any = false;
     for (let c = 0; c < head.length; c++) {
       if (!head[c] || PSY_SKIP_COLS.test(head[c])) continue;
-      if (name === 'Deans' && PSY_DEAN_SKIP.test(head[c])) continue;
+      if (PSY_TAB_SKIP[name] && PSY_TAB_SKIP[name].test(head[c])) continue;
       if (/^AccessCode$/i.test(head[c]) && (PSY_SIGN_IN_TABS.indexOf(name) < 0 || !/^h1\$/.test(String(v[i][c])))) continue;   // codes of other people, and unprotected codes, never leave the sheet
       const x = psy_cell_(v[i][c]); if (x !== '' && x != null) any = true; o[head[c]] = x;
     }

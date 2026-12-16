@@ -71,3 +71,38 @@ function studentParityCheck(limit) {
   bad.slice(0, 30).forEach(function (l) { console.log('DIFF  ' + l); });
   if (!bad.length) console.log('All the same.');
 }
+
+/* The Academy student dashboard: everything on the first screen (card, classes, mocks, reading, attendance, tasks, CBT list, leaderboard, family, Sunday mock board,
+   announcements, payments) must be the same on both sides, for each of up to 30 active Academy students (the school's day; the fee-locked ones too).
+   The personal note stays on Apps Script, so it is not compared. */
+const PPA_ACADEMY_URL = 'https://www.himaayahschools.com/api/academy';
+function academyParityCheck(limit) {
+  if (typeof portalSyncNow === 'function') { try { portalSyncNow(); } catch (e) { console.log('Could not refresh the copy first: ' + String(e && e.message || e)); } }
+  const secret = PropertiesService.getScriptProperties().getProperty('EXAM_SYNC_SECRET');
+  if (!secret || String(secret).length < 24) throw new Error('Add the script property EXAM_SYNC_SECRET first.');
+  const rows = acd_t_(ACD.Students).rows.filter(function (r) { return r.StudentID && key_(r.Active) !== 'FALSE'; }).slice(0, Math.max(1, Number(limit) || 30));
+  const ask = function (r) { return { url: PPA_ACADEMY_URL, method: 'post', contentType: 'application/json', payload: JSON.stringify({ part: 'check', secret: secret, id: String(r.StudentID).trim(), tz: '' }), muteHttpExceptions: true }; };
+  const answers = [], bad = [];
+  for (let i = 0; i < rows.length; i += 4) {   // a few at a time, so the check does not flood the database's connection limit
+    const got = UrlFetchApp.fetchAll(rows.slice(i, i + 4).map(ask));
+    got.forEach(function (g, j) {
+      let t = g.getContentText(), ok; try { ok = JSON.parse(t).ok !== false; } catch (e) { ok = false; }
+      if (!ok) { Utilities.sleep(800); t = UrlFetchApp.fetch(PPA_ACADEMY_URL, ask(rows[i + j])).getContentText(); }   // one more try
+      answers.push({ getContentText: function () { return t; }, getResponseCode: function () { return g.getResponseCode(); } });
+    });
+  }
+  const was = REQ_TZ_; REQ_TZ_ = '';
+  try {
+    const cache = CacheService.getScriptCache();   // the old side keeps the leaderboards for a few minutes: clear them so both sides are worked out now
+    cache.remove('acd_board'); try { acm_series_(acd_ctx_()).forEach(function (s) { cache.remove('acm_st_' + s.series); }); } catch (e) {}
+    rows.forEach(function (r, i) {
+      let mine; try { mine = JSON.parse(answers[i].getContentText()); } catch (e) { bad.push(r.StudentID + ': the new database did not answer properly (HTTP ' + answers[i].getResponseCode() + ')'); return; }
+      if (!mine || mine.ok === false) { bad.push(r.StudentID + ': ' + ((mine && mine.error) || 'no answer')); return; }
+      const sheet = JSON.parse(JSON.stringify(acdStudentPayloadBase_(r)));
+      const d = exp_diff_(sheet, mine, r.StudentID); if (d) bad.push(d);
+    });
+  } finally { REQ_TZ_ = was; }
+  console.log('Academy dashboard parity: ' + rows.length + ' students compared. Differences: ' + bad.length + '.');
+  bad.slice(0, 30).forEach(function (l) { console.log('DIFF  ' + l); });
+  if (!bad.length) console.log('All the same.');
+}

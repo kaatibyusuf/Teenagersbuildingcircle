@@ -49,3 +49,15 @@ What still comes from Apps Script, and fills in a moment later: announcements, t
 - Router `js/student-backend.js` ships on `'old'`. Try it in one browser: `localStorage.setItem('student-backend','fast')`. Go back with `'old'`.
 - The student shelf (student-library.html) uses the same router and sign-in; the Library tab is copied too.
 - Check it on your real data: run `studentParityCheck` in Apps Script (compares up to 30 active students; pass a number for more, e.g. `studentParityCheck(60)`).
+
+## Academy student dashboard (academy-dashboard.html)
+
+`api/academy.js` answers the first screen from the copy: the student card, class links and classes, mocks, reading target, attendance, tasks, CBT list, 30-day leaderboard, family and families, the Sunday mock board, announcements and payments.
+Still on Apps Script, filling in a moment later: the personal note. Everything that changes data (reading target, task answers, CBT start and submit, family posts) stays on Apps Script.
+
+- Extra tabs copied: AcademyTutors, AcademyMocks, AcademyReading, AcademyAnnouncements, AcademyAttendance, AcademyTasks, AcademyTaskSubmissions, AcademyTests, AcademyAttempts, AcademyGroups, AcademyFamilies, AcademyFamilyPosts, AcademySessions.
+- **AcademyStudents now sends each student's protected access code** (`h1$...`), like Students. A plain, old-style code is never sent; that student signs in through Apps Script as before.
+- Never copied: tutor access codes, tutor email and WhatsApp, each student's CBT answers (the `Answers` column), the question bank and question keys (AcademyQuestions, AcademyMockBank), AcademyAdmins.
+- A student whose fee is overdue, or whose code was not copied, is answered by Apps Script (including the pay-now screen).
+- Students sign in with the Student ID or the matric number, as before. Wrong tries are counted separately on the new side (prefix `A:`), 5 tries then 15 minutes.
+- After pasting `PortalSync.gs` and `PortalParity.gs`, run `portalSyncAll` once, then `academyParityCheck` (expect `Differences: 0`; pass a number for more students, e.g. `academyParityCheck(60)`).

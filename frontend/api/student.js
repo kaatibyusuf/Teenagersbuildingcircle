@@ -167,3 +167,4 @@ module.exports = async (req, res) => {
 };
 module.exports.handle = handle;
 module.exports.todayIn = todayIn;
+module.exports.validTz = validTz;
