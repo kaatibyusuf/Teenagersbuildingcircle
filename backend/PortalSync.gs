@@ -7,7 +7,7 @@
  *  portalSyncStatus  shows when it last ran.  portalSyncStop  removes the trigger.
  */
 const PSY_URL = 'https://www.himaayahschools.com/api/portal-sync';
-const PSY_TABS = ['Students', 'AcademyStudents', 'SkillsStudents', 'Payments', 'AcademyPayments', 'SkillsPayments', 'Enrolments', 'Referrers', 'Referral earnings',
+const PSY_TABS = ['Students', 'Announcements', 'AcademyStudents', 'SkillsStudents', 'Payments', 'AcademyPayments', 'SkillsPayments', 'Enrolments', 'Referrers', 'Referral earnings',
   'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners', 'Deans', 'StaffRegistry', 'StaffLog',
   'Hifdh', 'Murajaah', 'Results', 'Materials', 'Assignments', 'Submissions', 'Library',
   'AcademyTutors', 'AcademyAdmins', 'AcademyMocks', 'AcademyReading', 'AcademyAnnouncements', 'AcademyAttendance', 'AcademyTasks', 'AcademyTaskSubmissions', 'AcademyTests',

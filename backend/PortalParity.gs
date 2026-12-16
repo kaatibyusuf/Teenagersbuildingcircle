@@ -38,7 +38,7 @@ function deanParityCheck() {
 }
 
 /* The Madrasah student dashboard: the numbers of the first screen (progress, results, assignments, payments, materials) must be the same on both sides,
-   for each of up to 30 active students (the school's day; the fee-locked ones too). Announcements, timetable, recordings, routine and the personal note
+   for each of up to 30 active students (the school's day; the fee-locked ones too). Timetable, recordings, routine and the personal note
    stay on Apps Script, so they are not compared. */
 const PPA_STUDENT_URL = 'https://www.himaayahschools.com/api/student';
 function studentParityCheck(limit) {
@@ -63,7 +63,7 @@ function studentParityCheck(limit) {
       if (!mine || mine.ok === false) { bad.push(r.StudentID + ': ' + ((mine && mine.error) || 'no answer')); return; }
       const sheet = JSON.parse(JSON.stringify(payloadBase_(r)));
       (sheet.assignments || []).forEach(function (x) { if (x.Submission) delete x.Submission.Rec; }); (mine.assignments || []).forEach(function (x) { if (x.Submission) delete x.Submission.Rec; });   // voice answers come from Apps Script
-      ['announcements', 'timetable', 'note'].concat(sheet.track && sheet.track.hifdh === false ? [] : ['recordings', 'routine']).forEach(function (k) { delete sheet[k]; delete mine[k]; });
+      ['timetable', 'note'].concat(sheet.track && sheet.track.hifdh === false ? [] : ['recordings', 'routine']).forEach(function (k) { delete sheet[k]; delete mine[k]; });
       const d = exp_diff_(sheet, mine, r.StudentID); if (d) bad.push(d);
     });
   } finally { REQ_TZ_ = was; }

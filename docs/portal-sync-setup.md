@@ -77,3 +77,9 @@ Still on Apps Script, filling in a moment later: the personal note. Everything t
 - Wrong tries are counted separately on the new side (prefix `AA:`), 5 tries then 15 minutes.
 - After pasting `PortalSync.gs` and `PortalParity.gs`: run `portalSyncAll`, then `academyAdminParityCheck` (expect "Differences: 0").
 - Rollback: set `MODE` to `'old'` in `js/academy-backend.js` and push, or in one browser `localStorage.setItem('academy-backend','old')`.
+
+## Madrasah announcements
+
+- The `Announcements` tab is now copied, and `/api/student` answers the student's notices (the same rules as `ann_ok_` and `ann_extra_`: All, Madrasah, level, student ID, "-ID" exclusions, and "One-Year Hifdh" for students on a one-year plan). Newest first, 20 at most.
+- `studentParityCheck` now compares announcements too. After pasting `PortalSync.gs` and `PortalParity.gs`: run `portalSyncAll`, then `studentParityCheck` (expect "Differences: 0").
+- If `ann_extra_` in Code.gs ever changes, change `annExtra` in `frontend/api/student.js` the same way.

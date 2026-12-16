@@ -1,7 +1,7 @@
 'use strict';
 // Vercel function: POST /api/student. The Madrasah student dashboard, read from the copy of the sheet in the new database (see portal-sync.js).
 // A port of payloadRaw_ / payloadBase_ in Code.gs for the parts that depend only on the copied tabs: the student card, hifdh, murajaah, results, materials,
-// assignments (without voice answers), payments and the plan track, and the student shelf (action 'library', Library.gs). The rest (announcements, timetable, recordings, daily routine, personal note) stays on
+// assignments (without voice answers), payments, announcements and the plan track, and the student shelf (action 'library', Library.gs). The rest (timetable, recordings, daily routine, personal note) stays on
 // Apps Script: the page keeps asking it and fills those in when it answers.
 // A student whose fee is overdue is never answered here (useOld): Apps Script shows the pay-now screen. Everything that changes data stays on Apps Script.
 const { getDb } = require('./_lib/db');
@@ -62,9 +62,20 @@ function assignments(st, A, S, today) {                                         
   });
 }
 
+/* Notices.gs ann_ok_: a cell may name who it is for, or who it is not for ("-ID"); empty or ALL means everyone */
+function annOk(cell, allowed) {
+  const parts = str(cell).split(/[,;]+/).map(key).filter(Boolean);
+  const out = parts.filter((p) => p.charAt(0) === '-').map((p) => key(p.slice(1)));
+  if (out.some((n) => allowed.indexOf(n) >= 0)) return false;
+  const pos = parts.filter((p) => p.charAt(0) !== '-');
+  if (!pos.length) return true;
+  return pos.some((p) => p === 'ALL' || allowed.indexOf(p) >= 0);
+}
+const annExtra = (st) => (/one[- ]year/i.test(str((st && st.Plan) || '')) ? ['ONE-YEAR HIFDH'] : []);   // ann_extra_ in the live project
+
 async function studentPayload(db, st, tz, now) {
   const today = todayIn(tz, now), id = key(st.StudentID), lvl = key(st.Level);
-  const T = { Hifdh: [], Murajaah: [], Results: [], Materials: [], Assignments: [], Submissions: [], Payments: [] };   // one query for all tabs: fewer database connections at busy times
+  const T = { Hifdh: [], Murajaah: [], Results: [], Materials: [], Assignments: [], Submissions: [], Payments: [], Announcements: [] };   // one query for all tabs: fewer database connections at busy times
   (await db.query('select tab, data from sheet_mirror where tab = any($1::text[]) order by tab, row_no', [Object.keys(T)])).forEach((r) => T[r.tab].push(typeof r.data === 'string' ? JSON.parse(r.data) : r.data));
   const mine = (n) => T[n].filter((r) => key(r.StudentID) === id);
   const locked = payStatus(st, today) === 'Overdue', tr = track(st);
@@ -81,7 +92,8 @@ async function studentPayload(db, st, tz, now) {
     murajaah: mine('Murajaah').filter((r) => r.Day).map((r) => ({ Day: r.Day, Portion: r.Portion })),
     results: mine('Results').filter((r) => r.Subject).map((r) => ({ Date: iso(r.Date), Type: r.Type, Subject: r.Subject, Score: r.Score, OutOf: r.OutOf }))
       .sort((a, b) => (a.Date < b.Date ? -1 : 1)),
-    announcements: null,
+    announcements: T.Announcements.filter((r) => r.Title && annOk(r.Audience, ['MADRASAH', id, lvl].concat(annExtra(st)))).map((r) => ({ Date: iso(r.Date), Title: r.Title, Body: r.Body }))
+      .sort((a, b) => (a.Date < b.Date ? 1 : -1)).slice(0, 20),
     timetable: null,
     materials: T.Materials.filter((r) => r.Title && matches(r.Level, [lvl])).map((r) => ({ Title: r.Title, URL: r.URL })),
     assignments: assignments(st, T.Assignments, T.Submissions, today),
