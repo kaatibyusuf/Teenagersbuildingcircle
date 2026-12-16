@@ -9,10 +9,10 @@ const TABS = ['Students', 'Announcements', 'AcademyStudents', 'SkillsStudents', 
   'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners', 'Deans', 'StaffRegistry', 'StaffLog',
   'Hifdh', 'Murajaah', 'Results', 'Materials', 'Assignments', 'Submissions', 'Library',
   'AcademyTutors', 'AcademyAdmins', 'Admins', 'Teachers', 'AcademyMocks', 'AcademyReading', 'AcademyAnnouncements', 'AcademyAttendance', 'AcademyTasks', 'AcademyTaskSubmissions', 'AcademyTests',
-  'AcademyAttempts', 'AcademyGroups', 'AcademyFamilies', 'AcademyFamilyPosts', 'AcademySessions', 'Parents', 'Attendance'];
+  'AcademyAttempts', 'AcademyGroups', 'AcademyFamilies', 'AcademyFamilyPosts', 'AcademySessions', 'Parents', 'Attendance', 'Timetable', 'Routine', 'Recordings', 'Pillars', 'TBCSessions'];
 const SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry', 'Students', 'AcademyStudents', 'AcademyTutors', 'AcademyAdmins', 'Admins', 'Parents', 'Teachers'];                                    // the only tabs whose (protected) access codes are kept, for signing in on the new backend
 const DEAN_DROP = /^(Email|Telegram)$/i;                                   // the Dean panel does not need these
-const TAB_DROP = { Deans: DEAN_DROP, AcademyAdmins: /^Email$/i, Admins: /^Email$/i, Teachers: /^Email$/i, Parents: /^(Email|WhatsApp)$/i, AcademyAttempts: /^Answers$/i };   // columns a tab never sends: contacts the portals do not show (the admin's own email; mentor and student contacts are copied because the admin forms show them); a student's answers
+const TAB_DROP = { Deans: DEAN_DROP, AcademyAdmins: /^Email$/i, Admins: /^Email$/i, Teachers: /^Email$/i, Parents: /^(Email|WhatsApp)$/i, Recordings: /^(FileID|Mime)$/i, AcademyAttempts: /^Answers$/i };   // columns a tab never sends: contacts the portals do not show (the admin's own email; mentor and student contacts are copied because the admin forms show them); a student's answers
 const BANK = /^(BankName|AccountNumber|AccountName|Account Details)$/i;
 const safeEq = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
 

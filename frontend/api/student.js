@@ -1,8 +1,8 @@
 'use strict';
 // Vercel function: POST /api/student. The Madrasah student dashboard, read from the copy of the sheet in the new database (see portal-sync.js).
 // A port of payloadRaw_ / payloadBase_ in Code.gs for the parts that depend only on the copied tabs: the student card, hifdh, murajaah, results, materials,
-// assignments (without voice answers), payments, announcements and the plan track, and the student shelf (action 'library', Library.gs). The rest (timetable, recordings, daily routine, personal note) stays on
-// Apps Script: the page keeps asking it and fills those in when it answers.
+// assignments (without voice answers), payments, announcements, the plan track, the weekly timetable (Timetable.gs), the recitation recordings list (Recordings.gs), the daily routine (Routine.gs) and the student shelf (action 'library', Library.gs).
+// Only the personal note (StudentNote.gs) stays on Apps Script: the page keeps asking it and fills it in when it answers.
 // A student whose fee is overdue is never answered here (useOld): Apps Script shows the pay-now screen. Everything that changes data stays on Apps Script.
 const { getDb } = require('./_lib/db');
 const { codeOk } = require('./_lib/codes');
@@ -73,10 +73,76 @@ function annOk(cell, allowed) {
 }
 const annExtra = (st) => (/one[- ]year/i.test(str((st && st.Plan) || '')) ? ['ONE-YEAR HIFDH'] : []);   // ann_extra_ in the live project
 
+/* weekly timetable (Timetable.gs: tt_rows_ and tt_forGroup_) */
+const TT_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const ttNorm = (v) => str(v).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function ttTime(v) {                                                                   // a time typed as text, or a time cell (copied as a date and time in the school's zone)
+  const raw = String(v || '').trim(), d = raw.match(/^\d{4}-\d\d-\d\dT(\d\d):(\d\d)/); if (d) return d[1] + ':' + d[2];
+  const m = raw.toLowerCase().match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?$/);
+  if (!m) return '';
+  let h = Number(m[1]); const min = m[2] || '00';
+  if (m[3] === 'pm' && h < 12) h += 12;
+  if (m[3] === 'am' && h === 12) h = 0;
+  return h > 23 ? '' : ('0' + h).slice(-2) + ':' + min;
+}
+const ttDay = (v) => { const x = String(v || '').trim().toLowerCase(); return TT_DAYS.filter((d) => x && d.toLowerCase().indexOf(x.slice(0, 3)) === 0)[0] || ''; };
+function timetable(rows, level) {
+  const g = ttNorm(level); if (!g) return [];
+  const t = (v) => String(v || '').trim();
+  return rows.filter((r) => r.Group && key(r.Active) !== 'FALSE').map((r) => ({ Group: t(r.Group), Day: ttDay(r.Day), Start: ttTime(r.Start), End: ttTime(r.End), Subject: t(r.Subject), Teacher: t(r.Teacher), Link: t(r.Link), Notes: t(r.Notes) }))
+    .filter((r) => r.Day && r.Start).sort((a, b) => TT_DAYS.indexOf(a.Day) - TT_DAYS.indexOf(b.Day) || (a.Start < b.Start ? -1 : a.Start > b.Start ? 1 : 0))
+    .filter((r) => ttNorm(r.Group) === g).map((r) => ({ Day: r.Day, Start: r.Start, End: r.End, Subject: r.Subject, Teacher: r.Teacher, Link: r.Link, Notes: r.Notes, Group: r.Group }));
+}
+
+/* recitation recordings (Recordings.gs: rec_eligible_, rec_view_ and rec_forStudent_) */
+const REC_NOT_MADRASAH = /teenagers|building circle|\btbc\b|academy|skills school/i, REC_SCALE = { Memorisation: 10, Tajwid: 10, Fluency: 5 };
+const recEligible = (st) => !REC_NOT_MADRASAH.test(String(st.Plan || '') + ' ' + String(st.Level || ''));      // REC_ALL_MADRASAH is true
+const recNum = (v) => (v === '' || v == null ? null : Number(v));
+function recView(r) {
+  const marked = !!str(r.Result).trim();
+  let got = 0, out = 0; Object.keys(REC_SCALE).forEach((k) => { const n = recNum(r[k]); if (n !== null && isFinite(n)) { got += n; out += REC_SCALE[k]; } });
+  return {
+    RecID: str(r.RecID), StudentID: str(r.StudentID).trim(), Submitted: iso(r.Submitted, true), Type: str(r.Type),
+    Surah: str(r.Surah), FromAyah: recNum(r.FromAyah), ToAyah: recNum(r.ToAyah), Portion: str(r.Portion), Note: str(r.Note),
+    Seconds: Number(r.Seconds) || 0, SizeKB: Number(r.SizeKB) || 0, Status: marked ? 'Marked' : 'Waiting',
+    Memorisation: recNum(r.Memorisation), Tajwid: recNum(r.Tajwid), Fluency: recNum(r.Fluency), Total: marked && out ? { Score: got, OutOf: out } : null,
+    Result: str(r.Result), Feedback: str(r.Feedback), Marked: iso(r.Marked, true)
+  };
+}
+function recordings(st, rows, exists) {
+  if (!recEligible(st) || !exists) return { enabled: recEligible(st), items: [] };
+  const id = key(st.StudentID);
+  return { enabled: true, maxSeconds: 60 * 60, maxMB: 30, items: rows.filter((r) => r.RecID && key(r.StudentID) === id).map(recView).sort((a, b) => (str(a.Submitted) < str(b.Submitted) ? 1 : -1)).slice(0, 30) };
+}
+
+/* daily hifdh routine (Routine.gs: rt_forStudent_) */
+const RT_MURAAJAH = /mur[aā]+ja|revision/i;
+const rtIds = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
+const rtCounts = (v) => { try { const o = JSON.parse(String(v || '{}')); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+const rtFull = (r) => { const n = Number(r.Steps) || 0; return n > 0 && rtIds(r.Done).length >= n; };
+function routine(st, rows, today) {
+  if (!recEligible(st)) return { enabled: false };
+  const id = key(st.StudentID), byDay = {};
+  rows.filter((r) => key(r.StudentID) === id && r.Date).forEach((r) => { byDay[iso(r.Date)] = r; });
+  const t = byDay[today], isoOf = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
+  let streak = 0, day = dn(today);
+  if (!(t && rtFull(t))) day -= 1;
+  while (byDay[isoOf(day)] && rtFull(byDay[isoOf(day)])) { streak++; day--; }
+  const fullDays = Object.keys(byDay).filter((k) => rtFull(byDay[k])).sort();
+  let best = 0, run = 0, prev = null;
+  fullDays.forEach((k) => { const n = dn(k); run = prev !== null && n === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = n; });
+  const strip = [];
+  for (let i = 13; i >= 0; i--) { const k = isoOf(dn(today) - i), r = byDay[k]; strip.push({ date: k, done: r ? rtIds(r.Done).length : 0, steps: r ? Number(r.Steps) || 0 : 0, full: !!(r && rtFull(r)) }); }
+  const lvl = String(st.Level || ''), plan = String(st.Plan || '');
+  const kind = RT_MURAAJAH.test(lvl) ? 'muraajah' : /hif[dzẓ]|tahf/i.test(lvl) ? 'hifdh' : RT_MURAAJAH.test(plan) ? 'muraajah' : 'hifdh';
+  return { enabled: true, kind, today, done: t ? rtIds(t.Done) : [], counts: t ? rtCounts(t.Counts) : {}, streak, best: Math.max(best, streak), fullDays: fullDays.length, strip };
+}
+
 async function studentPayload(db, st, tz, now) {
   const today = todayIn(tz, now), id = key(st.StudentID), lvl = key(st.Level);
-  const T = { Hifdh: [], Murajaah: [], Results: [], Materials: [], Assignments: [], Submissions: [], Payments: [], Announcements: [] };   // one query for all tabs: fewer database connections at busy times
+  const T = { Hifdh: [], Murajaah: [], Results: [], Materials: [], Assignments: [], Submissions: [], Payments: [], Announcements: [], Timetable: [], Routine: [], Recordings: [] };   // one query for all tabs: fewer database connections at busy times
   (await db.query('select tab, data from sheet_mirror where tab = any($1::text[]) order by tab, row_no', [Object.keys(T)])).forEach((r) => T[r.tab].push(typeof r.data === 'string' ? JSON.parse(r.data) : r.data));
+  const hasRec = (await db.query("select 1 from mirror_tabs where tab = 'Recordings'")).length > 0;      // a tab the sheet does not have yet is not the same as an empty one
   const mine = (n) => T[n].filter((r) => key(r.StudentID) === id);
   const locked = payStatus(st, today) === 'Overdue', tr = track(st);
   const out = {
@@ -94,13 +160,13 @@ async function studentPayload(db, st, tz, now) {
       .sort((a, b) => (a.Date < b.Date ? -1 : 1)),
     announcements: T.Announcements.filter((r) => r.Title && annOk(r.Audience, ['MADRASAH', id, lvl].concat(annExtra(st)))).map((r) => ({ Date: iso(r.Date), Title: r.Title, Body: r.Body }))
       .sort((a, b) => (a.Date < b.Date ? 1 : -1)).slice(0, 20),
-    timetable: null,
+    timetable: timetable(T.Timetable, st.Level),
     materials: T.Materials.filter((r) => r.Title && matches(r.Level, [lvl])).map((r) => ({ Title: r.Title, URL: r.URL })),
     assignments: assignments(st, T.Assignments, T.Submissions, today),
     payments: mine('Payments').filter((p) => str(p.Status).trim().toLowerCase() === 'confirmed')
       .map((p) => ({ Date: iso(p.Date), Amount: Number(p.Amount) || 0, Months: Number(p.Months) || 1, Reference: p.Reference }))
       .sort((a, b) => (a.Date < b.Date ? 1 : -1)).slice(0, 12),
-    recordings: null, routine: null,
+    recordings: recordings(st, T.Recordings, hasRec), routine: routine(st, T.Routine, today),
     track: tr
   };
   if (!tr.hifdh) {                                                                      // a student who did not register for hifdh is sent nothing about it

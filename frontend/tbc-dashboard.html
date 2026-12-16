@@ -105,6 +105,7 @@ window.PORTAL_SHELL = {
 
 <main id="app" class="wrap" hidden></main>
 
+<script src="js/tbc-backend.js"></script>
 <script>
 /* ===== SETTINGS =====
    Same Apps Script web app as the other portals. While it is empty the page runs in DEMO mode with sample data. */
@@ -343,12 +344,19 @@ function show(data, id, code) {
   sessionStorage.setItem(KEY, JSON.stringify({ id, code }));
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(data); window.scrollTo(0, 0);
 }
+const typing = () => { const e = document.activeElement; return !!e && $('app').contains(e) && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName); };
 async function signIn(id, code, silent) {
   const btn = $('go'), err = $('err'); err.textContent = ''; btn.disabled = true; btn.textContent = 'Signing in…';
+  let early = null, settled = false;
+  if (API_URL && window.TbcBackend && TbcBackend.on()) TbcBackend.login(id, code).then((d) => { if (d && d.ok && !settled && !early) { early = d; show(d, id, code); } });   // the first good answer from the new database is shown at once (guides and note still loading)
   try {
-    const d = await api(id, code);
-    if (d.ok) show(d, id, code); else if (!silent) err.textContent = d.error || 'Could not sign in.'; else sessionStorage.removeItem(KEY);
-  } catch (e) { if (!silent) err.textContent = 'Could not reach the school server. Please try again.'; }
+    const d = await api(id, code); settled = true;
+    if (d.ok) { if (!early) show(d, id, code); else if (!typing()) show(d, id, code); }   // the full answer replaces the early one, unless something is being typed
+    else {
+      if (early) { sessionStorage.removeItem(KEY); $('app').hidden = true; $('app').innerHTML = ''; $('out').hidden = true; $('login').hidden = false; $('scode').value = ''; }
+      if (!silent || early) err.textContent = d.error || 'Could not sign in.'; else sessionStorage.removeItem(KEY);
+    }
+  } catch (e) { settled = true; if (!early && !silent) err.textContent = 'Could not reach the school server. Please try again.'; }
   btn.disabled = false; btn.textContent = 'Sign in';
 }
 $('demoNote').hidden = !!API_URL;

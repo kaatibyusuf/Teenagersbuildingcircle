@@ -116,3 +116,23 @@ Still on Apps Script, filling in a moment later: the personal note. Everything t
 - If the teacher rules in Teacher.gs or `tchNotices_` in Notices.gs change, change `api/teacher.js` the same way.
 - Check: run `portalSyncAll`, then `teacherParityCheck`. Expect "Differences: 0." (the recitations are left out of that comparison).
 - Back out: set `MODE = 'old'` in `js/teacher-backend.js` and push.
+
+## Madrasah student page: timetable, recitations and routine
+
+The Madrasah student dashboard now also gets the **timetable**, the **recitation list** and the **daily routine** from the new database. Only the personal note (StudentNote.gs) still comes from Apps Script.
+
+- New tabs copied: `Timetable`, `Routine`, `Recordings` (the recording's `FileID` and `Mime` are never copied, so nobody can open a recording from the database).
+- Rules ported into `api/student.js`: timetable by group and level, recitations limited to 3600 seconds and 30 MB, newest first, 30 shown; routine with the 14-day strip, streak, best streak and full days.
+- Check: run `portalSyncAll`, then `studentParityCheck`. Expect "Differences: 0." Only the note is left out of that comparison.
+- Back out: set `MODE = 'old'` in `js/student-backend.js` and push.
+
+## TBC student page (tbc-dashboard.html)
+
+`tbc-dashboard.html` now shows its first screen from the new database (`/api/tbc`), the same way the other portals do.
+
+- Answered on the new side: sign-in only (`tbc_login`). It returns sessions, pillars, results, attendance, announcements and the payment state. Guides (signed links) and the personal note load from Apps Script a moment later.
+- TBC students share the lockout key `M:` with Madrasah students, as in Apps Script. A student whose fee is overdue, or whose code is not protected yet, is answered by Apps Script without counting a wrong try. A Madrasah student who signs in here gets the same message as before.
+- New tabs copied: `Pillars`, `TBCSessions`.
+- If `TBC_PILLARS` or `TBC_START` change in TBC.gs, change `api/tbc.js` the same way.
+- Check: run `portalSyncAll`, then `tbcParityCheck`. Expect "Differences: 0." (students with an overdue fee are skipped; guides and note are left out).
+- Back out: set `MODE = 'old'` in `js/tbc-backend.js` and push.
