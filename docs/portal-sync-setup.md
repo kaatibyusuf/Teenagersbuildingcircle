@@ -157,3 +157,13 @@ The public enrolment status page now asks the new database first (`/api/admissio
 - Only the first name, the plan and the dates are returned. Notes, amounts, contacts and logins never leave the database.
 - Check: run `portalSyncAll`, then `admissionsParityCheck`. It compares up to the 60 newest enrolments that have an email or phone on file. Expect "Differences: 0."
 - Back out: set `MODE = 'old'` in `js/admissions-backend.js` and push.
+
+## Skills School portals (skills-dashboard.html, skills-tutor.html, skills-admin.html)
+
+- New function `/api/skills` answers sign-in (`sk_login`, `skt_login`, `ska_login`) for students, tutors and admins: the student's card, projects, attendance, announcements, curriculum and payments; the tutor's students and projects; the admin's students, tutors, payments and curriculum. Everything that saves (project submissions, marking, attendance, classes, completing a course, payments, assigning, curriculum, code changes) still goes to Apps Script.
+- New copied tabs: SkillsTutors, SkillsAdmins, SkillsProjects, SkillsSubmissions, SkillsAttendance, SkillsAnnouncements, SkillsCurriculum. SkillsStudents, SkillsTutors and SkillsAdmins are sign-in tabs: a code is copied only in its protected form (`h1$...`). Tutor email and WhatsApp, and admin email, are never copied.
+- A student whose fee is overdue, or anyone whose code was not copied, is answered by Apps Script (including the pay-now screen). The personal note stays on Apps Script.
+- Wrong tries are counted separately on the new side (prefixes `SK:`, `SKT:`, `SKA:`), 5 tries then 15 minutes.
+- Rules changed on the old side must be ported: `SK_COURSES` and `SK_COHORTS` in Skills.gs <-> `COURSES` and `COHORTS` at the top of `api/skills.js`.
+- After pasting `PortalSync.gs` and `PortalParity.gs`: run `portalSyncAll`, then `skillsParityCheck` (expect "Differences: 0"; pass a number for more people).
+- Rollback: set `MODE` to `'old'` in `js/skills-backend.js` and push, or in one browser `localStorage.setItem('skills-backend','old')`.

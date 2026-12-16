@@ -10,10 +10,11 @@ const PSY_URL = 'https://www.himaayahschools.com/api/portal-sync';
 const PSY_TABS = ['Students', 'Announcements', 'AcademyStudents', 'SkillsStudents', 'Payments', 'AcademyPayments', 'SkillsPayments', 'Enrolments', 'Referrers', 'Referral earnings',
   'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries', 'Owners', 'Deans', 'StaffRegistry', 'StaffLog',
   'Hifdh', 'Murajaah', 'Results', 'Materials', 'Assignments', 'Submissions', 'Library',
-  'AcademyTutors', 'AcademyAdmins', 'AcademyMocks', 'AcademyReading', 'AcademyAnnouncements', 'AcademyAttendance', 'AcademyTasks', 'AcademyTaskSubmissions', 'AcademyTests',
-  'AcademyAttempts', 'AcademyGroups', 'AcademyFamilies', 'AcademyFamilyPosts', 'AcademySessions'];
-const PSY_SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry', 'Students', 'AcademyStudents', 'AcademyTutors', 'AcademyAdmins'];            // only these send an access code, and only a protected one (h1$...)
-const PSY_TAB_SKIP = { Deans: /^(Email|Telegram)$/i, AcademyAdmins: /^Email$/i, AcademyAttempts: /^Answers$/i };   // columns a tab never sends
+  'AcademyTutors', 'AcademyAdmins', 'Admins', 'Teachers', 'AcademyMocks', 'AcademyReading', 'AcademyAnnouncements', 'AcademyAttendance', 'AcademyTasks', 'AcademyTaskSubmissions', 'AcademyTests',
+  'AcademyAttempts', 'AcademyGroups', 'AcademyFamilies', 'AcademyFamilyPosts', 'AcademySessions', 'Parents', 'Attendance', 'Timetable', 'Routine', 'Recordings', 'Pillars', 'TBCSessions', 'Librarians',
+  'SkillsTutors', 'SkillsAdmins', 'SkillsProjects', 'SkillsSubmissions', 'SkillsAttendance', 'SkillsAnnouncements', 'SkillsCurriculum'];
+const PSY_SIGN_IN_TABS = ['Owners', 'Deans', 'StaffRegistry', 'Students', 'AcademyStudents', 'AcademyTutors', 'AcademyAdmins', 'Admins', 'Parents', 'Teachers', 'Librarians', 'SkillsStudents', 'SkillsTutors', 'SkillsAdmins'];            // only these send an access code, and only a protected one (h1$...)
+const PSY_TAB_SKIP = { Deans: /^(Email|Telegram)$/i, AcademyAdmins: /^Email$/i, Admins: /^Email$/i, Teachers: /^Email$/i, Parents: /^(Email|WhatsApp)$/i, Recordings: /^(FileID|Mime)$/i, AcademyAttempts: /^Answers$/i, SkillsTutors: /^(Email|WhatsApp)$/i, SkillsAdmins: /^Email$/i };   // columns a tab never sends
 const PSY_SKIP_COLS = /^(BankName|AccountNumber|AccountName|Account Details)$/i;
 const PSY_MAX_CHARS = 3000000;
 
