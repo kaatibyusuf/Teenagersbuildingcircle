@@ -77,6 +77,7 @@ window.PORTAL_SHELL = {
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="js/reset-panel.js"></script>
+<script src="js/admin-backend.js"></script>
 <script>
 /* ===== SETTINGS =====
    Same Apps Script web app as the other portals. While it is empty the page runs in DEMO mode. */
@@ -240,15 +241,22 @@ app.addEventListener('submit', (e) => {
 });
 
 /* ---------- login ---------- */
+const typing = () => { const e = document.activeElement; return !!e && app.contains(e) && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName); };
 function showApp() { $('login').hidden = true; app.hidden = false; $('out').hidden = false; render(); window.scrollTo(0, 0); }
 async function signIn(id, code, silent) {
   const btn = $('go'), err = $('err'); err.textContent = ''; btn.disabled = true; btn.textContent = 'Signing in…';
   sessionStorage.setItem('ha', JSON.stringify({ id, code }));
+  let early = null, settled = false;
+  if (window.AdminBackend && AdminBackend.on()) AdminBackend.login(id, code, 'admin_login').then((d) => { if (d && d.ok && !D && !settled) { early = d; D = d; showApp(); } });   // the first good answer from the new database is shown at once
   try {
-    const d = await api('admin_login');
-    if (d.ok) { D = d; showApp(); }
-    else { sessionStorage.removeItem('ha'); if (!silent) err.textContent = d.error || 'Could not sign in.'; }
-  } catch (e) { sessionStorage.removeItem('ha'); if (!silent) err.textContent = 'Could not reach the school server. Please try again.'; }
+    const d = await api('admin_login'); settled = true;
+    if (d.ok) { const shown = early && D === early; D = d; if (!early) showApp(); else if (shown && !typing() && !busy) render(); }   // the full answer replaces the early one, unless a change was saved or a box is being typed in
+    else {
+      sessionStorage.removeItem('ha');
+      if (early) { D = null; app.hidden = true; app.innerHTML = ''; $('out').hidden = true; $('login').hidden = false; $('tcode').value = ''; }
+      if (!silent || early) err.textContent = d.error || 'Could not sign in.';
+    }
+  } catch (e) { settled = true; if (!early) { sessionStorage.removeItem('ha'); if (!silent) err.textContent = 'Could not reach the school server. Please try again.'; } }
   btn.disabled = false; btn.textContent = 'Sign in';
 }
 $('demoNote').hidden = !!API_URL;

@@ -83,3 +83,14 @@ Still on Apps Script, filling in a moment later: the personal note. Everything t
 - The `Announcements` tab is now copied, and `/api/student` answers the student's notices (the same rules as `ann_ok_` and `ann_extra_`: All, Madrasah, level, student ID, "-ID" exclusions, and "One-Year Hifdh" for students on a one-year plan). Newest first, 20 at most.
 - `studentParityCheck` now compares announcements too. After pasting `PortalSync.gs` and `PortalParity.gs`: run `portalSyncAll`, then `studentParityCheck` (expect "Differences: 0").
 - If `ann_extra_` in Code.gs ever changes, change `annExtra` in `frontend/api/student.js` the same way.
+
+## Madrasah admin and TBC admin portals
+
+`admin.html` and `tbc-admin.html` now show their first screen from the new database (`/api/admin`), the same way the other portals do.
+
+- Answered on the new side: sign-in only (`admin_login`, `tbca_login`). It returns students, teachers, levels and the 8 latest payments. Confirming a payment, assigning students and changing a code stay on Apps Script, and its answer replaces the first screen.
+- Both portals sign in on the Admins tab and share one lockout (key `AD:`), as in Apps Script. An admin whose code is not protected yet is answered by Apps Script.
+- New tabs copied: `Admins` (protected code only, email never) and `Teachers` (no codes, no email).
+- If you edit `ADMIN_LEVELS` in Admin.gs or `TBC_COHORTS` in TBC.gs, change `LEVELS` or `COHORTS` at the top of `api/admin.js` too.
+- Check: run `portalSyncAll`, then `adminParityCheck`. Expect "Differences: 0."
+- Back out: set `MODE = 'old'` in `js/admin-backend.js` and push.
