@@ -179,4 +179,5 @@ module.exports = async (req, res) => {
 };
 module.exports.handle = handle;
 module.exports.todayIn = todayIn;
+module.exports.parts = { assignments, annOk, annExtra };   // shared with parents.js
 module.exports.validTz = validTz;

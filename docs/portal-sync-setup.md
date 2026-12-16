@@ -94,3 +94,14 @@ Still on Apps Script, filling in a moment later: the personal note. Everything t
 - If you edit `ADMIN_LEVELS` in Admin.gs or `TBC_COHORTS` in TBC.gs, change `LEVELS` or `COHORTS` at the top of `api/admin.js` too.
 - Check: run `portalSyncAll`, then `adminParityCheck`. Expect "Differences: 0."
 - Back out: set `MODE = 'old'` in `js/admin-backend.js` and push.
+
+## Parent view
+
+`parent.html` now shows its first screen from the new database (`/api/parents`), the same way the other portals do.
+
+- Answered on the new side: sign-in and the child's page (`par_view`) for **Madrasah and Academy** children. Teenagers Building Circle and Skills School children are answered by Apps Script until those programmes move. Changing the parent code (`par_change`) stays on Apps Script.
+- New tab copied: `Parents` (protected code only; the parent's email and WhatsApp are never copied). A parent whose code is not protected yet, or whose child is not found in the Madrasah or Academy tabs, is answered by Apps Script without counting a wrong try.
+- Wrong tries are counted per child ID under the key `PA:` (5 tries, then 15 minutes).
+- If `PAR_LABEL` or the page rules in Parents.gs change, change `api/parents.js` the same way. `api/student.js` and `api/academy.js` now export the pieces `parents.js` reuses.
+- Check: run `portalSyncAll`, then `parentsParityCheck`. Expect "Differences: 0."
+- Back out: set `MODE = 'old'` in `js/parents-backend.js` and push.
