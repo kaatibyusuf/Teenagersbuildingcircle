@@ -81,3 +81,4 @@ module.exports = async (req, res) => {
 };
 module.exports.handle = handle;
 module.exports.state = state;
+module.exports.LEVELS = LEVELS;

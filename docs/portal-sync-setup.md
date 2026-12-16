@@ -136,3 +136,24 @@ The Madrasah student dashboard now also gets the **timetable**, the **recitation
 - If `TBC_PILLARS` or `TBC_START` change in TBC.gs, change `api/tbc.js` the same way.
 - Check: run `portalSyncAll`, then `tbcParityCheck`. Expect "Differences: 0." (students with an overdue fee are skipped; guides and note are left out).
 - Back out: set `MODE = 'old'` in `js/tbc-backend.js` and push.
+
+## Librarian portal (librarian.html)
+
+`librarian.html` now shows its first screen from the new database (`/api/librarian`), the same way the other portals do.
+
+- Answered on the new side: sign-in only (`lb_login`). It returns every library item (hidden ones too), the levels, the subjects and the types. Saving, showing or hiding an item, the link check, the library card check and changing the code stay on Apps Script, and its answer replaces the first screen.
+- New tab copied: `Librarians` (protected code only). A librarian whose code is not protected yet is answered by Apps Script without counting a wrong try. Wrong tries are counted under the key `LB:` (5 tries, then 15 minutes).
+- While any library row has no `ItemID` (rows added by hand), Apps Script answers, because it gives those rows their ID.
+- The levels come from `LEVELS` in `api/admin.js`. If `ADMIN_LEVELS` in Admin.gs changes, change it there.
+- Check: run `portalSyncAll`, then `librarianParityCheck`. Expect "Differences: 0." (it gives any row without an ID its ID, as signing in does).
+- Back out: set `MODE = 'old'` in `js/librarian-backend.js` and push.
+
+## Enrolment status page (admission-status.html)
+
+The public enrolment status page now asks the new database first (`/api/admissions`).
+
+- A matching reference and contact is answered at once from the copied `Enrolments` tab. Anything that does not match is asked of Apps Script, which has the last word, because the newest enrolment can be a minute behind.
+- Wrong tries are counted here too: 5 per reference (key `ADM:<ref>`) and 80 across the site (key `ADM:ALL`), per 15 minutes, as in Apps Script. Format mistakes are not counted.
+- Only the first name, the plan and the dates are returned. Notes, amounts, contacts and logins never leave the database.
+- Check: run `portalSyncAll`, then `admissionsParityCheck`. It compares up to the 60 newest enrolments that have an email or phone on file. Expect "Differences: 0."
+- Back out: set `MODE = 'old'` in `js/admissions-backend.js` and push.
