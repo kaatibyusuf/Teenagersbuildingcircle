@@ -1,13 +1,13 @@
 'use strict';
 // Vercel function: POST /api/teacher. The Teacher portal (teacher.html), read from the copy of the sheet in the new database (see portal-sync.js).
 // A port of tchPayload_ in Teacher.gs for the parts that depend only on the copied tabs: the teacher's students, hifdh, murajaah, results, attendance, assignments with each student's submission, and notices.
-// Voice answers on submissions and the recitation recordings (Recordings.gs) stay on Apps Script: the first answer from here has recordings null and each submission's Rec null, and the page shows "loading" until Apps Script answers.
+// Recitations and the voice answers on submissions come from the copied Recordings tab (never the audio: FileID and Mime are not copied). Listening to a recording stays on Apps Script.
 // Only teacher_login is answered here. Marking attendance, results, assignments, recitations and changing the code change data (and listening to a recording needs Drive), so they stay on Apps Script.
 // A teacher whose code was not copied (not protected) is answered by Apps Script, without counting a wrong try. Wrong tries are counted under their own key (TC:), 5 tries then 15 minutes.
 const { getDb } = require('./_lib/db');
 const { lib } = require('./owner');
 const { tab, authTab, key, str, iso, payStatus, schoolTerm, fmtWat, safeEq } = lib;
-const { annOk, matches } = require('./student').parts;
+const { annOk, matches, recView } = require('./student').parts;
 
 const USE_OLD = { ok: false, useOld: true, error: 'This action is not on the new backend yet.' };
 const todayOf = (now) => fmtWat(now === undefined ? Date.now() : now);                // the school's day
@@ -15,9 +15,16 @@ const split = (cell) => str(cell).split(/\s*(?:[,;/&\n]|\band\b)\s*/i).map((x) =
 const wa = (num) => { let n = str(num).replace(/\D/g, ''); if (n.charAt(0) === '0' && n.length === 11) n = '234' + n.slice(1); return n; };   // tchWa_
 const newest = (a, b) => (a.Date < b.Date ? 1 : -1);
 
+function recitations(rows, students) {                                                  // rec_forTeacher_ in Recordings.gs
+  const names = {}; students.forEach((x) => { names[key(x.StudentID)] = x.Name; });
+  const w = (x) => x.Status === 'Waiting';
+  return rows.filter((r) => r.RecID && names[key(r.StudentID)] && !str(r.AssignmentID).trim()).map((r) => Object.assign(recView(r), { Name: names[key(r.StudentID)] }))
+    .sort((a, b) => { if (w(a) !== w(b)) return w(a) ? -1 : 1; return w(a) ? (a.Submitted < b.Submitted ? -1 : 1) : (str(a.Submitted) < str(b.Submitted) ? 1 : -1); }).slice(0, 300);
+}
+
 async function payload(db, me, now) {                                                   // tchPayload_
   const admin = key(me.Role) === 'ADMIN', today = todayOf(now), sid = (r) => str(r.StudentID).trim();
-  const T = { Students: [], Hifdh: [], Murajaah: [], Results: [], Attendance: [], Assignments: [], Submissions: [], Announcements: [] };   // one query for all tabs
+  const T = { Students: [], Hifdh: [], Murajaah: [], Results: [], Attendance: [], Assignments: [], Submissions: [], Announcements: [], Recordings: [] };   // one query for all tabs
   (await db.query('select tab, data from sheet_mirror where tab = any($1::text[]) order by tab, row_no', [Object.keys(T)])).forEach((r) => T[r.tab].push(typeof r.data === 'string' ? JSON.parse(r.data) : r.data));
   const names = [key(me.Name), key(me.TeacherID)];
   const owns = (s) => admin || split(s.Teacher).some((p) => names.indexOf(key(p)) >= 0);
@@ -29,6 +36,12 @@ async function payload(db, me, now) {                                           
     NextDue: admin ? iso(r.NextDue) : '', AttendancePresent: Number(r.AttendancePresent) || 0, AttendanceTotal: Number(r.AttendanceTotal) || 0,
     NextClass: iso(r.NextClass, true), ClassLink: r.ClassLink, Juz: Number(r.Juz) || 0, CurrentSurah: r.CurrentSurah, CurrentAyah: r.CurrentAyah, Wa: wa(r.WhatsApp)
   })).sort((a, b) => (str(a.Name).toLowerCase() < str(b.Name).toLowerCase() ? -1 : 1));
+  const RM = {};                                                                           // rec_assignMapAll_: the newest voice answer for each assignment and student
+  T.Recordings.forEach((r) => {
+    if (!r.RecID || !str(r.AssignmentID).trim()) return;
+    const k = str(r.AssignmentID).trim() + '|' + key(r.StudentID), cur = RM[k];
+    if (!cur || str(iso(r.Submitted, true)) > cur.Submitted) RM[k] = { RecID: str(r.RecID), Seconds: Number(r.Seconds) || 0, Submitted: iso(r.Submitted, true) };
+  });
   const sub = {}; T.Submissions.forEach((s) => { sub[str(s.AssignmentID) + '|' + key(s.StudentID)] = s; });
   const assignments = [];
   T.Assignments.forEach((a) => {
@@ -42,7 +55,7 @@ async function payload(db, me, now) {                                           
       return {
         StudentID: sid(s), Name: s.Name,
         Status: scored ? 'Marked' : x ? 'Submitted' : (due && due < today) ? 'Overdue' : 'To do',
-        Submission: x ? { Submitted: iso(x.Submitted, true), Note: x.Note, Link: x.Link, Score: scored ? x.Score : '', Feedback: x.Feedback, Late: !!(due && iso(x.Submitted) > due), Rec: null } : null
+        Submission: x ? { Submitted: iso(x.Submitted, true), Note: x.Note, Link: x.Link, Score: scored ? x.Score : '', Feedback: x.Feedback, Late: !!(due && iso(x.Submitted) > due), Rec: RM[str(a.AssignmentID) + '|' + key(s.StudentID)] || null } : null
       };
     });
     assignments.push({
@@ -64,7 +77,7 @@ async function payload(db, me, now) {                                           
     results: mine('Results').filter((r) => r.Subject).map((r) => ({ StudentID: sid(r), Date: iso(r.Date), Type: r.Type, Subject: r.Subject, Score: r.Score, OutOf: r.OutOf })).sort(newest).slice(0, 300),
     attendance: mine('Attendance').map((r) => ({ StudentID: sid(r), Date: iso(r.Date), Status: r.Status })).sort(newest).slice(0, 800),
     assignments,
-    recordings: null,                                                                   // Recordings.gs: Apps Script fills these in
+    recordings: recitations(T.Recordings, mineRows),
     levels: Object.keys(levels).sort()
   };
 }

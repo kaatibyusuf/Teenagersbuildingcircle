@@ -94,7 +94,7 @@ function timetable(rows, level) {
     .filter((r) => ttNorm(r.Group) === g).map((r) => ({ Day: r.Day, Start: r.Start, End: r.End, Subject: r.Subject, Teacher: r.Teacher, Link: r.Link, Notes: r.Notes, Group: r.Group }));
 }
 
-/* recitation recordings (Recordings.gs: rec_eligible_, rec_view_ and rec_forStudent_) */
+/* recitation recordings (Recordings.gs: rec_eligible_, rec_view_ and rec_forStudent_; recordings handed in for an assignment are left out) */
 const REC_NOT_MADRASAH = /teenagers|building circle|\btbc\b|academy|skills school/i, REC_SCALE = { Memorisation: 10, Tajwid: 10, Fluency: 5 };
 const recEligible = (st) => !REC_NOT_MADRASAH.test(String(st.Plan || '') + ' ' + String(st.Level || ''));      // REC_ALL_MADRASAH is true
 const recNum = (v) => (v === '' || v == null ? null : Number(v));
@@ -106,13 +106,13 @@ function recView(r) {
     Surah: str(r.Surah), FromAyah: recNum(r.FromAyah), ToAyah: recNum(r.ToAyah), Portion: str(r.Portion), Note: str(r.Note),
     Seconds: Number(r.Seconds) || 0, SizeKB: Number(r.SizeKB) || 0, Status: marked ? 'Marked' : 'Waiting',
     Memorisation: recNum(r.Memorisation), Tajwid: recNum(r.Tajwid), Fluency: recNum(r.Fluency), Total: marked && out ? { Score: got, OutOf: out } : null,
-    Result: str(r.Result), Feedback: str(r.Feedback), Marked: iso(r.Marked, true)
+    Result: str(r.Result), Feedback: str(r.Feedback), Marked: iso(r.Marked, true), AssignmentID: str(r.AssignmentID)
   };
 }
 function recordings(st, rows, exists) {
   if (!recEligible(st) || !exists) return { enabled: recEligible(st), items: [] };
   const id = key(st.StudentID);
-  return { enabled: true, maxSeconds: 60 * 60, maxMB: 30, items: rows.filter((r) => r.RecID && key(r.StudentID) === id).map(recView).sort((a, b) => (str(a.Submitted) < str(b.Submitted) ? 1 : -1)).slice(0, 30) };
+  return { enabled: true, maxSeconds: 60 * 60, maxMB: 30, items: rows.filter((r) => r.RecID && key(r.StudentID) === id && !str(r.AssignmentID).trim()).map(recView).sort((a, b) => (str(a.Submitted) < str(b.Submitted) ? 1 : -1)).slice(0, 30) };
 }
 
 /* daily hifdh routine (Routine.gs: rt_forStudent_) */
@@ -245,5 +245,5 @@ module.exports = async (req, res) => {
 };
 module.exports.handle = handle;
 module.exports.todayIn = todayIn;
-module.exports.parts = { assignments, annOk, annExtra, matches };   // shared with parents.js
+module.exports.parts = { assignments, annOk, annExtra, matches, recView };   // shared with parents.js
 module.exports.validTz = validTz;

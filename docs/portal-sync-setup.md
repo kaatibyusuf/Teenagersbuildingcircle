@@ -111,10 +111,10 @@ Still on Apps Script, filling in a moment later: the personal note. Everything t
 `teacher.html` now shows its first screen from the new database (`/api/teacher`), the same way the other portals do.
 
 - Answered on the new side: sign-in only (`teacher_login`). It returns the teacher's students, hifdh, murajaah, results, attendance, assignments with each student's submission, and notices. Everything that changes data (attendance, results, assignments, marking, recitations, code changes) and listening to a recording stay on Apps Script.
-- The recitations and the voice answers on submissions (Recordings.gs) are not copied. The first screen says "Loading recitations…" and Apps Script's full answer, a moment later, fills them in.
+- The recitation list and the voice answers on submissions now come from the copied `Recordings` tab (see Recordings.gs: `rec_forTeacher_`, `rec_assignMapAll_`). Listening to a recording stays on Apps Script.
 - New tabs copied: `Attendance`, and the `Teachers` access codes (protected form only, no email). A teacher whose code is not protected yet is answered by Apps Script without counting a wrong try. Wrong tries are counted under the key `TC:` (5 tries, then 15 minutes).
 - If the teacher rules in Teacher.gs or `tchNotices_` in Notices.gs change, change `api/teacher.js` the same way.
-- Check: run `portalSyncAll`, then `teacherParityCheck`. Expect "Differences: 0." (the recitations are left out of that comparison).
+- Check: run `portalSyncAll`, then `teacherParityCheck`. Expect "Differences: 0."
 - Back out: set `MODE = 'old'` in `js/teacher-backend.js` and push.
 
 ## Madrasah student page: timetable, recitations and routine
@@ -122,7 +122,7 @@ Still on Apps Script, filling in a moment later: the personal note. Everything t
 The Madrasah student dashboard now also gets the **timetable**, the **recitation list** and the **daily routine** from the new database. Only the personal note (StudentNote.gs) still comes from Apps Script.
 
 - New tabs copied: `Timetable`, `Routine`, `Recordings` (the recording's `FileID` and `Mime` are never copied, so nobody can open a recording from the database).
-- Rules ported into `api/student.js`: timetable by group and level, recitations limited to 3600 seconds and 30 MB, newest first, 30 shown; routine with the 14-day strip, streak, best streak and full days.
+- Rules ported into `api/student.js`: timetable by group and level, recitations (recordings handed in for an assignment are left out, as in `rec_forStudent_`) limited to 3600 seconds and 30 MB, newest first, 30 shown; routine with the 14-day strip, streak, best streak and full days.
 - Check: run `portalSyncAll`, then `studentParityCheck`. Expect "Differences: 0." Only the note is left out of that comparison.
 - Back out: set `MODE = 'old'` in `js/student-backend.js` and push.
 

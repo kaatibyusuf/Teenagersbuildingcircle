@@ -398,7 +398,7 @@ async function signIn(id, code, silent) {
   const btn = $('go'), err = $('err'); err.textContent = ''; btn.disabled = true; btn.textContent = 'Signing in…';
   sessionStorage.setItem('ht', JSON.stringify({ id, code }));
   let early = null, settled = false;
-  if (API_URL && window.TeacherBackend && TeacherBackend.on()) TeacherBackend.login(id, code).then((d) => { if (d && d.ok && !D && !settled && creds().id) { d.partial = true; early = d; D = d; showApp(); } });   // the first good answer from the new database is shown at once (recitations still loading)
+  if (API_URL && window.TeacherBackend && TeacherBackend.on()) TeacherBackend.login(id, code).then((d) => { if (d && d.ok && !D && !settled && creds().id) { early = d; D = d; showApp(); } });   // the first good answer from the new database is shown at once (recitations still loading)
   try {
     const d = await api('teacher_login'); settled = true;
     if (d.ok) { if (!early) { D = d; showApp(); } else if (D === early) { D = d; if (!typing() && !busy) render(); } }   // the full answer replaces the early one, unless the teacher has already saved something or is typing
