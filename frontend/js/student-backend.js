@@ -8,7 +8,7 @@
  * To go back at any time, set MODE to 'old' and push. A browser can override with  localStorage.setItem('student-backend', 'fast')  (or 'old').
  */
 (function () {
-  var MODE = 'old';
+  var MODE = 'fast';
   try { var o = localStorage.getItem('student-backend'); if (o === 'old' || o === 'fast') MODE = o; } catch (e) {}
   var URL_NEW = /(^|\.)himaayahschools\.com$/.test(location.hostname) ? '/api/student' : 'https://www.himaayahschools.com/api/student';
   var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}

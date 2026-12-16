@@ -8,7 +8,7 @@
  * To go back at any time, set MODE to 'old' and push. A browser can override with  localStorage.setItem('academy-backend', 'fast')  (or 'old').
  */
 (function () {
-  var MODE = 'old';
+  var MODE = 'fast';
   try { var o = localStorage.getItem('academy-backend'); if (o === 'old' || o === 'fast') MODE = o; } catch (e) {}
   var URL_NEW = /(^|\.)himaayahschools\.com$/.test(location.hostname) ? '/api/academy' : 'https://www.himaayahschools.com/api/academy';
   var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}

@@ -6,7 +6,7 @@
  * To go back at any time, set MODE to 'old' and push. A browser can override with  localStorage.setItem('staff-backend', 'fast')  (or 'old').
  */
 (function () {
-  var MODE = 'old';
+  var MODE = 'fast';
   try { var o = localStorage.getItem('staff-backend'); if (o === 'old' || o === 'fast') MODE = o; } catch (e) {}
   var URL_NEW = /(^|\.)himaayahschools\.com$/.test(location.hostname) ? '/api/staff' : 'https://www.himaayahschools.com/api/staff';
   window.StaffBackend = {

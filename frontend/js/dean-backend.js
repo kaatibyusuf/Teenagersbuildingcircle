@@ -7,7 +7,7 @@
  * To go back at any time, set MODE to 'old' and push. A browser can override with  localStorage.setItem('dean-backend', 'fast')  (or 'old').
  */
 (function () {
-  var MODE = 'old';
+  var MODE = 'fast';
   try { var o = localStorage.getItem('dean-backend'); if (o === 'old' || o === 'fast') MODE = o; } catch (e) {}
   var URL_NEW = /(^|\.)himaayahschools\.com$/.test(location.hostname) ? '/api/dean' : 'https://www.himaayahschools.com/api/dean';
   var FROM_APPS_SCRIPT = ['reports', 'testimonials', 'trials', 'placement'];
