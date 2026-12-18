@@ -412,12 +412,13 @@ function vProjection() {
 }
 const EXS = { 'To mark': 'p-red', Marked: 'p-ink', Writing: 'p-sky', Absent: 'p-red', 'Not yet': 'p-wash', 'Oral only': 'p-wash', 'Resit allowed': 'p-sky' };
 const xtbl = (head, rows) => `<div class="acx-scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
-async function loadExams() {
-  S.exl = 'loading'; render();
-  try { const rr = await api('ow_examresits'); S.rsq = rr.ok ? rr.requests : []; } catch (e) { S.rsq = []; }
-  try { const d = await api('ow_exams'); if (d.ok) S.exl = d.exams; else { S.exl = []; toast(d.error || 'Could not load the exams.', true); } }
-  catch (e) { S.exl = []; toast('Could not reach the school server. Please try again.', true); }
-  render();
+/* Loads the resit requests and the exam list together (they used to load one after the other). quiet = started in the background at sign-in, so the Exams tab is ready when it is opened. */
+async function loadExams(quiet) {
+  S.exl = 'loading'; if (!quiet) render();
+  const [rr, d] = await Promise.all([api('ow_examresits').catch(() => null), api('ow_exams').catch(() => null)]);
+  S.rsq = rr && rr.ok ? rr.requests : [];
+  if (d && d.ok) S.exl = d.exams; else { S.exl = []; if (!quiet || S.tab === 'exams') toast(d ? (d.error || 'Could not load the exams.') : 'Could not reach the school server. Please try again.', true); }
+  if (!quiet || S.tab === 'exams') render();
 }
 async function openExam(id) {
   try { const d = await api('ow_examdetail', { examId: id }); if (d.ok) { S.exd = d; render(); } else toast(d.error || 'Could not open that exam.', true); }
@@ -571,10 +572,10 @@ async function signIn(id, code, silent) {
   try {
     // With owner-backend 'fast', the new database's answer is shown as soon as it arrives; Apps Script then fills in the rest.
     if (window.OwnerBackend && OwnerBackend.on()) OwnerBackend.login(id, code).then((n) => {
-      if (n && n.ok && !D && !early) { early = true; D = OwnerBackend.partial(n); S.partial = true; showApp(); }
+      if (n && n.ok && !D && !early) { early = true; D = OwnerBackend.partial(n); S.partial = true; showApp(); if (S.exl === undefined) loadExams(true); }
     });
     const d = await api('ow_login');
-    if (d.ok) { D = d; S.partial = false; if (early) render(); else showApp(); }
+    if (d.ok) { D = d; S.partial = false; if (early) render(); else showApp(); if (S.exl === undefined) loadExams(true); }
     else if (early) { toast(d.error || 'Some sections could not load. Tap Refresh to try again.', true); }
     else { sessionStorage.removeItem(KEY); if (!silent) err.textContent = d.error || 'Could not sign in.'; }
   } catch (e) {

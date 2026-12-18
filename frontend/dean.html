@@ -207,13 +207,14 @@ function vPayments() {
 }
 const EXS = { 'To mark': 'p-red', Marked: 'p-ink', Writing: 'p-sky', Absent: 'p-red', 'Not yet': 'p-wash', 'Oral only': 'p-wash', 'Resit allowed': 'p-sky' };
 const xtbl = (head, rows) => `<div class="acx-scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
-async function loadExams() {
-  S.exl = 'loading'; render();
-  try { const rr = await api('dean_examresits'); S.rsq = rr.ok ? rr.requests : []; } catch (e) { S.rsq = []; }
-  try { const d = await api('dean_exams'); if (d.ok) S.exl = d.exams; else { S.exl = []; toast(d.error || 'Could not load the exams.', true); } }
-  catch (e) { S.exl = []; toast('Could not reach the school server. Please try again.', true); }
-  try { const d2 = await api('dean_acdexams'); S.acdl = d2.ok ? d2.tests : []; } catch (e) { S.acdl = []; }
-  render();
+/* Loads the resit requests, the Madrasah exams and the Academy tests together. quiet = started in the background at sign-in, so the Exams tab is ready when it is opened. */
+async function loadExams(quiet) {
+  S.exl = 'loading'; if (!quiet) render();
+  const [rr, d, d2] = await Promise.all([api('dean_examresits').catch(() => null), api('dean_exams').catch(() => null), api('dean_acdexams').catch(() => null)]);
+  S.rsq = rr && rr.ok ? rr.requests : [];
+  S.acdl = d2 && d2.ok ? d2.tests : [];
+  if (d && d.ok) S.exl = d.exams; else { S.exl = []; if (!quiet || S.tab === 'exams') toast(d ? (d.error || 'Could not load the exams.') : 'Could not reach the school server. Please try again.', true); }
+  if (!quiet || S.tab === 'exams') render();
 }
 async function openAcdTest(id) {
   try { const d = await api('dean_acdexamdetail', { testId: id }); if (d.ok) { S.acdd = d; render(); } else toast(d.error || 'Could not open that test.', true); }
@@ -444,10 +445,10 @@ async function signIn(id, code, silent) {
   try {
     // With dean-backend 'fast', the new database's answer is shown as soon as it arrives; Apps Script then fills in the rest.
     if (window.DeanBackend && DeanBackend.on()) DeanBackend.login(id, code).then((n) => {
-      if (n && n.ok && !D && !early) { early = true; D = DeanBackend.partial(n); S.partial = true; showApp(); }
+      if (n && n.ok && !D && !early) { early = true; D = DeanBackend.partial(n); S.partial = true; showApp(); if (S.exl === undefined) loadExams(true); }
     });
     const d = await api('dean_login');
-    if (d.ok) { D = d; S.partial = false; if (early) render(); else showApp(); }
+    if (d.ok) { D = d; S.partial = false; if (early) render(); else showApp(); if (S.exl === undefined) loadExams(true); }
     else if (early) { toast(d.error || 'Some sections could not load. Tap Refresh to try again.', true); }
     else { sessionStorage.removeItem(KEY); if (!silent) err.textContent = d.error || 'Could not sign in.'; }
   } catch (e) {

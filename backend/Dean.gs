@@ -179,6 +179,18 @@ function dean_owing_() {
   return out;
 }
 
+/* The exam list is the slow part of the Owner and Dean exam tabs (it checks every student of every exam), so the answer is kept for 45 seconds and shared by the Owner and the Dean.
+   Making an exam live, allowing a resit and deciding a resit clear it at once. A student's new submission shows within 45 seconds. */
+const EXP_LIST_KEY = 'exp_list', EXP_LIST_SECONDS = 45;
+function exp_cachedList_(me) {
+  const c = CacheService.getScriptCache();
+  try { const hit = c.get(EXP_LIST_KEY); if (hit) return JSON.parse(hit); } catch (e) {}
+  const l = exs_tList_(me);
+  try { const s = JSON.stringify(l); if (s.length < 90000) c.put(EXP_LIST_KEY, s, EXP_LIST_SECONDS); } catch (e) {}
+  return l;
+}
+function exp_clearList_() { try { CacheService.getScriptCache().remove(EXP_LIST_KEY); } catch (e) {} }
+
 /* ===== exams: scores, who missed an exam, and resits (Exams.gs does the work, or ExamSource.gs when the new exam database is in use; the Dean and the Owner act as an admin teacher) ===== */
 function exam_panel_(person, a, p) {
   const owner = String(p._panel) === 'owner', pid = String(person.OwnerID || person.DeanID);
@@ -186,7 +198,7 @@ function exam_panel_(person, a, p) {
   a = String(a).replace(/^(dean_|ow_)/, '');
   try {
     if (a === 'exams') {
-      const l = exs_tList_(me);
+      const l = exp_cachedList_(me);
       return { ok: true, exams: l.exams.filter(function (e) { return e.Questions > 0 || e.OralMarks > 0; }).slice(0, 60).map(function (e) {
         return { ExamID: e.ExamID, Title: e.Title, Subject: e.Subject, Level: e.Level, Start: e.Start, Minutes: e.Minutes, Kind: e.Kind, State: e.State, Marks: e.Marks,
           Students: e.Students, Sat: e.Sat, ToMark: owner ? e.ToMark : 0, OralLeft: owner ? e.OralLeft : 0, Ended: e.Ended }; }) };
@@ -205,12 +217,13 @@ function exam_panel_(person, a, p) {
     if (a === 'examresits') { return { ok: true, requests: ex_resitList_() }; }
     if (a === 'examresitdecide') {   // the Dean and the Owner both answer resit requests
       const lk = LockService.getScriptLock(); lk.waitLock(20000);
-      try { return ex_resitDecide_(me, p); } finally { lk.releaseLock(); }
+      try { exp_clearList_(); return ex_resitDecide_(me, p); } finally { lk.releaseLock(); }
     }
     if (a === 'examstate') {        // the Owner can make an exam live (or take a live one with no sittings back to draft), as the teacher can
       if (!owner) return { ok: false, error: 'Unknown action.' };
       if (['Live', 'Draft'].indexOf(String(p.state)) < 0) return { ok: false, error: 'Unknown state.' };
       const lk2 = LockService.getScriptLock(); lk2.waitLock(20000);
+      exp_clearList_();
       try { exs_tState_(me, { examId: p.examId, state: p.state }); }
       catch (er) { if (/start time has already passed/.test(String(er && er.message))) return { ok: false, error: 'The start time has already passed. Ask the teacher to set a new start time, then make it live.' }; throw er; }
       finally { lk2.releaseLock(); }
@@ -220,6 +233,7 @@ function exam_panel_(person, a, p) {
     if (a !== 'examgrant') return { ok: false, error: 'Unknown action.' };
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
+      exp_clearList_();
       const r = exs_tGrant_(me, p);
       return { ok: true, message: 'Resit allowed. The student has ' + r.minutes + ' minutes once they press Start' + (r.until ? ', and can begin until ' + r.until.slice(0, 16).replace('T', ' ') : '') + '.' };
     } finally { lock.releaseLock(); }
