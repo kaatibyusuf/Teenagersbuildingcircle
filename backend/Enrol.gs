@@ -176,6 +176,7 @@ function en_createAccount(sh, row) {
       if (pay) en_append(pay, { PaymentID: 'P-' + Utilities.getUuid().slice(0, 6).toUpperCase(), StudentID: id, Date: en_date(today), Amount: amount, Months: months || 1, Reference: get('Ref'), Method: method, Status: 'Confirmed', Applied: (prepaid ? 'Paid before website, recorded ' : 'New enrolment ') + en_stamp(today) });
     }
 
+    try { en_addRegFee_(programme, get('Ref'), get('RegFee'), amount); } catch (feeErr) { console.error(feeErr); }   // the payment history shows the registration fee too (never blocks the account)
     const toStudent = get('LoginTo').indexOf('Student') === 0;
     const msg = en_message(get('StudentName'), id, code, planShort, toStudent, programme, dash);
     let note = '';
@@ -196,6 +197,47 @@ function en_createAccount(sh, row) {
   } catch (err) {
     try { sh.getRange(row, en_headers(sh).indexOf('Notes') + 1).setValue('Error: ' + err.message); } catch (e2) {}
   } finally { lock.releaseLock(); }
+}
+
+/* ------------------------------------------------------------------ */
+/* Registration fee in the payment history                             */
+/* ------------------------------------------------------------------ */
+/* The first payment row used to hold only the plan fee, so the one-time registration fee (RegFee, the placement fee) was in the Enrolments tab and nowhere else.
+   Now the first payment row holds what the family really paid: plan fee + registration fee. Referral rewards still use the plan fee only (info.amount is not changed).
+   A student who paid the fee earlier with a test code has RegFee 0 here, so nothing is added for them. Safe to run twice. */
+function en_payTab_(programme) { return programme === 'Academy' ? 'AcademyPayments' : programme === 'Skills School' ? 'SkillsPayments' : 'Payments'; }
+function en_addRegFee_(programme, ref, regFee, planAmount, dryRun) {
+  regFee = Number(regFee) || 0; ref = String(ref || '').trim();
+  if (!(regFee > 0) || !ref) return 'no registration fee';
+  const tab = en_payTab_(programme), sh = en_book().getSheetByName(tab);
+  if (!sh || sh.getLastRow() < 2) return 'no payment found in ' + tab;
+  const head = en_headers(sh), cr = head.indexOf('Reference') + 1, ca = head.indexOf('Amount') + 1, last = sh.getLastRow();
+  if (cr < 1 || ca < 1) return 'the ' + tab + ' tab has no Reference or Amount column';
+  const refs = sh.getRange(2, cr, last - 1, 1).getValues();
+  let row = 0; for (let i = refs.length - 1; i >= 0; i--) if (String(refs[i][0]).trim() === ref) { row = i + 2; break; }
+  if (!row) return 'no payment found for this reference';
+  const have = Number(sh.getRange(row, ca).getValue()) || 0;
+  if (have >= planAmount + regFee) return 'already includes the registration fee';
+  if (have !== planAmount) return 'recorded amount ' + have + ' is not the plan amount ' + planAmount + ', left alone';
+  if (!dryRun) { sh.getRange(row, ca).setValue(have + regFee); try { if (typeof TBL_MEMO_ !== 'undefined' && TBL_MEMO_) delete TBL_MEMO_[tab]; } catch (e) {} }
+  return (dryRun ? 'would change ' : 'changed ') + have + ' to ' + (have + regFee);
+}
+const EN_FIX_REF = 'ENR-ZQYZMF';                                  // the enrolment regFeeFixOne repairs
+function regFeeBackfillReport() { return en_regFeeBackfill_(true, ''); }       // read only: lists what would change
+function regFeeFixOne() { return en_regFeeBackfill_(false, EN_FIX_REF); }      // repairs just EN_FIX_REF
+function regFeeBackfillAll() { return en_regFeeBackfill_(false, ''); }         // repairs every earlier student (this raises past income by the fee)
+function en_regFeeBackfill_(dry, only) {
+  const sh = en_sheet(), head = en_headers(sh), last = sh.getLastRow(), out = [];
+  if (last < 2) return 'No enrolments.';
+  const col = h => head.indexOf(h), rows = sh.getRange(2, 1, last - 1, head.length).getValues();
+  rows.forEach(r => {
+    const id = String(r[col('StudentID')]).trim(), ref = String(r[col('Ref')]).trim(), rf = Number(r[col('RegFee')]) || 0, plan = EN_PLANS[String(r[col('Plan')]).trim()];
+    if (!id || !ref || !(rf > 0) || !plan || (only && ref !== only)) return;
+    const periods = plan[1] === '/mo' ? (Number(r[col('Periods')]) || 1) : 1;
+    out.push(ref + ' ' + id + ': ' + en_addRegFee_(String(r[col('Programme')]).trim(), ref, rf, plan[0] * periods, dry));
+  });
+  const msg = (dry ? 'REPORT ONLY, nothing changed' : 'DONE') + '\n' + (out.join('\n') || 'Nothing to do.');
+  console.log(msg); return msg;
 }
 
 /** wa.me link to the school, with the student's details already typed in. */
