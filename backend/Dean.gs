@@ -71,8 +71,9 @@ function deanFromRequest(p) {
     const a = String(p.action || ''), who = String(au.row.Name || au.row.DeanID);
     p._panel = 'dean'; p._who = who;
     if (a === 'dean_exams' || a === 'dean_examdetail' || a === 'dean_examgrant' || a === 'dean_examresits' || a === 'dean_examresitdecide') return exam_panel_(au.row, a, p);   // exams: answers the exam page only, no dashboard payload
+    if (a === 'dean_acdexams' || a === 'dean_acdexamdetail') return dean_acdExam_(a, p);   // Academy CBT tests: who sat and who did not, never the scores
     if (/^dean_sc(groups|read|delmsg|remove|close|people|new|add|rename)$/.test(a)) return sc_mod_(who, a, p);   // student groups: see and moderate (StudentChats.gs)
-    if (a === 'dean_annlist' || a === 'dean_annpost' || a === 'dean_anndel') return ann_panel_(who, a, p);   // announcements to Madrasah students (Notices.gs)
+    if (a === 'dean_annlist' || a === 'dean_annpost' || a === 'dean_anndel') return ann_panel_(who, a, p);   // announcements to Madrasah or Academy students (Notices.gs)
     let r = { ok: true };
     if (a === 'dean_enrolconfirm') r = ow_enrolConfirm_(who, p);
     else if (a === 'dean_enrolreject') r = ow_enrolReject_(who, p);
@@ -224,6 +225,39 @@ function exam_panel_(person, a, p) {
     } finally { lock.releaseLock(); }
   } catch (err) {
     if (/^USER:/.test(String(err && err.message))) return { ok: false, error: String(err.message).slice(5) };
+    console.error(err);
+    return { ok: false, error: 'Something went wrong. Please try again.' };
+  }
+}
+
+/* ===== Academy CBT tests (AcademyTests and AcademyAttempts): who sat, who is still to sit, who missed it. The Dean never sees scores, as with the Madrasah exams. ===== */
+function dean_acdExam_(a, p) {
+  try {
+    const now = acd_now_();
+    const tests = acd_t_(ACD.Tests).rows.filter(function (t) { return t.TestID && key_(t.Active) !== 'FALSE'; });
+    const students = acd_t_(ACD.Students).rows.filter(function (s) { return s.StudentID && key_(s.Active) !== 'FALSE'; });
+    const attempts = acd_t_(ACD.Attempts).rows;
+    const stateOf = function (t) { const o = iso_(t.Opens, true), c = iso_(t.Closes, true); return o && now < o ? 'Upcoming' : c && now > c ? 'Closed' : 'Open'; };
+    const eligible = function (t) { return students.filter(function (s) { return matches_(t.Audience, acd_keys_(s)); }); };
+    const mine = function (t) { const m = {}; attempts.forEach(function (r) { if (String(r.TestID) === String(t.TestID)) (m[key_(r.StudentID)] = m[key_(r.StudentID)] || []).push(r); }); return m; };
+    if (a === 'dean_acdexams') {
+      return { ok: true, tests: tests.slice().sort(function (x, y) { return String(iso_(y.Opens, true) || '') < String(iso_(x.Opens, true) || '') ? -1 : 1; }).slice(0, 60).map(function (t) {
+        const el = eligible(t), m = mine(t);
+        return { TestID: String(t.TestID), Title: String(t.Title || ''), Subject: String(t.Subject || ''), Kind: String(t.Kind || ''), Opens: iso_(t.Opens, true), Closes: iso_(t.Closes, true),
+          Minutes: Number(t.Minutes) || 0, Questions: Number(t.Questions) || 0, State: stateOf(t), Students: el.length,
+          Sat: el.filter(function (s) { return (m[key_(s.StudentID)] || []).some(function (r) { return r.Submitted; }); }).length };
+      }) };
+    }
+    const t = tests.filter(function (x) { return String(x.TestID) === String(p.testId); })[0];
+    if (!t) return { ok: false, error: 'That test was not found.' };
+    const m = mine(t), state = stateOf(t);
+    return { ok: true, test: { TestID: String(t.TestID), Title: String(t.Title || ''), Subject: String(t.Subject || ''), Kind: String(t.Kind || ''), Opens: iso_(t.Opens, true), Closes: iso_(t.Closes, true), Minutes: Number(t.Minutes) || 0, State: state },
+      students: eligible(t).map(function (s) {
+        const list = m[key_(s.StudentID)] || [], done = list.filter(function (r) { return r.Submitted; }).sort(function (x, y) { return String(y.Submitted) < String(x.Submitted) ? -1 : 1; })[0];
+        const status = done ? 'Sat' : list.length ? 'Started' : state === 'Closed' ? 'Absent' : 'Not yet';
+        return { StudentID: String(s.StudentID).trim(), Name: String(s.Name || ''), Track: String(s.Track || ''), Group: String(s.Group || ''), Status: status, Submitted: done ? iso_(done.Submitted, true) : '' };
+      }).sort(function (x, y) { return x.Name < y.Name ? -1 : 1; }) };
+  } catch (err) {
     console.error(err);
     return { ok: false, error: 'Something went wrong. Please try again.' };
   }

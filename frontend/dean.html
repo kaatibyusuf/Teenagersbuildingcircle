@@ -103,7 +103,7 @@ const TABS = [['overview', 'Overview'], ['enrolments', 'Enrolments'], ['payments
 let D = null;
 /* With dean-backend 'fast' the page opens on the new database's answer; these sections need the parts that only Apps Script has, so they wait for it. */
 const WAIT_FULL = { trials: 1, placement: 1, stories: 1, growth: 1 };
-const S = { partial: false, tab: 'overview', open: {}, q: '', prog: '', owe: '', exl: undefined, exd: null };
+const S = { acdl: undefined, acdd: null, partial: false, tab: 'overview', open: {}, q: '', prog: '', owe: '', exl: undefined, exd: null };
 
 /* ---------- talking to the school server ---------- */
 const creds = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; } };
@@ -212,7 +212,24 @@ async function loadExams() {
   try { const rr = await api('dean_examresits'); S.rsq = rr.ok ? rr.requests : []; } catch (e) { S.rsq = []; }
   try { const d = await api('dean_exams'); if (d.ok) S.exl = d.exams; else { S.exl = []; toast(d.error || 'Could not load the exams.', true); } }
   catch (e) { S.exl = []; toast('Could not reach the school server. Please try again.', true); }
+  try { const d2 = await api('dean_acdexams'); S.acdl = d2.ok ? d2.tests : []; } catch (e) { S.acdl = []; }
   render();
+}
+async function openAcdTest(id) {
+  try { const d = await api('dean_acdexamdetail', { testId: id }); if (d.ok) { S.acdd = d; render(); } else toast(d.error || 'Could not open that test.', true); }
+  catch (e) { toast('Could not reach the school server. Please try again.', true); }
+}
+const ACDX = { Sat: 'p-ink', Started: 'p-sky', Absent: 'p-red', 'Not yet': 'p-wash' };
+function vAcdTests() {
+  const L = S.acdl || [];
+  return `<article class="c w12"><h2>Academy tests</h2><p class="sub">The Academy's CBT tests and Sunday mocks. See who sat and who has not. Scores are seen by the owner and the Academy tutors.</p>
+    ${L.length ? xtbl(['Test', 'Opens', 'Sat', 'State', ''], L.map((t) => `<tr><td><b>${esc(t.Title)}</b><br><span class="sub">${esc(t.Subject || 'Academy')} · ${esc(t.Kind)}</span></td><td>${fdate(t.Opens, 1)}</td><td>${t.Sat} of ${t.Students}</td><td><span class="pill ${t.State === 'Open' ? 'p-sky' : 'p-ink'}">${esc(t.State)}</span></td><td><button type="button" class="btn btn-ink btn-sm" data-act="acdtest" data-id="${esc(t.TestID)}">Open</button></td></tr>`)) : empty('No Academy tests yet.')}</article>`;
+}
+function vAcdDetail() {
+  const x = S.acdd.test, rows = S.acdd.students;
+  return `<div class="grid"><article class="c w12"><button class="btn btn-line btn-sm" type="button" data-act="acdtest-back">← All exams</button>
+    <h2 style="margin-top:12px">${esc(x.Title)}</h2><p class="sub">Academy · ${esc(x.Kind)}${x.Subject ? ' · ' + esc(x.Subject) : ''} · opens ${fdate(x.Opens, 1)}${x.Closes ? ', closes ' + fdate(x.Closes, 1) : ''}${x.Minutes ? ' · ' + x.Minutes + ' minutes' : ''} · <span class="pill ${x.State === 'Open' ? 'p-sky' : 'p-ink'}">${esc(x.State)}</span></p>
+    ${rows.length ? xtbl(['Student', 'Track', 'Status', 'Submitted'], rows.map((s) => `<tr><td><b>${esc(s.Name)}</b><br><span class="sub" translate="no">${esc(s.StudentID)}</span></td><td>${esc(s.Track)}${s.Group ? '<br><span class="sub">' + esc(s.Group) + '</span>' : ''}</td><td><span class="pill ${ACDX[s.Status] || 'p-wash'}">${esc(s.Status)}</span></td><td>${s.Submitted ? fdate(s.Submitted, 1) : '–'}</td></tr>`)) : empty('No students are assigned to this test.')}</article></div>`;
 }
 async function openExam(id) {
   try { const d = await api('dean_examdetail', { examId: id }); if (d.ok) { S.exd = d; render(); } else toast(d.error || 'Could not open that exam.', true); }
@@ -223,6 +240,7 @@ const xflag = (s) => !s.Strikes ? '' : ` <span class="pill p-red" title="${esc((
 const xpart = (v, on) => on ? (v == null || v === '' ? '–' : esc(v)) : '–';
 function vExams() {
   if (S.exl === undefined || S.exl === 'loading') return `<article class="c w12">${empty('Loading the exams…')}</article>`;
+  if (S.acdd) return vAcdDetail();
   if (S.exd) {
     const x = S.exd.exam, rows = S.exd.students, live = x.State === 'Live';
     const can = (s) => live && ['Absent', 'Resit allowed'].includes(s.Status);
@@ -236,8 +254,8 @@ function vExams() {
   const rq = RQ.length ? `<article class="c w12" id="resits"><h2>Resit requests <span class="pill p-sky">${RQ.length} waiting</span></h2><p class="sub">Students who missed an exam, or were submitted automatically after three warnings, ask here. Approving gives the student a fresh sitting; for an automatic submission it also clears the warnings.</p>
     ${xtbl(['Student', 'Exam', 'Why', 'Asked', ''], RQ.map((r) => `<tr><td><b>${esc(r.Name)}</b><br><span class="sub" translate="no">${esc(r.StudentID)}</span></td><td>${esc(r.Exam)}${r.Live ? '' : '<br><span class="sub">Results published</span>'}</td><td style="max-width:320px">${esc(r.Reason)}</td><td>${esc(String(r.At).slice(0, 16).replace('T', ' '))}</td>
       <td style="white-space:nowrap">${r.Live ? `<button class="btn btn-ink btn-sm" type="button" data-act="rsok" data-id="${esc(r.ExamID)}" data-sid="${esc(r.StudentID)}" data-name="${esc(r.Name)}">Approve</button> ` : ''}<button class="btn btn-line btn-sm" type="button" data-act="rsno" data-id="${esc(r.ExamID)}" data-sid="${esc(r.StudentID)}" data-name="${esc(r.Name)}">Decline</button></td></tr>`))}</article>` : '';
-  return `<div class="grid">${rq}<article class="c w12"><h2>Exams</h2><p class="sub">See who sat each exam and who missed it, and allow a resit. Scores are seen by the owner only.</p>
-    ${L.length ? xtbl(['Exam', 'Starts', 'Sat', 'State', ''], L.map((e) => `<tr><td><b>${esc(e.Title)}</b><br><span class="sub">${esc(e.Level)} · ${esc(e.Kind)}</span></td><td>${fdate(e.Start, 1)}</td><td>${e.Sat} of ${e.Students}</td><td><span class="pill ${e.State === 'Live' ? 'p-sky' : 'p-ink'}">${esc(e.State)}</span></td><td><button type="button" class="btn btn-ink btn-sm" data-act="exam" data-id="${esc(e.ExamID)}">Open</button></td></tr>`)) : empty('No exams yet.')}</article></div>`;
+  return `<div class="grid">${rq}<article class="c w12"><h2>Madrasah exams</h2><p class="sub">See who sat each exam and who missed it, and allow a resit. Scores are seen by the owner only.</p>
+    ${L.length ? xtbl(['Exam', 'Starts', 'Sat', 'State', ''], L.map((e) => `<tr><td><b>${esc(e.Title)}</b><br><span class="sub">${esc(e.Level)} · ${esc(e.Kind)}</span></td><td>${fdate(e.Start, 1)}</td><td>${e.Sat} of ${e.Students}</td><td><span class="pill ${e.State === 'Live' ? 'p-sky' : 'p-ink'}">${esc(e.State)}</span></td><td><button type="button" class="btn btn-ink btn-sm" data-act="exam" data-id="${esc(e.ExamID)}">Open</button></td></tr>`)) : empty('No exams yet.')}</article>${vAcdTests()}</div>`;
 }
 const OWE_PILL = { Overdue: 'p-red', Due: 'p-sky', 'No due date': 'p-wash' };
 function vOwing() {
@@ -355,6 +373,8 @@ app.addEventListener('click', async (e) => {
   if (a === 'tab') { S.tab = b.dataset.t; render(); window.scrollTo(0, 0); if (S.tab === 'exams' && S.exl === undefined) loadExams(); }
   else if (a === 'exam') openExam(b.dataset.id);
   else if (a === 'exams-back') { S.exd = null; render(); }
+  else if (a === 'acdtest') openAcdTest(b.dataset.id);
+  else if (a === 'acdtest-back') { S.acdd = null; render(); }
   else if (a === 'rsok' || a === 'rsno') {
     const ok = a === 'rsok';
     if (!confirm((ok ? 'Approve a resit for ' : 'Decline the resit request from ') + b.dataset.name + '?')) return;
@@ -457,4 +477,4 @@ $('out').addEventListener('click', () => { ResetPanel.reset(); sessionStorage.re
 </script>
 <script src="js/warm.js" defer></script>
 </body>
-</html>
+</html>

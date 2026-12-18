@@ -5,7 +5,7 @@
  * renames, removes students, and closes or reopens a group. */
 (function () {
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const S = { list: null, open: null, loading: false, can: false, form: null, people: null, levels: [], q: '', lvl: '', err: '', shown: [] };
+  const S = { list: null, open: null, loading: false, can: false, form: null, people: null, levels: [], q: '', lvl: '', prog: '', err: '', shown: [] };
   let cfg = null;
   const when = (t) => String(t || '').slice(0, 16).replace('T', ' ');
   function paint() { const el = document.getElementById('chmod'); if (el) el.innerHTML = inner(); }
@@ -26,9 +26,9 @@
   /* the list of students to tick, shared by "new group" and "add students" */
   function picker(kind, have) {
     const f = S.form, q = String(S.q || '').toLowerCase();
-    const list = (S.people || []).filter((p) => have.indexOf(p.id) < 0 && (kind !== 'hifdh' || p.hifdh) && (!S.lvl || p.level === S.lvl) && (!q || (p.name + ' ' + p.id).toLowerCase().indexOf(q) >= 0));
+    const list = (S.people || []).filter((p) => have.indexOf(p.id) < 0 && (kind !== 'hifdh' || p.hifdh) && (!S.prog || p.prog === S.prog) && (!S.lvl || p.level === S.lvl) && (!q || (p.name + ' ' + p.id).toLowerCase().indexOf(q) >= 0));
     S.shown = list.map((p) => p.id);
-    return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><select data-cm="lvl"><option value="">All levels</option>${S.levels.map((l) => `<option value="${esc(l)}"${S.lvl === l ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
+    return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><select data-cm="prog" aria-label="Programme"><option value="">Madrasah and Academy</option><option value="Madrasah"${S.prog === 'Madrasah' ? ' selected' : ''}>Madrasah only</option><option value="Academy"${S.prog === 'Academy' ? ' selected' : ''}>Academy only</option></select><select data-cm="lvl"><option value="">All levels</option>${S.levels.map((l) => `<option value="${esc(l)}"${S.lvl === l ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
       <input data-cm="q" type="text" placeholder="Search by name or ID" value="${esc(S.q)}" style="flex:1;min-width:160px"><button class="btn btn-line btn-sm" type="button" data-cm="all">Tick everyone shown</button></div>
       <div style="max-height:280px;overflow:auto;border:1px solid #c6d6e4;border-radius:10px;padding:6px 10px">${list.length ? list.map((p) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0;font-weight:400"><input type="checkbox" data-cm="pick" value="${esc(p.id)}"${f.pick.indexOf(p.id) >= 0 ? ' checked' : ''}> ${esc(p.name)} <span class="sub">${esc(p.level)}${p.teacher ? ' · ' + esc(p.teacher) : ''}</span></label>`).join('') : '<span class="sub">No students match.</span>'}</div>
       <p class="sub">${f.pick.length} ticked</p>`;
@@ -61,7 +61,7 @@
     }
     if (S.list === null) return '<article class="c w12"><p class="sub">Loading…</p></article>';
     const rows = S.list.map((g) => `<tr><td><b>${esc(g.Name)}</b><br><span class="sub">${g.Kind === 'hifdh' ? 'Hifdh' : 'Class'}${g.Level ? ' · ' + esc(g.Level) : ''}</span></td><td>${g.Members}</td><td>${g.Messages}${g.Last ? '<br><span class="sub">' + esc(when(g.Last)) + '</span>' : ''}</td><td><span class="pill ${g.Open ? 'p-sky' : 'p-ink'}">${g.Open ? 'Open' : 'Closed'}</span></td><td><button class="btn btn-ink btn-sm" type="button" data-cm="open" data-id="${esc(g.GroupID)}">Open</button></td></tr>`).join('');
-    return `<article class="c w12"><h2>Student groups</h2><p class="sub">Group chats for classes and for hifdh. ${S.can ? 'You make the groups and choose who is in them; students read and write.' : 'The Dean makes the groups. You can read every group and remove messages.'} Students cannot post links, and they are told staff can read their groups.</p>
+    return `<article class="c w12"><h2>Student groups</h2><p class="sub">Group chats for Madrasah and Academy classes, and for hifdh. ${S.can ? 'You make the groups and choose who is in them; students read and write.' : 'The Dean makes the groups. You can read every group and remove messages.'} Students cannot post links, and they are told staff can read their groups.</p>
       ${S.can ? '<button class="btn btn-ink" type="button" data-cm="new">New group</button>' : ''}
       ${S.list.length ? `<div class="acx-scroll"><table><thead><tr><th>Group</th><th>Students</th><th>Messages</th><th>State</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="sub">No groups yet.</p>'}</article>`;
   }
@@ -78,20 +78,21 @@
       else if (k === 'kind') { S.form.kind = e.target.value; S.form.pick = []; paint(); }
       else if (k === 'glevel') S.form.level = e.target.value;
       else if (k === 'lvl') { S.lvl = e.target.value; paint(); }
+      else if (k === 'prog') { S.prog = e.target.value; S.lvl = ''; paint(); }
     });
     root.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-cm]'); if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT') return; const a = b.dataset.cm;
       try {
         if (a === 'open') openGroup(b.dataset.id);
         else if (a === 'back') { S.open = null; S.form = null; S.list = null; S.err = ''; paint(); loadList(); }
-        else if (a === 'new') { S.form = { mode: 'new', name: '', kind: 'class', level: '', pick: [] }; S.q = ''; S.lvl = ''; S.err = ''; paint(); await loadPeople(); paint(); }
+        else if (a === 'new') { S.form = { mode: 'new', name: '', kind: 'class', level: '', pick: [] }; S.q = ''; S.lvl = ''; S.prog = ''; S.err = ''; paint(); await loadPeople(); paint(); }
         else if (a === 'all') { S.shown.forEach((id) => { if (S.form.pick.indexOf(id) < 0) S.form.pick.push(id); }); paint(); }
         else if (a === 'create') {
           b.disabled = true; const f = S.form;
           const d = await cfg.api(cfg.prefix + 'scnew', { name: f.name, kind: f.kind, level: f.level, memberIds: f.pick });
           if (d.ok) { cfg.toast('Group created.'); S.form = null; openGroup(d.groupId); } else { S.err = d.error || 'Could not create the group.'; b.disabled = false; paint(); }
         }
-        else if (a === 'addopen') { S.form = { mode: 'add', pick: [] }; S.q = ''; S.lvl = ''; S.err = ''; paint(); await loadPeople(); paint(); }
+        else if (a === 'addopen') { S.form = { mode: 'add', pick: [] }; S.q = ''; S.lvl = ''; S.prog = ''; S.err = ''; paint(); await loadPeople(); paint(); }
         else if (a === 'addno') { S.form = null; S.err = ''; paint(); }
         else if (a === 'addgo') {
           if (!S.form.pick.length) return; b.disabled = true;

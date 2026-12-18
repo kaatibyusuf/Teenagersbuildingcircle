@@ -62,28 +62,43 @@ const ANN_LEVELS_ = ['Rawdah', 'Tamheedi', 'Awwal Ibtidā’iyyah', 'Thāniyah I
 const ANN_AUDIENCES_ = [['Rawdah', 'Rawdah'], ['Tamheedi', 'Tamheedi'], ['Awwal Ibtidā’iyyah', 'Awwal Ibtidā’iyyah'], ['Thāniyah Ibtidā’iyyah', 'Thāniyah Ibtidā’iyyah'], ['Thālithah Ibtidā’iyyah', 'Thālithah Ibtidā’iyyah'],
   ['Rābiʿah Ibtidā’iyyah', 'Rābiʿah Ibtidā’iyyah'], ['Awwal Iʿdādiyyah', 'Awwal Iʿdādiyyah'], ['Thāniyah Iʿdādiyyah', 'Thāniyah Iʿdādiyyah'], ['Thālithah Iʿdādiyyah', 'Thālithah Iʿdādiyyah'],
   ['Hifdh', 'Hifdh classes'], ['One-Year Hifdh', 'One-year hifdh programme']];
+/* Academy announcements go to their own tab (AcademyAnnouncements). A student sees a notice meant for ALL, ACADEMY, their track, their class group, or them.
+   What the Dean or Owner can aim an Academy announcement at: every track and class group in use. [value written to the sheet, label shown] */
+function ann_acdAudiences_() {
+  const seen = {}, out = [];
+  const add = function (v) { v = String(v == null ? '' : v).trim(); if (!v || seen[key_(v)]) return; seen[key_(v)] = 1; out.push([v, v]); };
+  try { acd_t_(ACD.Students).rows.forEach(function (s) { add(s.Track); }); } catch (e) { console.error(e); }
+  try { acd_groups_().forEach(add); } catch (e) { console.error(e); }
+  return out;
+}
 function ann_panel_(who, a, p) {
   a = String(a).replace(/^(dean_|ow_)/, '');
+  const acd = String(p.programme || '').toLowerCase() === 'academy';
   const clean = function (v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ').trim().slice(0, n); };
+  const tabName = acd ? ACD.Announcements : 'Announcements';
+  const getTab = function () { return acd ? acd_t_(tabName) : table_(tabName); };
+  const audiences = acd ? ann_acdAudiences_() : ANN_AUDIENCES_;
+  const everyone = acd ? 'ALL' : 'MADRASAH';
   if (a === 'annlist') {
-    const t = table_('Announcements');
-    return { ok: true, levels: ANN_LEVELS_, audiences: ANN_AUDIENCES_, items: t.rows.filter(function (r) { return r.Title && !/^TEACHERS$/i.test(String(r.Audience || '').trim()); }).map(function (r) {
-      return { Row: r._row, Date: iso_(r.Date), Title: String(r.Title), Body: String(r.Body || ''), Audience: String(r.Audience || '').trim() || 'MADRASAH', By: String(r.PostedBy || '') };
+    const t = getTab();
+    return { ok: true, programme: acd ? 'academy' : 'madrasah', levels: audiences.map(function (x) { return x[0]; }), audiences: audiences,
+      items: t.rows.filter(function (r) { return r.Title && (acd || !/^TEACHERS$/i.test(String(r.Audience || '').trim())); }).map(function (r) {
+      return { Row: r._row, Date: iso_(r.Date), Title: String(r.Title), Body: String(r.Body || ''), Audience: String(r.Audience || '').trim() || everyone, By: String(r.PostedBy || '') };
     }).sort(function (x, y) { return x.Date < y.Date ? 1 : x.Date > y.Date ? -1 : y.Row - x.Row; }).slice(0, 40) };
   }
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    const t = table_('Announcements');
+    const t = getTab();
     if (a === 'annpost') {
       const title = clean(p.title, 100), body = clean(p.body, 1500);
       if (title.length < 3) return { ok: false, error: 'Write a short title.' };
       if (body.length < 5) return { ok: false, error: 'Write the announcement.' };
-      const lv = (Array.isArray(p.levels) ? p.levels : []).map(function (x) { return String(x); }).filter(function (x) { return ANN_AUDIENCES_.some(function (a) { return a[0] === x; }); });
-      const audience = lv.length ? lv.join(', ') : 'MADRASAH';
+      const lv = (Array.isArray(p.levels) ? p.levels : []).map(function (x) { return String(x); }).filter(function (x) { return audiences.some(function (a) { return a[0] === x; }); });
+      const audience = lv.length ? lv.join(', ') : everyone;
       const row = { Date: today_(), Title: title, Body: body, Audience: audience };
       if (t.head.indexOf('PostedBy') >= 0) row.PostedBy = String(who || '');
       append_(t, row, ['Date']);
-      return { ok: true, message: 'Posted. ' + (lv.length ? 'Students in: ' + lv.join(', ') : 'Every Madrasah student') + ' will see it on their dashboard.' };
+      return { ok: true, message: 'Posted. ' + (lv.length ? 'Students in: ' + lv.join(', ') : acd ? 'Every Academy student' : 'Every Madrasah student') + ' will see it on their dashboard.' };
     }
     if (a === 'anndel') {
       const r = t.rows.filter(function (x) { return x._row === Number(p.row); })[0];

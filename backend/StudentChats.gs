@@ -1,5 +1,5 @@
 /**
- * StudentChats.gs : group chats for Madrasah students, like a WhatsApp group, for a class or for hifdh. ONLY THE DEAN makes groups and chooses who is in them.
+ * StudentChats.gs : group chats for Madrasah and Academy students, like a WhatsApp group, for a class or for hifdh. ONLY THE DEAN makes groups and chooses who is in them.
  *
  * Add this file to the Apps Script project next to Code.gs. The tabs ChatGroups, ChatMembers and ChatMessages are created the first time they are needed.
  *
@@ -35,10 +35,16 @@ function sc_kind_(v) { return String(v) === 'hifdh' ? 'hifdh' : 'class'; }
 function sc_bump_(gid) { try { CacheService.getScriptCache().put('scv:' + key_(gid), String(Date.now()), 21600); } catch (e) {} }
 function sc_ver_(gid) { try { return CacheService.getScriptCache().get('scv:' + key_(gid)) || '0'; } catch (e) { return '0'; } }
 
-/* Everyone who may be in a chat group: active Madrasah students (not the TBC programme). */
+/* Everyone who may be in a chat group: active Madrasah students (not the TBC programme) and active Academy students.
+   An Academy row is a copy marked  _acd: true  (the sheet row is not changed). */
 function sc_students_() {
   const map = {};
   table_('Students').rows.forEach(function (r) { if (r.StudentID && key_(r.Active) !== 'FALSE' && !tbcIs_(r)) map[key_(r.StudentID)] = r; });
+  try {
+    acd_t_(ACD.Students).rows.forEach(function (r) {
+      if (r.StudentID && key_(r.Active) !== 'FALSE' && !map[key_(r.StudentID)]) map[key_(r.StudentID)] = Object.assign({}, r, { _acd: true });
+    });
+  } catch (e) { console.error(e); }
   return map;
 }
 function sc_membersBy_() {
@@ -119,10 +125,13 @@ function sc_delMembers_(gid, ids) {
 /* ---------- router for students (called from doPost in Code.gs) ---------- */
 function studentChatFromRequest(p) {
   try {
-    const a = auth_(p.id, p.code);
+    const academy = String(p.programme || '').toLowerCase() === 'academy';
+    let a;
+    if (academy) { const au = acd_studentAuth_(p); a = au.error ? { error: au.error } : { st: au.row }; }   // an Academy student signs in with the Academy login
+    else a = auth_(p.id, p.code);
     if (a.error) return { ok: false, error: a.error };
     const me = a.st, act = String(p.action || '');
-    if (tbcIs_(me)) return { ok: false, error: 'Student groups are for Madrasah students.' };
+    if (!academy && tbcIs_(me)) return { ok: false, error: 'Student groups are for Madrasah and Academy students.' };
     if (classLocked_(me)) return { ok: false, error: 'Your groups are paused because your fee is overdue. They come back as soon as the payment is applied.', locked: true };
     if (act === 'sc_list') return sc_list_(me);
     if (act === 'sc_open') return sc_open_(me, p);
@@ -153,7 +162,7 @@ function sc_names_(ids) {
 function sc_hifdhOnly_(kind, ids) {
   if (kind !== 'hifdh') return;
   const all = sc_students_();
-  ids.forEach(function (k) { if (!st_track_(all[k]).hifdh) sc_fail_('A hifdh group takes only students who are registered for hifdh (' + String(all[k].Name || k) + ' is not).'); });
+  ids.forEach(function (k) { if (all[k]._acd || !st_track_(all[k]).hifdh) sc_fail_('A hifdh group takes only students who are registered for hifdh (' + String(all[k].Name || k) + ' is not).'); });
 }
 /* Everyone can read and remove messages. Only the Dean (p._panel === 'dean') makes groups and changes who is in them. */
 function sc_mod_(who, a, p) {
@@ -163,7 +172,10 @@ function sc_mod_(who, a, p) {
     const all = sc_students_();
     if (a === 'scpeople') {
       if (!dean) return { ok: false, error: 'Only the Dean can do that.' };
-      return { ok: true, levels: ANN_LEVELS_, people: Object.keys(all).map(function (k) { const s = all[k]; return { id: String(s.StudentID).trim(), name: String(s.Name || ''), level: String(s.Level || ''), teacher: String(s.Teacher || ''), hifdh: st_track_(s).hifdh }; })
+      const tutors = (function () { try { return acd_tutorNames_(); } catch (e) { return {}; } })();
+      return { ok: true, levels: ANN_LEVELS_, people: Object.keys(all).map(function (k) { const s = all[k];
+        if (s._acd) return { id: String(s.StudentID).trim(), name: String(s.Name || ''), prog: 'Academy', level: 'Academy' + (s.Track ? ' · ' + String(s.Track) : ''), teacher: tutors[key_(s.TutorID)] || '', hifdh: false };
+        return { id: String(s.StudentID).trim(), name: String(s.Name || ''), prog: 'Madrasah', level: String(s.Level || ''), teacher: String(s.Teacher || ''), hifdh: st_track_(s).hifdh }; })
         .sort(function (x, y) { return x.name.localeCompare(y.name); }) };
     }
     if (a === 'scgroups') {
