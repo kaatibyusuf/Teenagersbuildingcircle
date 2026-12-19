@@ -346,3 +346,5 @@ function setupDeanDigest() {
   if (!has) ScriptApp.newTrigger('deanDigest').timeBased().everyDays(1).atHour(7).create();
   try { ss_().toast(has ? 'The Dean summary is already switched on.' : 'Done. Every morning the Dean is emailed a short summary.', 'Dean', 10); } catch (e) {}
 }
+
+// ===== END OF Dean.gs (if you can see this line, the whole file arrived) =====
