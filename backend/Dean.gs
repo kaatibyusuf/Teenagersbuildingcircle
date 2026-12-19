@@ -179,9 +179,9 @@ function dean_owing_() {
   return out;
 }
 
-/* The exam list is the slow part of the Owner and Dean exam tabs (it checks every student of every exam), so the answer is kept for 45 seconds and shared by the Owner and the Dean.
-   Making an exam live, allowing a resit and deciding a resit clear it at once. A student's new submission shows within 45 seconds. */
-const EXP_LIST_KEY = 'exp_list', EXP_LIST_SECONDS = 45;
+/* The exam list is the slow part of the Owner and Dean exam tabs (it checks every student of every exam), so the answer is kept for 10 seconds and shared by the Owner and the Dean.
+   Making an exam live, allowing a resit and deciding a resit clear it at once. A student's new submission shows within 10 seconds. */
+const EXP_LIST_KEY = 'exp_list', EXP_LIST_SECONDS = 10;
 function exp_cachedList_(me) {
   const c = CacheService.getScriptCache();
   try { const hit = c.get(EXP_LIST_KEY); if (hit) return JSON.parse(hit); } catch (e) {}

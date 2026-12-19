@@ -61,16 +61,46 @@ function ownerFromRequest(p) {
     else if (a === 'ow_password') r = acd_setCode_(au.t, au.row, p.newCode);
     else if (a !== 'ow_login') r = { ok: false, error: 'Unknown action.' };
     if (!r.ok) return r;
-    const out = Object.assign(ow_payload_(au.row), { message: r.message || '' });
-    try { out.students = dean_students_(); } catch (e) { console.error(e); out.students = []; }
-    try { out.salaries = sal_payload_(p); } catch (e) { console.error(e); out.salaries = null; }
-    try { out.projection = typeof pj_payload_ === 'function' ? pj_payload_(out, out.salaries) : null; } catch (e) { console.error(e); out.projection = null; }
-    try { out.mockTop = typeof pm_ownerTop_ === 'function' ? pm_ownerTop_() : []; } catch (e) { console.error(e); out.mockTop = []; }
+    const T = [Date.now()], lap = function () { T.push(Date.now()); return T[T.length - 1] - T[T.length - 2]; };
+    const out = Object.assign(ow_payload_(au.row), { message: r.message || '' }); const tPay = lap();
+    try { out.students = dean_students_(); } catch (e) { console.error(e); out.students = []; } const tStu = lap();
+    try { out.salaries = sal_payload_(p); } catch (e) { console.error(e); out.salaries = null; } const tSal = lap();
+    try { out.projection = typeof pj_payload_ === 'function' ? pj_payload_(out, out.salaries) : null; } catch (e) { console.error(e); out.projection = null; } const tPrj = lap();
+    try { out.mockTop = ow_mockTop_(); } catch (e) { console.error(e); out.mockTop = []; } const tMock = lap();
+    console.log('owner sign-in timing (ms): numbers ' + tPay + ', students ' + tStu + ', staff pay ' + tSal + ', projection ' + tPrj + ', mock top five ' + tMock + ', total ' + (Date.now() - T[0]));   // shows in Executions, so the slow part can be seen
     return out;
   } catch (err) {
     console.error(err);
     return { ok: false, error: /Missing tab "Owners"/.test(String(err.message)) ? 'The owner dashboard is not set up yet. Run Himaayah → Set up the owner dashboard.' : 'Something went wrong. Please try again.' };
   }
+}
+/* ===== Mock top five for the Owner page =====
+   Reads the PublicMockTop tab directly: dates are read as dates (Google Sheets turns 2026-12-13 into a date), repeated rows are shown once,
+   and signing in no longer writes to the sheet. The answer is kept for 2 minutes. */
+function ow_mockTop_() {
+  const cache = CacheService.getScriptCache();
+  try { const hit = cache.get('ow_mocktop'); if (hit) return JSON.parse(hit); } catch (e) {}
+  const by = {}, seen = {};
+  ow_try_('PublicMockTop').rows.forEach(function (r) {
+    const wk = iso_(r.Weekend); if (!wk) return;
+    const k = wk + '|' + String(r.PID || r.Name) + '|' + String(r.Rank);
+    if (seen[k]) return; seen[k] = 1;
+    (by[wk] = by[wk] || []).push({ rank: Number(r.Rank) || 0, name: String(r.Name || ''), phone: String(r.Phone || ''), email: String(r.Email || ''), combo: String(r.Combo || ''), total: Number(r.Total) || 0 });
+  });
+  const out = Object.keys(by).sort().reverse().slice(0, 6).map(function (k) { return { weekend: k, label: nice_(k), top: by[k].sort(function (a, b) { return a.rank - b.rank; }) }; });
+  try { cache.put('ow_mocktop', JSON.stringify(out), 120); } catch (e) {}
+  return out;
+}
+/* Run once from the editor: removes the repeated rows already in the PublicMockTop tab (keeps the first of each weekend, student and rank). */
+function mockTopDedupe() {
+  const sh = ss_().getSheetByName('PublicMockTop'); if (!sh || sh.getLastRow() < 2) return 0;
+  const v = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues(), seen = {}, kill = [];
+  v.forEach(function (r, i) { const k = iso_(r[0]) + '|' + String(r[2]) + '|' + String(r[1]); if (seen[k]) kill.push(i + 2); else seen[k] = 1; });
+  for (let i = kill.length - 1; i >= 0; i--) sh.deleteRow(kill[i]);
+  try { CacheService.getScriptCache().remove('ow_mocktop'); CacheService.getScriptCache().remove('pmtop'); } catch (e) {}
+  const msg = kill.length + ' repeated row(s) removed from PublicMockTop.';
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { console.log(msg); }
+  return kill.length;
 }
 function ow_try_(name) { try { return table_(name); } catch (e) { return { rows: [], head: [] }; } }
 
