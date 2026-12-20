@@ -75,17 +75,24 @@
   </div>
 </nav>
 
-<header class="hero bc-hero st-hero">
-  <div class="wrap hero-copy">
-    <h1>Books and guides for your family.</h1>
-    <p>Children’s books are ₦5,000 and the Himaayah Diary is ₦2,000 and every other guide is ₦3,000. Add them to your cart, pay securely and download. We email you a receipt.</p>
+<header class="sf-head">
+  <div class="wrap sf-wrap">
+    <div class="sf-avatar" aria-hidden="true"><svg width="38" height="46" viewBox="0 0 377.21 459.6"><path fill="currentColor" d="M0.14 280.14c4.28,65.12 98.42,133.97 163.39,172.42 15.86,9.39 34.24,9.39 50.11,-0.01 52.97,-31.37 159.02,-102.63 163.43,-172.41l-376.92 0zm302.67 -162.41l74.4 105.8 0 -126.48c0,-20.52 -11.85,-38.03 -30.9,-45.66l-125.46 -50.22 81.96 116.56zm-228.42 0l82.79 -117.73 -126.49 51.28c-18.95,7.68 -30.7,25.13 -30.7,45.57l0 126.67 74.4 -105.8zm114.21 -8.75c35.22,0 63.77,28.55 63.77,63.77 0,35.22 -28.55,63.77 -63.77,63.77 -35.22,0 -63.77,-28.55 -63.77,-63.77 0,-35.22 28.55,-63.77 63.77,-63.77z"/></svg></div>
+    <h1>Himaayah Store</h1>
+    <p class="sf-tag">Books and guides for Muslim families, by Himaayah Schools. Children’s books ₦5,000, the Himaayah Diary ₦2,000, every other guide ₦3,000.</p>
+    <div class="sf-social">
+      <a href="https://instagram.com/himaayahschools" target="_blank" rel="noopener" aria-label="Himaayah Schools on Instagram"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor"/></svg></a>
+      <a href="https://x.com/himaayahschools" target="_blank" rel="noopener" aria-label="Himaayah Schools on X"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.24 2H21.5l-7.3 8.34L22.8 22h-6.73l-5.27-6.9L4.7 22H1.4l7.8-8.92L1 2h6.9l4.76 6.3L18.24 2zm-1.18 18h1.86L7.03 3.9H5.03L17.06 20z"/></svg></a>
+      <a href="https://wa.me/2347047226487?text=Assalaamu%20alaykum.%20I%20need%20help%20with%20a%20Himaayah%20Store%20order." target="_blank" rel="noopener" aria-label="WhatsApp the school"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.7-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg></a>
+    </div>
   </div>
 </header>
 <section class="sec st-sec">
   <div class="wrap st-wrap">
     <div class="st-banner" id="stBanner" role="status" hidden></div>
     <div class="st-panel"><div class="st-tools" role="search">
-      <label class="st-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="stQ" type="search" placeholder="Search the store" aria-label="Search the store" autocomplete="off"></label>
+      <div class="st-top"><label class="st-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="stQ" type="search" placeholder="Search the store" aria-label="Search the store" autocomplete="off"></label>
+      <label class="st-sort"><span>Sort:</span><select id="stSort" aria-label="Sort the products"><option value="feat">Featured</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="az">Title: A to Z</option></select></label></div>
       <div class="st-chips" id="stPrice" role="group" aria-label="Section"><button type="button" data-p="all" aria-pressed="true">All</button><button type="button" data-p="kids" aria-pressed="false">Kids’ books</button><button type="button" data-p="madrasah" aria-pressed="false">Madrasah</button><button type="button" data-p="academy" aria-pressed="false">Academy</button><button type="button" data-p="skills" aria-pressed="false">Skills School</button><button type="button" data-p="teens" aria-pressed="false">Teenagers Building Circle</button><button type="button" data-p="free" aria-pressed="false">Free</button></div>
       <div class="st-chips" id="stTopic" role="group" aria-label="Subject"></div>
       <label class="st-sel"><select id="stTopicSel" aria-label="Subject"></select></label>
@@ -250,6 +257,28 @@
 .site .st-sel select{width:100%;appearance:none;-webkit-appearance:none;font:inherit;font-size:.92rem;font-weight:500;color:#0b2a3f;background:#f3f6f9;border:1.5px solid transparent;border-radius:12px;padding:11px 36px 11px 14px;min-height:44px;box-sizing:border-box}
 .site .st-sel select:focus{outline:0;border-color:#094570;background:#fff}
 }
+
+/* ---- storefront look (like a Selar store: header, sort bar, product list) ---- */
+.site .sf-head{background:#fff;padding:118px 0 30px;text-align:center;border-bottom:1px solid #e1eaf1}
+.sf-wrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.sf-avatar{width:84px;height:84px;border-radius:20px;background:#094570;color:#fff;display:grid;place-items:center}
+.site .sf-head h1{font-size:clamp(1.7rem,4.5vw,2.3rem);margin:6px 0 0;color:#0b2a3f}
+.site .sf-tag{margin:0;max-width:540px;color:#3d4f5d;line-height:1.55;font-size:1rem}
+.sf-social{display:flex;gap:10px;margin-top:4px}
+.sf-social a{width:38px;height:38px;border-radius:50%;border:1.5px solid #d6e1ea;display:grid;place-items:center;color:#094570;background:#fff}
+.sf-social a:hover{background:#094570;color:#fff;border-color:#094570}
+.st-panel{margin-top:22px;box-shadow:none;border:1.5px solid #e1eaf1;border-radius:16px}
+.st-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.st-top .st-search{flex:1 1 260px}
+.st-sort{display:flex;align-items:center;gap:8px;font-size:.92rem;color:#5b6b78}
+.st-sort select{font:inherit;color:#0b2a3f;background:#f3f6f9;border:1.5px solid transparent;border-radius:12px;padding:10px 12px;min-height:44px}
+.st-sort select:focus{outline:0;border-color:#094570;background:#fff}
+.st-fmt{font-size:.8rem;color:#6b7c89}
+.st-card{border:1.5px solid #e1eaf1;box-shadow:none}
+.st-card:hover{transform:none;box-shadow:0 6px 18px rgba(9,69,112,.1);border-color:#c8d8e5}
+.st-card h3{min-height:0;font-size:1rem}
+.st-tag{background:#f3f6f9;color:#3d4f5d}
+@media (max-width:640px){.site .sf-head{padding:104px 0 24px}.st-top{display:grid;grid-template-columns:1fr}.st-sort{justify-content:space-between}.st-sort select{flex:1}.st-panel{margin-top:16px}}
 </style>
 <script src="js/store-data.js"></script>
 <script>(function () {
@@ -260,7 +289,7 @@
   const naira = (n) => '₦' + Number(n).toLocaleString('en-NG');
   const fold = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[ʿʾ’]/g, '').toLowerCase();
   const WA = 'https://wa.me/2347047226487?text=' + encodeURIComponent('Assalaamu alaykum. I need help with a Himaayah Store order.');
-  const ST = { q: '', sec: 'all', topic: 'all' };
+  const ST = { q: '', sec: 'all', topic: 'all', sort: 'feat' };
   const P0 = new URLSearchParams(location.search);
   let cart = [];
   try { cart = (JSON.parse(localStorage.getItem('hs_cart') || '[]') || []).filter((s) => by[s]); } catch (e) { cart = []; }
@@ -276,12 +305,18 @@
 
   function visible() {
     const q = fold(ST.q).trim();
-    return D.filter((x) => (ST.sec === 'all' || (ST.sec === 'free' ? x.c === 0 : x.x === ST.sec)) && (ST.topic === 'all' || x.k === ST.topic) && (!q || fold(x.t + ' ' + x.u + ' ' + x.g).includes(q)));
+    const list = D.filter((x) => (ST.sec === 'all' || (ST.sec === 'free' ? x.c === 0 : x.x === ST.sec)) && (ST.topic === 'all' || x.k === ST.topic) && (!q || fold(x.t + ' ' + x.u + ' ' + x.g).includes(q)));
+    if (ST.sort === 'new') return list.slice().reverse();   // the catalogue grows at the end, so the last added comes first
+    if (ST.sort === 'old') return list;
+    if (ST.sort === 'low') return list.slice().sort((a, b) => a.c - b.c);
+    if (ST.sort === 'high') return list.slice().sort((a, b) => b.c - a.c);
+    if (ST.sort === 'az') return list.slice().sort((a, b) => a.t.localeCompare(b.t));
+    return list;   // Featured: the order of the catalogue
   }
   function grid() {
     const l = visible();
     $('stGrid').innerHTML = l.map((x) => `<article class="st-card" id="p-${esc(x.s)}"><button type="button" class="st-cov" data-d="${esc(x.s)}" aria-label="Read full details: ${esc(x.t)}"><img src="${cover(x.s)}" alt="" width="640" height="905" loading="lazy"></button>
-      <div class="st-b"><span class="st-tag">${esc(x.g)}</span><h3>${esc(x.t)}</h3>
+      <div class="st-b"><span class="st-tag">${esc(x.g)}</span><h3>${esc(x.t)}</h3><span class="st-fmt">Downloadable · PDF${x.p ? ', ' + x.p + ' pages' : ''}</span>
       <div class="st-foot"><b class="st-price ${x.c ? 'paid' : 'free'}">${x.c ? naira(x.c) : 'Free'}</b></div>
       <div class="st-acts"><button type="button" class="st-more" data-d="${esc(x.s)}">Details</button><button type="button" class="st-add${inCart(x.s) ? ' in' : ''}" data-s="${esc(x.s)}">${inCart(x.s) ? 'In your cart' : 'Add to cart'}</button></div></div></article>`).join('');
     $('stEmpty').hidden = l.length > 0;
@@ -379,6 +414,7 @@
 
   // filters
   $('stQ').addEventListener('input', (e) => { ST.q = e.target.value; grid(); });
+  $('stSort').addEventListener('change', (e) => { ST.sort = e.target.value; grid(); });
   const setSec = (v) => { ST.sec = v; [...$('stPrice').children].forEach((x) => x.setAttribute('aria-pressed', x.dataset.p === v)); };
   $('stPrice').addEventListener('click', (e) => { const b = e.target.closest('button[data-p]'); if (!b) return; setSec(b.dataset.p); grid(); });
   if (P0.get('cat') && $('stPrice').querySelector('[data-p="' + P0.get('cat') + '"]')) setSec(P0.get('cat'));
