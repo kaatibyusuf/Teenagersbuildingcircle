@@ -1002,6 +1002,7 @@ function acd_saveStudent_(p) {
       append_(S, Object.assign({ StudentID: id, AccessCode: code, PaymentStatus: nd ? '' : 'Due', Active: 'TRUE', Enrolled: today_(), Ref: 'Added by admin', TargetPercent: '', NextClass: '', ClassLink: '' }, vals),
               textF.concat(['StudentID', 'AccessCode', 'Enrolled', 'Ref']));
       created = { kind: 'student', id: id, code: code, name: name, emailed: p.sendEmail ? acd_loginEmail_(email, name, id, code, ACD_DASHBOARD_URL, 'student') : '' };
+      if (typeof cr_mark_ === 'function') cr_mark_(ACD.Students, id, created.emailed === 'Emailed' ? 'Emailed (admin panel)' : 'Login set by admin');   // so the hourly login job (Credentials.gs) never replaces the code the admin was shown
     }
   } finally { lock.releaseLock(); }
   CacheService.getScriptCache().remove('acd_board');

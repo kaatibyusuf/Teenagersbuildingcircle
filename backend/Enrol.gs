@@ -126,13 +126,22 @@ function onEditEnrol(e) {                                // installable "on edit
 /** Safety net: run from the menu or the editor to process every row marked Confirmed that has no account yet. */
 function processConfirmedEnrolments() {
   const sh = en_sheet(), head = en_headers(sh), last = sh.getLastRow();
+  if (last < 2) return 0;
+  const cs = head.indexOf('Status') + 1, ci = head.indexOf('StudentID') + 1;
+  const stat = sh.getRange(2, cs, last - 1, 1).getValues(), ids = sh.getRange(2, ci, last - 1, 1).getValues();
   let made = 0;
-  for (let row = 2; row <= last; row++) {
-    const status = String(sh.getRange(row, head.indexOf('Status') + 1).getValue()).trim();
-    const id = String(sh.getRange(row, head.indexOf('StudentID') + 1).getValue()).trim();
-    if (status === 'Confirmed' && !id) { en_createAccount(sh, row); made++; }
+  for (let i = 0; i < stat.length; i++) {
+    if (String(stat[i][0]).trim() === 'Confirmed' && !String(ids[i][0]).trim()) { en_createAccount(sh, i + 2); made++; }
   }
   return made;
+}
+
+/** Run once from the editor: checks the Enrolments tab every hour and creates the account for any row marked Confirmed that has none.
+    The "on edit" trigger only fires when a person edits one cell by hand; this catches everything else (pasted or filled-down statuses, a missed edit). */
+function enrolSafetyNetSetup() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'processConfirmedEnrolments') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('processConfirmedEnrolments').timeBased().everyHours(1).create();
+  return 'Done. Every hour, any Enrolments row marked Confirmed with no account gets one.';
 }
 
 function en_createAccount(sh, row) {

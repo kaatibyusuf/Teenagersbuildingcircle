@@ -5,6 +5,7 @@
  *  - Watches the Students, AcademyStudents and SkillsStudents tabs.
  *  - A row qualifies when it has a Name and a valid Email, is not Active=FALSE and its LoginSent cell is empty.
  *  - Missing StudentID / AccessCode are generated, then the login email is sent and LoginSent is stamped.
+ *  - A row that already holds a protected code (made by the admin panel) is never given a new one: it is marked "Login set by admin".
  *  - LoginWhatsApp gets a one-tap wa.me link (WhatsApp cannot be sent automatically; tap the link to send).
  *  - To send again: clear the LoginSent cell on that row. If the daily email limit is reached the row says
  *    "Waiting" and the hourly job sends it later.
@@ -69,7 +70,8 @@ function cr_sweepTab_(cfg) {
     if (!validEmail_(email) && !phone) return;                                 // nothing to send to yet
     let id = String(r.StudentID || '').trim(), code = String(r.AccessCode || '').trim();
     if (!id) { id = cr_nextId_(t.rows, prefix); r.StudentID = id; put_(t, r._row, 'StudentID', id, true); }
-    if (!code || code_isHashed_(code)) { code = en_code(); put_(t, r._row, 'AccessCode', code, true); }   // a protected code cannot be read back, so make a new one
+    if (code_isHashed_(code) && !mark) { put_(t, r._row, 'LoginSent', 'Login set by admin'); return; }   // the admin panel already made this code and showed it to the admin: never replace it
+    if (!code || code_isHashed_(code)) { code = en_code(); put_(t, r._row, 'AccessCode', code, true); }   // no code yet, or a code that was never delivered (email limit): make a new one
     const msg = cr_message_(r.Name, id, code, cr_url_(cfg.area, r));
     if (phone) put_(t, r._row, 'LoginWhatsApp', 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg.text));
     const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
