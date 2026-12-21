@@ -21,6 +21,7 @@ const PM_MINUTES = 120;
 const PM_GRACE_SEC = 45;
 const PM_BOARD_SIZE = 50;
 const PM_TOP_SIZE = 5;
+const PM_SETTEXT_MAX = 5;          // at most this many questions on the prescribed English text in a public paper: most candidates have not read it, so the English paper is mainly comprehension, lexis, structure and oral English
 const PM_SITE = 'https://www.himaayahschools.com';
 const PM_TABS = {
   People: ['PID', 'Name', 'Phone', 'Email', 'Token', 'ShowName', 'Created', 'LastSeen'],
@@ -34,6 +35,8 @@ var PM_NOW_OVERRIDE_ = 0;          // tests only
 function pm_setNow_(ms) { PM_NOW_OVERRIDE_ = Number(ms) || 0; }
 function pm_now_() { return PM_NOW_OVERRIDE_ || Date.now(); }
 
+/* Google Sheets turns 2026-12-13 into a real date. Read a weekend back as the text yyyy-MM-dd, so it matches however it was stored. */
+function pm_wk_(v) { return Object.prototype.toString.call(v) === '[object Date]' ? Utilities.formatDate(v, tz_(), 'yyyy-MM-dd') : String(v); }
 function pm_sheet_(key) {
   const ss = ss_(), name = PM_TAB_NAMES[key], want = PM_TABS[key];
   let sh = ss.getSheetByName(name);
@@ -43,9 +46,9 @@ function pm_sheet_(key) {
 function pm_rows_(key) {            // [{ _row, ...columns }]
   const sh = pm_sheet_(key), last = sh.getLastRow(), head = PM_TABS[key];
   if (last < 2) return [];
-  return sh.getRange(2, 1, last - 1, head.length).getValues().map(function (r, i) { const o = { _row: i + 2 }; head.forEach(function (h, j) { o[h] = r[j]; }); return o; });
+  return sh.getRange(2, 1, last - 1, head.length).getValues().map(function (r, i) { const o = { _row: i + 2 }; head.forEach(function (h, j) { o[h] = h === 'Weekend' ? pm_wk_(r[j]) : r[j]; }); return o; });
 }
-function pm_append_(key, row) { const sh = pm_sheet_(key); sh.getRange(sh.getLastRow() + 1, 1, 1, row.length).setValues([row]); }
+function pm_append_(key, row) { const sh = pm_sheet_(key), at = sh.getLastRow() + 1; if (PM_TABS[key][0] === 'Weekend') sh.getRange(at, 1).setNumberFormat('@'); sh.getRange(at, 1, 1, row.length).setValues([row]); }
 function pm_fail_(m) { throw new Error('USER:' + m); }
 function pm_str_(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n || 200); }
 
@@ -147,8 +150,12 @@ function pm_build_(sat) {            // call under the lock; returns true when t
     const rnd = acm_rng_(sat + '|public|' + s), need = pm_need_(s);
     const ranked = pool.map(function (r) { return { r: r, k: (Number(r.Uses) || 0) * 1e6 + (r.LastUsed ? 5e5 : 0) + rnd() * 1000 }; }).sort(function (a, b) { return a.k - b.k; });
     if (ranked.length < need) { short.push(s + ' (' + ranked.length + ' of ' + need + ')'); return; }
-    const seen = {}, chosen = [];            // the bank holds a few look-alike questions (same wording, different answer): one per paper
-    ranked.forEach(function (x) { const k = String(x.r.Passage) + '|' + String(x.r.Question); if (chosen.length < need && !seen[k]) { seen[k] = 1; chosen.push(x.r); } });
+    const seen = {}, chosen = [], held = [], max = s === 'English' ? PM_SETTEXT_MAX : need; let set = 0;   // the bank holds a few look-alike questions (same wording, different answer): one per paper
+    ranked.forEach(function (x) {
+      const k = String(x.r.Passage) + '|' + String(x.r.Question); if (chosen.length >= need || seen[k]) return; seen[k] = 1;
+      if (acm_isSetText_(x.r)) { if (set < max) { chosen.push(x.r); set++; } else held.push(x.r); } else chosen.push(x.r);
+    });
+    for (let i = 0; i < held.length && chosen.length < need; i++) chosen.push(held[i]);   // only if there are too few other questions
     if (chosen.length < need) { short.push(s + ' (' + chosen.length + ' of ' + need + ')'); return; }
     picked[s] = chosen;
   });
@@ -176,7 +183,7 @@ function pm_weekSubject_(sat, sub) {   // frozen question rows of one subject
   try { const hit = cache.get(ck); if (hit) return JSON.parse(hit); } catch (e) {}
   const w = pm_rows_('Weeks').filter(function (x) { return String(x.Weekend) === sat; })[0]; if (!w) return null;
   const rows = pm_sheet_('Qs').getRange(Number(w.FirstRow), 1, Number(w.Count), PM_TABS.Qs.length).getValues();
-  const out = rows.filter(function (r) { return String(r[0]) === sat && String(r[1]) === sub; }).map(function (r) { return { id: String(r[2]), p: String(r[3]), q: String(r[4]), r: String(r[5]), w: [String(r[6]), String(r[7]), String(r[8])], e: String(r[9]) }; });
+  const out = rows.filter(function (r) { return pm_wk_(r[0]) === sat && String(r[1]) === sub; }).map(function (r) { return { id: String(r[2]), p: String(r[3]), q: String(r[4]), r: String(r[5]), w: [String(r[6]), String(r[7]), String(r[8])], e: String(r[9]) }; });
   try { cache.put(ck, JSON.stringify(out), 21600); } catch (e) {}
   return out;
 }
@@ -204,16 +211,16 @@ function pm_mark_(paper, combo, answers) {
 /* ---------- attempts ---------- */
 function pm_attempt_(sat, pid) {
   const cache = CacheService.getScriptCache(), ck = 'pmrow' + sat + pid, sh = pm_sheet_('Attempts'), head = PM_TABS.Attempts;
-  const read = function (row) { if (row < 2 || row > sh.getLastRow()) return null; const v = sh.getRange(row, 1, 1, head.length).getValues()[0]; return String(v[0]) === sat && String(v[1]) === pid ? pm_attObj_(row, v) : null; };
+  const read = function (row) { if (row < 2 || row > sh.getLastRow()) return null; const v = sh.getRange(row, 1, 1, head.length).getValues()[0]; return pm_wk_(v[0]) === sat && String(v[1]) === pid ? pm_attObj_(row, v) : null; };
   const c = Number(cache.get(ck) || 0); if (c) { const hit = read(c); if (hit) return hit; }
   const last = sh.getLastRow(); if (last < 2) return null;
   const keys = sh.getRange(2, 1, last - 1, 2).getValues();
-  for (let i = 0; i < keys.length; i++) if (String(keys[i][0]) === sat && String(keys[i][1]) === pid) { try { cache.put(ck, String(i + 2), 21600); } catch (e) {} return read(i + 2); }
+  for (let i = 0; i < keys.length; i++) if (pm_wk_(keys[i][0]) === sat && String(keys[i][1]) === pid) { try { cache.put(ck, String(i + 2), 21600); } catch (e) {} return read(i + 2); }
   return null;
 }
 function pm_attObj_(row, v) {
   let ans = {}; try { ans = JSON.parse(v[7] || '{}') || {}; } catch (e) {}
-  return { row: row, weekend: String(v[0]), pid: String(v[1]), name: String(v[2]), display: String(v[3]), combo: String(v[4]), started: Number(v[5]), deadline: Number(v[6]), answers: ans, switches: Number(v[8] || 0), submitted: v[9] !== '' && v[9] !== null && v[9] !== undefined, how: String(v[10] || ''), scores: [v[11], v[12], v[13], v[14]].map(Number), total: v[15] === '' ? null : Number(v[15]) };
+  return { row: row, weekend: pm_wk_(v[0]), pid: String(v[1]), name: String(v[2]), display: String(v[3]), combo: String(v[4]), started: Number(v[5]), deadline: Number(v[6]), answers: ans, switches: Number(v[8] || 0), submitted: v[9] !== '' && v[9] !== null && v[9] !== undefined, how: String(v[10] || ''), scores: [v[11], v[12], v[13], v[14]].map(Number), total: v[15] === '' ? null : Number(v[15]) };
 }
 function pm_finish_(att, how) {       // mark what was saved
   const combo = pm_combo_(att.combo), paper = pm_paper_(att.pid, att.weekend, att.combo);
@@ -388,7 +395,7 @@ function pm_publicTop_() {
   try { const hit = cache.get('pmtop'); if (hit) return JSON.parse(hit); } catch (e) {}
   pm_recordRecent_();
   const rows = pm_rows_('Top'); let sat = ''; rows.forEach(function (r) { if (String(r.Weekend) > sat) sat = String(r.Weekend); });
-  const out = { ok: true, weekend: sat, label: sat ? pm_label_(sat) : '', top: rows.filter(function (r) { return String(r.Weekend) === sat; }).map(function (r) { return { rank: Number(r.Rank), name: String(r.Shown), combo: String(r.Combo), total: Number(r.Total) }; }) };
+  const out = { ok: true, weekend: sat, label: sat ? pm_label_(sat) : '', top: rows.filter(function (r, i, all) { return String(r.Weekend) === sat && all.findIndex(function (q) { return String(q.Weekend) === sat && String(q.PID) === String(r.PID); }) === i; }).map(function (r) { return { rank: Number(r.Rank), name: String(r.Shown), combo: String(r.Combo), total: Number(r.Total) }; }) };
   try { cache.put('pmtop', JSON.stringify(out), out.top.length ? 300 : 60); } catch (e) {}
   return out;
 }
@@ -396,7 +403,8 @@ function pm_publicTop_() {
 function pm_ownerTop_() {
   pm_recordRecent_();
   const by = {};
-  pm_rows_('Top').forEach(function (r) { const k = String(r.Weekend); (by[k] = by[k] || []).push({ rank: Number(r.Rank), name: String(r.Name), phone: String(r.Phone), email: String(r.Email), combo: String(r.Combo), total: Number(r.Total) }); });
+  const seenTop = {};
+  pm_rows_('Top').forEach(function (r) { const k = String(r.Weekend), d = k + '|' + String(r.PID); if (seenTop[d]) return; seenTop[d] = 1; (by[k] = by[k] || []).push({ rank: Number(r.Rank), name: String(r.Name), phone: String(r.Phone), email: String(r.Email), combo: String(r.Combo), total: Number(r.Total) }); });
   return Object.keys(by).sort().reverse().slice(0, 6).map(function (k) { return { weekend: k, label: pm_label_(k), top: by[k].sort(function (a, b) { return a.rank - b.rank; }) }; });
 }
 

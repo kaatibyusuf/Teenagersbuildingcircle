@@ -25,12 +25,25 @@ const ACM_OPEN_HOUR = 9;              // Sunday, school time
 const ACM_CLOSE_HOUR = 21;            // last time to START (Sunday, school time)
 const ACM_MINUTES = 120;
 const ACM_ENGLISH_Q = 60, ACM_OTHER_Q = 40;
+const ACM_SETTEXT_MAX = 10;           // at most this many questions on the prescribed English text (Wounds to Wings) in one paper, as in the real UTME; the rest of the English paper is comprehension, lexis, structure and oral English
 const ACM_REPORT_ABSENT = true;       // also email students who did not sit
 const ACM_ADMIN_EMAIL = '';           // leave empty to skip the summary email, or put an address here
 
 function acm_hash_(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function acm_rng_(seed) { let a = acm_hash_(seed); return function () { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function acm_shuffle_(arr, rnd) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+/* A question on the prescribed text is one whose passage line starts "Prescribed text". Picks `need` rows in the order given (least used first),
+   letting in no more than `max` of those; if there are not enough others, the paper is filled from the rest so it is never short. */
+function acm_isSetText_(r) { return /^\s*Prescribed text/i.test(String(r.Passage || '')); }
+function acm_pickCapped_(rows, need, max) {
+  const out = [], held = []; let set = 0;
+  rows.forEach(function (r) {
+    if (out.length >= need) return;
+    if (acm_isSetText_(r)) { if (set < max) { out.push(r); set++; } else held.push(r); } else out.push(r);
+  });
+  for (let i = 0; i < held.length && out.length < need; i++) out.push(held[i]);
+  return out;
+}
 function acm_need_(sub) { return sub === 'English' ? ACM_ENGLISH_Q : ACM_OTHER_Q; }
 function acm_say_(m) { console.log(m); try { ss_().toast(m, 'Academy mock', 12); } catch (e) {} }
 
@@ -78,7 +91,7 @@ function academyMockWeekly(sundayIso) {
       if (ranked.length < need) { warn.push(s + ': only ' + ranked.length + ' questions in the bank, needs ' + need); return; }
       const unused = ranked.filter(function (x) { return !(Number(x.r.Uses) > 0); }).length;
       if (unused < need) warn.push(s + ': only ' + unused + ' unused questions were left, so some questions are repeats');
-      pick[s] = acm_shuffle_(ranked.slice(0, need).map(function (x) { return x.r; }), acm_rng_(series + '|order|' + s));
+      pick[s] = acm_shuffle_(acm_pickCapped_(ranked.map(function (x) { return x.r; }), need, s === 'English' ? ACM_SETTEXT_MAX : need), acm_rng_(series + '|order|' + s));
     });
     const missing = subs.filter(function (s) { return !pick[s]; });
     if (missing.length) { const m = 'Could not build the mock for ' + sunday + '. Add more questions for: ' + missing.join(', '); acm_say_(m); acm_alert_(m + '\n' + warn.join('\n')); return { ok: false, error: m }; }
