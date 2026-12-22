@@ -129,6 +129,13 @@
 @media(min-width:901px){.page-exams .tbar.mob{display:none}}
 @media(max-width:900px){.page-exams .qx{grid-template-columns:1fr}.page-exams .qnav{position:static;order:2}.page-exams .qgrid{grid-template-columns:repeat(8,1fr)}}
 @media(max-width:560px){.page-exams .qq{grid-template-columns:1fr}.page-exams .qinfo{grid-template-columns:repeat(2,auto);align-items:center;justify-content:start;gap:4px 14px}.page-exams .qinfo .qn{grid-column:1/-1}.page-exams .qgrid{grid-template-columns:repeat(6,1fr)}}
+.page-exams .rs{padding:0;overflow:hidden}
+.page-exams .rs-head{background:var(--deep);color:#fff;padding:22px 28px}.page-exams .rs-head small{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.8}.page-exams .rs-head h2{color:#fff;margin:6px 0 0}
+.page-exams .rs-body{padding:24px 28px}
+.page-exams .rs-id{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}.page-exams .rs-id div{background:var(--wash);border-radius:12px;padding:10px 14px}.page-exams .rs-id span{display:block;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.page-exams .rs-id b{font-size:15px;color:var(--ink)}
+.page-exams table.rt{width:100%;border-collapse:collapse;font-size:15px}.page-exams table.rt th{text-align:start;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--sky-d);padding:10px;border-bottom:2px solid var(--line)}.page-exams table.rt td{padding:12px 10px;border-bottom:1px solid var(--line)}.page-exams table.rt .n{text-align:end;font-variant-numeric:tabular-nums}.page-exams table.rt tr.tot td{font-weight:700;font-size:16px;background:var(--wash);border-bottom:0}
+.page-exams .rs-sum{display:flex;align-items:center;gap:18px;margin-top:20px;flex-wrap:wrap}
+.page-exams .rs-rem{border-inline-start:4px solid var(--ink);background:var(--sky-l);border-radius:0 12px 12px 0;padding:14px 16px;margin-top:16px;font-size:15px;white-space:pre-wrap}.page-exams .rs-rem b{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--deep);margin-bottom:4px}
 @media print{.top,.hero,.no-print,.toast{display:none!important}.page-exams .panel,.page-exams .item{box-shadow:none;border:1px solid #ccc}body.pr-t .not-t{display:none!important}body.pr-t .ro{display:block}}
 </style>
 <link rel="stylesheet" href="css/signin.css">
@@ -530,16 +537,22 @@ async function submit(auto) {
 /* ---------- a published result ---------- */
 function resultView(d) {
   stopTimers();
-  const p = d.parts, part = (n, x) => x.outOf ? `<div><b>${+Number(x.score).toFixed(2)}/${x.outOf}</b><span>${n}</span></div>` : '';
-  $('app').innerHTML = `<section class="panel"><span class="pill t">${esc(d.subject)}</span><h2>${esc(d.title)}</h2><p>${esc(d.student)} &middot; ${dayOnly(d.date + 'T00:00')}</p>
-    <div style="display:flex;align-items:center;gap:18px;margin-top:16px"><span class="g big ${esc(d.grade)}">${esc(d.grade)}</span>
-    <div><b style="font-family:var(--d);font-size:30px;color:var(--deep)">${d.absent ? 'Absent' : d.percent + '%'}</b><div style="color:var(--muted)">${esc(d.remark)} &middot; ${d.passed ? 'Passed' : 'Not passed'} (pass mark ${d.passMark}%)</div></div></div>
-    ${d.instant ? `<div class="cmt"><b>Your score is saved to your report card.</b> ${d.answersLater ? 'The correct answers will show here once the exam has closed for everyone.' : ''}</div>` : ''}
-    ${d.absent ? '<p style="margin-top:12px">You did not sit the written paper.</p>' : `<div class="parts">${part('Multiple choice', p.mcq)}${part('Written', p.written)}${part('Oral', p.oral)}</div>`}
+  const nn = (v) => +Number(v).toFixed(2), p = d.parts, part = (n, x) => x.outOf ? `<div><b>${nn(x.score)}/${x.outOf}</b><span>${n}</span></div>` : '';
+  const subs = d.subjects || [], sid = (typeof ST === 'object' && ST && ST.student && (ST.student.id || ST.student.StudentID)) || d.studentId || '';
+  const sheet = d.absent ? '<p style="margin-top:12px">You did not sit the written paper.</p>'
+    : subs.length ? `<table class="rt"><thead><tr><th>Subject</th><th class="n">Marks</th><th class="n">Out of</th><th class="n">%</th><th class="n">Grade</th></tr></thead><tbody>${subs.map((x) => `<tr><td>${esc(x.name)}</td><td class="n">${nn(x.score)}</td><td class="n">${x.outOf}</td><td class="n">${x.percent}%</td><td class="n"><span class="g ${esc(x.grade)}" style="width:30px;height:30px;border-radius:9px;font-size:15px">${esc(x.grade)}</span></td></tr>`).join('')}<tr class="tot"><td>Total</td><td class="n">${nn(d.score)}</td><td class="n">${d.outOf}</td><td class="n">${d.percent}%</td><td class="n">${esc(d.grade)}</td></tr></tbody></table>`
+    : `<div class="parts">${part('Multiple choice', p.mcq)}${part('Written', p.written)}${part('Oral', p.oral)}</div>`;
+  $('app').innerHTML = `<section class="panel rs"><div class="rs-head"><small>Himaayah Schools &middot; Result sheet</small><h2>${esc(d.title)}</h2></div>
+    <div class="rs-body"><div class="rs-id"><div><span>Student</span><b>${esc(d.student)}</b></div>${sid ? `<div><span>Student ID</span><b translate="no">${esc(sid)}</b></div>` : ''}<div><span>Level</span><b>${esc(d.level)}</b></div><div><span>Date</span><b>${dayOnly(d.date + 'T00:00')}</b></div></div>
+    ${sheet}
+    <div class="rs-sum"><span class="g big ${esc(d.grade)}">${esc(d.grade)}</span>
+    <div><b style="font-family:var(--d);font-size:30px;color:var(--deep)">${d.absent ? 'Absent' : d.percent + '%'}</b>${d.absent ? '' : `<div style="font-family:var(--d);font-size:18px;color:var(--ink)">${nn(d.score)} out of ${d.outOf}</div>`}<div style="color:var(--muted)">${esc(d.remark)} &middot; ${d.passed ? 'Passed' : 'Not passed'} (pass mark ${d.passMark}%)</div></div></div>
+    ${d.instant ? `<div class="cmt"><b>Your score is saved to your report card.</b> ${d.answersLater ? 'Your answers will show here once the exam has closed for everyone.' : ''}</div>` : ''}
+    ${d.ownerRemark ? `<div class="rs-rem"><b>Remark from the Owner</b>${esc(d.ownerRemark)}</div>` : ''}
     ${d.comment ? `<div class="cmt"><b>Teacher&rsquo;s comment.</b> ${esc(d.comment)}</div>` : ''}${d.oralComment ? `<div class="cmt"><b>Oral assessment.</b> ${esc(d.oralComment)}</div>` : ''}
-    <p class="no-print" style="margin-top:18px"><button class="btn btn-line btn-sm" data-list>All exams</button> <button class="btn btn-ink btn-sm" data-print>Print or save as PDF</button></p></section>
-    ${d.review.map((x, i) => x.type === 'written'
-      ? `<section class="rev"><h3>${i + 1}. ${esc(x.question)} <span class="pill">${x.score}/${x.marks}</span></h3><div class="ans">${x.yours ? esc(x.yours) : '<i>No answer</i>'}</div>${x.modelAnswer ? `<div class="ex"><b>Model answer.</b> ${esc(x.modelAnswer)}</div>` : ''}</section>`
+    <p class="no-print" style="margin-top:18px"><button class="btn btn-line btn-sm" data-list>All exams</button> <button class="btn btn-ink btn-sm" data-print>Print or save as PDF</button></p></div></section>
+    ${d.review.length ? '<h3 class="sect no-print">Your answers</h3>' : ''}${d.review.map((x, i) => x.type === 'written'
+      ? `<section class="rev"><h3>${i + 1}. ${esc(x.question)} <span class="pill">${nn(x.score)}/${x.marks}</span></h3><div class="ans">${x.yours ? esc(x.yours) : '<i>No answer</i>'}</div>${x.modelAnswer ? `<div class="ex"><b>Model answer.</b> ${esc(x.modelAnswer)}</div>` : ''}</section>`
       : `<section class="rev"><h3>${i + 1}. ${esc(x.question)} <span class="pill">${x.got != null ? +x.got.toFixed(2) : (x.ok ? x.marks : 0)}/${x.marks}</span></h3>${x.options.map((o) => `<div class="opt static ${o.k === x.correct ? 'good' : o.k === x.yours ? 'wrong' : ''}"><span class="k">${esc(o.k)}</span><span class="tx${arCls(o.t)}">${esc(o.t)}</span></div>`).join('')}${x.yours ? '' : '<div class="ex">You did not answer this one.</div>'}${x.explanation ? `<div class="ex">${esc(x.explanation)}</div>` : ''}</section>`).join('')}`;
   window.scrollTo(0, 0);
 }

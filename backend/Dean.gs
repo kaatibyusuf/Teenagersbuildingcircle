@@ -212,22 +212,27 @@ function exam_panel_(person, a, p) {
       }
       return { ok: true, exam: d.exam, totals: d.totals, students: d.students.map(function (s) {
         return { StudentID: s.StudentID, Name: s.Name, Level: s.Level, Status: s.Status, Submitted: !!s.Submitted, Complete: !!s.Complete, Percent: s.Percent, Grade: s.Grade,
-          Mcq: s.Mcq, Written: s.Written, Oral: s.Oral, Started: s.Started, Strikes: s.Strikes, Auto: !!s.Auto, Flags: s.Flags }; }) };
+          Mcq: s.Mcq, Written: s.Written, Oral: s.Oral, Started: s.Started, Strikes: s.Strikes, Auto: !!s.Auto, Flags: s.Flags, OwnerRemark: s.OwnerRemark || '' }; }) };
     }
     if (a === 'examresits') { return { ok: true, requests: ex_resitList_() }; }
     if (a === 'examresitdecide') {   // the Dean and the Owner both answer resit requests
       const lk = LockService.getScriptLock(); lk.waitLock(20000);
       try { exp_clearList_(); return ex_resitDecide_(me, p); } finally { lk.releaseLock(); }
     }
-    if (a === 'examstate') {        // the Owner can make an exam live (or take a live one with no sittings back to draft), as the teacher can
+    if (a === 'examremark') {       // the Owner's remark on one student's result (shown to the student once results are published)
       if (!owner) return { ok: false, error: 'Unknown action.' };
-      if (['Live', 'Draft'].indexOf(String(p.state)) < 0) return { ok: false, error: 'Unknown state.' };
+      const lkr = LockService.getScriptLock(); lkr.waitLock(20000);
+      try { exp_clearList_(); return ex_ownerRemark_(me, p); } finally { lkr.releaseLock(); }
+    }
+    if (a === 'examstate') {        // the Owner can make an exam live (or take a live one with no sittings back to draft), as the teacher can, and publish the results of every student at once
+      if (!owner) return { ok: false, error: 'Unknown action.' };
+      if (['Live', 'Draft', 'Published'].indexOf(String(p.state)) < 0) return { ok: false, error: 'Unknown state.' };
       const lk2 = LockService.getScriptLock(); lk2.waitLock(20000);
       exp_clearList_();
       try { exs_tState_(me, { examId: p.examId, state: p.state }); }
       catch (er) { if (/start time has already passed/.test(String(er && er.message))) return { ok: false, error: 'The start time has already passed. Ask the teacher to set a new start time, then make it live.' }; throw er; }
       finally { lk2.releaseLock(); }
-      return { ok: true, message: p.state === 'Live' ? 'The exam is live. Students at that level can see it now.' : 'The exam is back to draft.' };
+      return { ok: true, message: p.state === 'Live' ? 'The exam is live. Students at that level can see it now.' : p.state === 'Published' ? 'Results published. Every student of this exam can now see their result.' : 'The exam is back to draft.' };
     }
     if (a === 'examsnaps') { if (!owner) return { ok: false, error: 'Unknown action.' }; return exs_tSnaps_(me, p); }
     if (a !== 'examgrant') return { ok: false, error: 'Unknown action.' };

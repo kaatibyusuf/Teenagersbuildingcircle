@@ -48,7 +48,7 @@ const EX_TABS = {
   ExamSnaps: ['ExamID', 'StudentID', 'At', 'Img'],
   ExamResits: ['ExamID', 'StudentID', 'Reason', 'At', 'Status', 'DecidedBy', 'DecidedAt'],
   ExamQuestions: ['ExamID', 'QID', 'Type', 'Question', 'A', 'B', 'C', 'D', 'Correct', 'Marks', 'Explanation', 'ModelAnswer', 'Penalty'],
-  ExamSittings: ['ExamID', 'StudentID', 'Started', 'Deadline', 'Submitted', 'Answers', 'McqScore', 'WrittenScores', 'WrittenMarked', 'Comment', 'MarkedBy', 'GrantUntil', 'GrantMinutes', 'GrantedBy', 'Device', 'Seen', 'Strikes', 'FlagLog', 'AutoSubmit'],
+  ExamSittings: ['ExamID', 'StudentID', 'Started', 'Deadline', 'Submitted', 'Answers', 'McqScore', 'WrittenScores', 'WrittenMarked', 'Comment', 'MarkedBy', 'GrantUntil', 'GrantMinutes', 'GrantedBy', 'Device', 'Seen', 'Strikes', 'FlagLog', 'AutoSubmit', 'OwnerRemark'],
   ExamOral: ['ExamID', 'StudentID', 'Slot', 'Score', 'Comment', 'MarkedBy'],
   Gradebook: ['Term', 'Subject', 'StudentID', 'Component', 'Score', 'EnteredBy', 'Updated'],
   SubjectUnits: ['Subject', 'Units']
@@ -560,6 +560,25 @@ function ex_tSnaps_(me, p) {
     .map(function (r) { return { At: String(r.At || ''), Img: String(r.Img || '') }; }) };
 }
 
+/* The subject of a question is the tag at the start of its text, for example "[Tawheed (التوحيد)] Explain ...". An exam with no tags has no subject table. */
+function ex_qSubject_(q) { const m = /^\s*\[([^\]]{1,60})\]/.exec(String(q.Question || '')); return m ? m[1].trim() : ''; }
+function ex_subjectMarks_(qs, answers, wScores, c) {
+  const order = [], by = {}; let tagged = 0;
+  qs.forEach(function (q) {
+    const id = ex_qid_(q), tag = ex_qSubject_(q), name = tag || 'Other', marks = ex_marks_(q);
+    if (tag) tagged++;
+    let got;
+    if (ex_isWritten_(q)) got = Math.min(marks, Math.max(0, ex_num_(wScores[id])));
+    else { const yours = answers[id] == null ? '' : String(answers[id]); got = key_(yours).slice(0, 1) === key_(q.Correct) ? marks : (yours === '' ? 0 : -ex_penalty_(q) * marks); }
+    if (!by[name]) { by[name] = { name: name, score: 0, outOf: 0 }; order.push(name); }
+    by[name].score += got; by[name].outOf += marks;
+  });
+  if (!tagged) return [];
+  const row = function (name, score, outOf) { const s = Math.round(Math.max(0, score) * 100) / 100, pc = outOf > 0 ? Math.round(s / outOf * 100) : 0; return { name: name, score: s, outOf: outOf, percent: pc, grade: ex_grade_(pc) }; };
+  const out = order.map(function (n) { return row(n, by[n].score, by[n].outOf); });
+  if (c.totals.oral > 0) out.push(row('Oral', c.oral, c.totals.oral));
+  return out;
+}
 function ex_studentResult_(st, p) {
   const e = ex_studentExam_(st, p.examId);
   const qs = ex_drawn_(e, ex_questions_(e.ExamID), String(st.StudentID).trim()), sid = String(st.StudentID).trim();
@@ -582,10 +601,14 @@ function ex_studentResult_(st, p) {
     else { r.options = ex_options_(q); r.correct = key_(q.Correct); r.ok = key_(yours).slice(0, 1) === key_(q.Correct); r.got = r.ok ? ex_marks_(q) : (yours === '' ? 0 : -ex_penalty_(q) * ex_marks_(q)); r.penalty = ex_penalty_(q); }
     return r;
   });
-  return { ok: true, title: String(e.Title), subject: String(e.Subject || ''), date: iso_(e.Start), student: String(st.Name), level: String(st.Level),
+  const out = { ok: true, title: String(e.Title), subject: String(e.Subject || ''), date: iso_(e.Start), student: String(st.Name), level: String(st.Level),
     percent: c.percent, grade: c.grade, remark: EX_REMARK[c.grade], passed: c.passed, passMark: ex_pass_(e), score: c.score, outOf: c.outOf, absent: c.absent,
     parts: { mcq: { score: c.mcq, outOf: c.totals.mcq }, written: { score: c.written, outOf: c.totals.written }, oral: { score: c.oral, outOf: c.totals.oral } },
     instant: !published, answersLater: !showKey, comment: String(sit && sit.Comment || ''), oralComment: String(or && or.Comment || ''), oralSlot: String(or && or.Slot || ''), review: review };
+  const subjects = c.absent ? [] : ex_subjectMarks_(qs, answers, wScores, c);
+  if (subjects.length) out.subjects = subjects;                                       // the result sheet: marks for each subject, then the total
+  if (published && sit && String(sit.OwnerRemark || '').trim()) out.ownerRemark = String(sit.OwnerRemark).trim();   // the Owner's remark, shown only once results are published
+  return out;
 }
 
 /* ===== TEACHER REQUESTS (action "examt") ===== */
@@ -807,6 +830,8 @@ function ex_tDetail_(me, p) {
       OralSlot: or ? String(or.Slot || '') : '', OralScored: c.oralDone, OralComment: or ? String(or.Comment || '') : '', Percent: c.percent, Grade: c.grade, Complete: c.complete, Submitted: c.submitted,
       Started: sit ? String(sit.Started || '') : '', Strikes: sit ? ex_num_(sit.Strikes) : 0, Auto: !!sit && key_(sit.AutoSubmit) === 'TRUE', Flags: sit ? ex_json_(sit.FlagLog, []) : [], Comment: sit ? String(sit.Comment || '') : '' };
   });
+  const sitsAll = ex_table_('ExamSittings');
+  rows.forEach(function (r) { const sit = ex_sitting_(sitsAll, e.ExamID, r.StudentID); if (sit && String(sit.OwnerRemark || '').trim()) r.OwnerRemark = String(sit.OwnerRemark).trim(); });
   rows.sort(function (a, b) { return a.Name < b.Name ? -1 : 1; });
   const out = { ok: true, exam: { ExamID: String(e.ExamID).trim(), Title: String(e.Title), Subject: String(e.Subject || ''), Level: String(e.Level || ''), Start: iso_(e.Start, true), Minutes: ex_num_(e.Minutes),
     State: ex_state_(e), PassMark: ex_pass_(e), CanEdit: ex_tCanEdit_(me, e), Ended: ex_now_() > ex_end_(e) + EX_GRACE_SECONDS * 1000 }, totals: t, students: rows,
@@ -1074,4 +1099,18 @@ function ex_tGrant_(me, p) {
   if (sit) { put_(sittings, sit._row, 'GrantUntil', until, true); put_(sittings, sit._row, 'GrantMinutes', minutes); put_(sittings, sit._row, 'GrantedBy', by, true); }
   else append_(sittings, { ExamID: String(e.ExamID).trim(), StudentID: String(s.StudentID).trim(), Answers: '{}', GrantUntil: until, GrantMinutes: minutes, GrantedBy: by }, ['ExamID', 'StudentID', 'Answers', 'GrantUntil', 'GrantedBy']);
   return { ok: true, mode: 'granted', minutes: minutes, until: until };
+}
+
+/* The Owner's remark on one student's result (Owner panel only). It is shown to the student once the results are published. An empty remark clears it. */
+function ex_ownerRemark_(me, p) {
+  if (!/^OWNER:/i.test(String(me && me.TeacherID || ''))) ex_fail_('Only the Owner can add a remark to a result.');
+  const e = ex_tExamFor_(me, p.examId);
+  if (typeof exs_new_ === 'function' && exs_new_() && !exs_protectedLevel_(e.Level)) ex_fail_('Remarks are not available yet while the new exam database is in use.');
+  const s = ex_tStudents_(me, e).filter(function (r) { return key_(r.StudentID) === key_(p.studentId); })[0];
+  if (!s) ex_fail_('That student was not found in this exam.');
+  const remark = ex_str_(p.remark, 600);
+  const sittings = ex_table_('ExamSittings'), sit = ex_sitting_(sittings, e.ExamID, s.StudentID);
+  if (sit) put_(sittings, sit._row, 'OwnerRemark', remark, true);
+  else append_(sittings, { ExamID: String(e.ExamID).trim(), StudentID: String(s.StudentID).trim(), Answers: '{}', OwnerRemark: remark }, ['ExamID', 'StudentID', 'Answers', 'OwnerRemark']);
+  return { ok: true, message: remark ? 'Remark saved.' : 'Remark cleared.' };
 }

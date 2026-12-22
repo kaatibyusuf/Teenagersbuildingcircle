@@ -41,7 +41,7 @@ function ownerFromRequest(p) {
     if (au.error) return { ok: false, error: au.error };
     const a = String(p.action || ''), who = String(au.row.Name || au.row.OwnerID);
     p._panel = 'owner';
-    if (a === 'ow_exams' || a === 'ow_examdetail' || a === 'ow_examgrant' || a === 'ow_examsnaps' || a === 'ow_examresits' || a === 'ow_examresitdecide' || a === 'ow_examstate') return exam_panel_(au.row, a, p);   // exam scores and resits (Dean.gs)
+    if (a === 'ow_exams' || a === 'ow_examdetail' || a === 'ow_examgrant' || a === 'ow_examsnaps' || a === 'ow_examresits' || a === 'ow_examresitdecide' || a === 'ow_examstate' || a === 'ow_examremark') return exam_panel_(au.row, a, p);   // exam scores and resits (Dean.gs)
     if (/^ow_sc(groups|read|delmsg|remove|close|people|new|add|rename)$/.test(a)) return sc_mod_(who, a, p);   // student groups: see and moderate (StudentChats.gs)
     if (a === 'ow_annlist' || a === 'ow_annpost' || a === 'ow_anndel') return ann_panel_(who, a, p);   // announcements to Madrasah students (Notices.gs)
     let r = { ok: true };
