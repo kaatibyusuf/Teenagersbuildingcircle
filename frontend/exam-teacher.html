@@ -130,7 +130,7 @@ function vList() {
   const ex = D.exams;
   return `${switcher()}<div class="hd"><div><h1>Exams</h1><p class="sub">Hello, ${esc(D.teacher.name)}.${D.term ? ' ' + esc(D.term.Label) + '.' : ''} Everyone in a level sits at the same time. Grades: ${D.bands.map((b) => b[0] + ' ' + b[1]).join(', ')}.</p></div>
     <button class="btn btn-ink" data-new>+ New exam</button></div>
-    ${ex.length ? `<div class="cards">${ex.map((e) => `<article class="xc"><div><span class="pill ${STP[e.State]}">${e.State === 'Live' ? (e.Ended ? 'Ended' : e.Started ? 'Running' : 'Scheduled') : e.State}</span> <span class="pill p-wash">${esc(e.Level)}</span></div>
+    ${ex.length ? `<div class="cards">${ex.map((e) => `<article class="xc"><div><span class="pill ${STP[e.State]}">${e.State === 'Live' ? (e.Ended ? 'Ended' : e.Started ? 'Running' : 'Scheduled') : e.State}</span> <span class="pill p-wash">${esc(e.Level)}</span>${e.OwnerOnly ? ' <span class="pill p-red">Owner marks only</span>' : ''}</div>
       <h3>${esc(e.Title)}</h3><div class="meta">${e.Kind ? `<b>${KL[e.Kind]}</b> &middot; ` : ''}${esc(e.Subject)} &middot; ${when(e.Start)} &middot; ${e.Minutes} min &middot; ${e.Marks} marks</div>
       <div class="nums"><span><b>${e.Sat}</b> of ${e.Students} sat</span>${e.ToMark ? `<span><b>${e.ToMark}</b> to mark</span>` : ''}${e.OralMarks ? `<span><b>${e.OralLeft}</b> oral to score</span>` : ''}</div>
       <div class="tools"><button class="btn btn-ink btn-sm" data-open="${esc(e.ExamID)}">Open</button>${e.CanEdit ? `<button class="btn btn-line btn-sm" data-edit="${esc(e.ExamID)}">Edit</button>` : ''}</div></article>`).join('')}</div>`
@@ -159,6 +159,7 @@ function vEdit() {
       <div class="full"><label class="fl">Instructions for students</label><textarea class="in" data-e="Instructions">${esc(e.Instructions)}</textarea></div>
       <div class="full"><label><input type="checkbox" data-e="Shuffle"${e.Shuffle ? ' checked' : ''}${dis}> Shuffle the questions and options for each student</label></div>
       <div class="full"><label><input type="checkbox" data-e="Camera"${e.Camera ? ' checked' : ''}${dis}> Camera on (recommended). The student must allow it, and a small photo is saved every few minutes for you to review. Turning the camera off counts as leaving the exam.</label></div>
+      ${!e.ExamID || e.Mine ? `<div class="full"><label><input type="checkbox" data-e="OwnerOnly"${e.OwnerOnly ? ' checked' : ''}> Owner marks only. No other teacher can see this exam, its students or their answers, or mark it, give an oral score or allow a resit. Only you, as the teacher who set it, can.</label></div>` : ''}
       <div class="full"><label><input type="checkbox" data-e="Instant"${e.Instant ? ' checked' : ''}> Show each student their score the moment they submit (and add it to their report card, without waiting for you to publish)</label></div>
     </div></div>
     <div class="panel"><h2>Questions <span class="sub">&middot; ${S.qs.length} question${S.qs.length === 1 ? '' : 's'}, ${total} marks in total${Number(e.OralMarks) ? ' (including oral)' : ''}</span></h2>
@@ -179,7 +180,7 @@ function vQ(q, i, dis) {
 }
 function payload() {
   const e = S.ex;
-  return { exam: { ExamID: e.ExamID || '', Title: e.Title, Subject: e.Subject, Level: e.Level, Start: e.Start, Minutes: Number(e.Minutes), PassMark: Number(e.PassMark), OralMarks: Number(e.OralMarks) || 0, Instructions: e.Instructions, Shuffle: !!e.Shuffle, Kind: e.Kind || '', Term: e.Term || '', Instant: !!e.Instant, Camera: !!e.Camera, Draw: Number(e.Draw) || 0, Window: e.Window === '' || e.Window == null ? 24 : Number(e.Window) },
+  return { exam: { ExamID: e.ExamID || '', Title: e.Title, Subject: e.Subject, Level: e.Level, Start: e.Start, Minutes: Number(e.Minutes), PassMark: Number(e.PassMark), OralMarks: Number(e.OralMarks) || 0, Instructions: e.Instructions, Shuffle: !!e.Shuffle, Kind: e.Kind || '', Term: e.Term || '', Instant: !!e.Instant, Camera: !!e.Camera, OwnerOnly: !!e.OwnerOnly, Draw: Number(e.Draw) || 0, Window: e.Window === '' || e.Window == null ? 24 : Number(e.Window) },
     questions: S.locked ? undefined : S.qs.map((q) => Object.assign({}, q, { marks: Number(q.marks) })) };
 }
 async function saveExam(live, btn) {
@@ -206,7 +207,7 @@ function vDetail() {
   const sat = st.filter((s) => s.Submitted).length, pass = comp.filter((s) => s.Percent >= e.PassMark).length;
   const dist = ['A', 'B', 'C', 'D', 'E', 'F'].map((g) => `${g} ${st.filter((s) => s.Complete && s.Grade === g).length}`).join(' &middot; ');
   const toMark = st.filter((s) => s.Status === 'To mark').length;
-  return `<div class="hd"><div><h1>${esc(e.Title)}</h1><p class="sub"><span class="pill ${STP[e.State]}">${e.State}</span> ${esc(e.Subject)} &middot; ${esc(e.Level)} &middot; ${when(e.Start)} &middot; ${e.Minutes} min &middot; pass ${e.PassMark}%</p></div><button class="btn btn-line" data-back>All exams</button></div>
+  return `<div class="hd"><div><h1>${esc(e.Title)}</h1><p class="sub"><span class="pill ${STP[e.State]}">${e.State}</span>${e.OwnerOnly ? ' <span class="pill p-red">Owner marks only</span>' : ''} ${esc(e.Subject)} &middot; ${esc(e.Level)} &middot; ${when(e.Start)} &middot; ${e.Minutes} min &middot; pass ${e.PassMark}%</p></div><button class="btn btn-line" data-back>All exams</button></div>
     <div class="tiles"><div class="tile"><b>${sat}/${st.length}</b><span>submitted</span></div><div class="tile"><b>${avg == null ? '-' : avg + '%'}</b><span>class average</span></div><div class="tile"><b>${comp.length ? Math.round(pass / comp.length * 100) + '%' : '-'}</b><span>pass rate</span></div><div class="tile"><b>${toMark}</b><span>to mark</span></div></div>
     <p class="sub">${dist}</p>
     <div class="tools" style="margin:14px 0">${e.CanEdit && e.State === 'Draft' ? '<button class="btn btn-ink btn-sm" data-state="Live">Make live</button>' : ''}${e.CanEdit && e.State === 'Live' && !sat && !e.Ended ? '<button class="btn btn-line btn-sm" data-state="Draft">Back to draft</button>' : ''}${e.CanEdit && e.State === 'Live' && e.Ended ? '<button class="btn btn-ink btn-sm" data-state="Published">Publish results</button>' : ''}${e.CanEdit ? `<button class="btn btn-line btn-sm" data-edit="${esc(e.ExamID)}">Edit</button>` : ''}</div>

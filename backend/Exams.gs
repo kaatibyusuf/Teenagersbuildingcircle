@@ -44,7 +44,7 @@
  */
 
 const EX_TABS = {
-  Exams: ['ExamID', 'Title', 'Subject', 'Level', 'Start', 'Minutes', 'PassMark', 'OralMarks', 'Instructions', 'Shuffle', 'State', 'CreatedBy', 'Created', 'Kind', 'Term', 'Instant', 'Window', 'Camera', 'Draw'],
+  Exams: ['ExamID', 'Title', 'Subject', 'Level', 'Start', 'Minutes', 'PassMark', 'OralMarks', 'Instructions', 'Shuffle', 'State', 'CreatedBy', 'Created', 'Kind', 'Term', 'Instant', 'Window', 'Camera', 'Draw', 'OwnerOnly'],
   ExamSnaps: ['ExamID', 'StudentID', 'At', 'Img'],
   ExamResits: ['ExamID', 'StudentID', 'Reason', 'At', 'Status', 'DecidedBy', 'DecidedAt'],
   ExamQuestions: ['ExamID', 'QID', 'Type', 'Question', 'A', 'B', 'C', 'D', 'Correct', 'Marks', 'Explanation', 'ModelAnswer', 'Penalty'],
@@ -619,11 +619,20 @@ function examtRequest(p) {
   }
 }
 
-function ex_tCanEdit_(me, e) { /*OWN_DRAFTS*/ const by = key_(e.CreatedBy); return tchAdmin_(me) || (by !== '' && (by === key_(me.TeacherID) || by === key_(me.Name))); }
+/* An exam marked "Owner marks only" (OwnerOnly = TRUE) is opened, edited and marked only by the teacher login that made it (an admin, if no maker is recorded).
+   Other teachers, admin teachers included, do not see it. The Owner and Dean panels (TeacherID OWNER:... or DEAN:...) keep their usual access. */
+function ex_ownerOnly_(e) { return key_(e.OwnerOnly) === 'TRUE'; }
+function ex_isMaker_(me, e) { const by = key_(e.CreatedBy); return by !== '' && (by === key_(me.TeacherID) || by === key_(me.Name)); }
+function ex_panelUser_(me) { return /^(OWNER|DEAN):/i.test(String(me && me.TeacherID || '')); }
+function ex_tCanEdit_(me, e) { /*OWN_DRAFTS*/
+  if (ex_ownerOnly_(e)) return ex_panelUser_(me) ? tchAdmin_(me) : (ex_isMaker_(me, e) || (key_(e.CreatedBy) === '' && tchAdmin_(me)));
+  return tchAdmin_(me) || ex_isMaker_(me, e);
+}
 /* The students of an exam that this teacher may see: the exam's creator and admins see the whole level, others only their own students. */
 function ex_tStudents_(me, e) {
   const all = table_('Students').rows.filter(function (r) { return r.StudentID && key_(r.Active) !== 'FALSE' && matches_(e.Level, [key_(r.Level), key_(r.StudentID)]); });
   const wide = ex_tCanEdit_(me, e);
+  if (ex_ownerOnly_(e) && !wide) return [];          // an Owner-only exam: no other teacher sees any of its students
   return all.filter(function (r) { return wide || tchOwns_(me, r); });
 }
 function ex_tExamFor_(me, examId) {
@@ -654,6 +663,7 @@ function ex_tList_(me) {
     out.push({ ExamID: String(e.ExamID).trim(), Title: String(e.Title), Subject: String(e.Subject || ''), Level: String(e.Level || ''), Start: iso_(e.Start, true), Minutes: ex_num_(e.Minutes),
       Kind: ex_kind_(e), Term: String(e.Term || ''), State: ex_state_(e), Questions: qs.length, Marks: t.all, OralMarks: t.oral, Students: studs.length, Sat: sat, ToMark: toMark, OralLeft: oralLeft,
       Camera: ex_camera_(e), Draw: ex_draw_(e), CanEdit: ex_tCanEdit_(me, e), Ended: !isNaN(start) && now > ex_end_(e) + EX_GRACE_SECONDS * 1000, Started: !isNaN(start) && now >= start, CreatedBy: String(e.CreatedBy || '') });
+    if (ex_ownerOnly_(e)) out[out.length - 1].OwnerOnly = true;      // shown only when on, so the list is unchanged for every other exam
   });
   out.sort(function (x, y) { return x.Start < y.Start ? 1 : -1; });
   return { ok: true, teacher: { name: me.Name, admin: tchAdmin_(me) }, exams: out, levels: Object.keys(levels).sort(), now: ex_fmt_(now, false), terms: ex_gTerms_(), term: schoolTerm_(), weights: EX_WEIGHTS, examsFrom: EX_EXAMS_FROM, examsFromText: ex_nice_(EX_EXAMS_FROM), bands: [['A', '90-100'], ['B', '79-89'], ['C', '60-78'], ['D', '50-59'], ['E', '49'], ['F', '0-48']] };
@@ -666,7 +676,7 @@ function ex_tExam_(me, p) {            // the full exam, for the editor (teacher
   const locked = ex_table_('ExamSittings').rows.some(function (r) { return key_(r.ExamID) === key_(e.ExamID); }) ||
     ex_table_('ExamOral').rows.some(function (r) { return key_(r.ExamID) === key_(e.ExamID) && String(r.Score == null ? '' : r.Score) !== ''; });
   return { ok: true, locked: locked, exam: { ExamID: String(e.ExamID).trim(), Title: String(e.Title), Subject: String(e.Subject || ''), Level: String(e.Level || ''), Start: iso_(e.Start, true),
-    Minutes: ex_num_(e.Minutes), PassMark: ex_pass_(e), OralMarks: Math.round(ex_num_(e.OralMarks)), Instructions: String(e.Instructions || ''), Shuffle: String(e.Shuffle).toUpperCase() !== 'FALSE', State: ex_state_(e), Kind: ex_kind_(e), Term: String(e.Term || ''), Instant: ex_instant_(e), Window: ex_window_(e), Camera: ex_camera_(e), Draw: ex_draw_(e) },
+    Minutes: ex_num_(e.Minutes), PassMark: ex_pass_(e), OralMarks: Math.round(ex_num_(e.OralMarks)), Instructions: String(e.Instructions || ''), Shuffle: String(e.Shuffle).toUpperCase() !== 'FALSE', State: ex_state_(e), Kind: ex_kind_(e), Term: String(e.Term || ''), Instant: ex_instant_(e), Window: ex_window_(e), Camera: ex_camera_(e), Draw: ex_draw_(e), OwnerOnly: ex_ownerOnly_(e), Mine: ex_isMaker_(me, e) },
     questions: qs.map(function (q) { return { type: ex_isWritten_(q) ? 'written' : 'mcq', question: String(q.Question), A: String(q.A || ''), B: String(q.B || ''), C: String(q.C || ''), D: String(q.D || ''),
       correct: key_(q.Correct), marks: ex_marks_(q), explanation: String(q.Explanation || ''), modelAnswer: String(q.ModelAnswer || ''), penalty: ex_penalty_(q) }; }) };
 }
@@ -725,6 +735,7 @@ function ex_tSave_(me, p) {
     examId = String(e.ExamID).trim();
     put_(t, e._row, 'Title', title, true); put_(t, e._row, 'Subject', subject, true); put_(t, e._row, 'PassMark', pass);
     put_(t, e._row, 'Instructions', ex_str_(d.Instructions, 1500), true); put_(t, e._row, 'Kind', kind, true); put_(t, e._row, 'Term', term, true); put_(t, e._row, 'Instant', d.Instant ? 'TRUE' : 'FALSE', true); put_(t, e._row, 'Window', win); put_(t, e._row, 'Camera', d.Camera ? 'TRUE' : 'FALSE', true);
+    if (ex_isMaker_(me, e) || (key_(e.CreatedBy) === '' && tchAdmin_(me))) put_(t, e._row, 'OwnerOnly', d.OwnerOnly ? 'TRUE' : 'FALSE', true);   // only the maker can switch it
     if (!locked) {
       put_(t, e._row, 'Level', level, true); put_(t, e._row, 'Start', start, true); put_(t, e._row, 'Minutes', minutes);
       put_(t, e._row, 'OralMarks', oralMarks); put_(t, e._row, 'Shuffle', d.Shuffle === false ? 'FALSE' : 'TRUE'); put_(t, e._row, 'Draw', draw);
@@ -734,7 +745,7 @@ function ex_tSave_(me, p) {
     t.rows.forEach(function (r) { const m = /^EX-(\d+)$/.exec(String(r.ExamID).trim().toUpperCase()); if (m) n = Math.max(n, Number(m[1])); });
     examId = 'EX-' + ('000' + (n + 1)).slice(-3);
     append_(t, { ExamID: examId, Title: title, Subject: subject, Level: level, Start: start, Minutes: minutes, PassMark: pass, OralMarks: oralMarks,
-      Instructions: ex_str_(d.Instructions, 1500), Shuffle: d.Shuffle === false ? 'FALSE' : 'TRUE', State: 'Draft', CreatedBy: String(me.TeacherID).trim(), Created: ex_fmt_(ex_now_(), false), Kind: kind, Term: term, Instant: d.Instant ? 'TRUE' : 'FALSE', Window: win, Camera: d.Camera ? 'TRUE' : 'FALSE', Draw: draw },
+      Instructions: ex_str_(d.Instructions, 1500), Shuffle: d.Shuffle === false ? 'FALSE' : 'TRUE', State: 'Draft', CreatedBy: String(me.TeacherID).trim(), Created: ex_fmt_(ex_now_(), false), Kind: kind, Term: term, Instant: d.Instant ? 'TRUE' : 'FALSE', Window: win, Camera: d.Camera ? 'TRUE' : 'FALSE', Draw: draw, OwnerOnly: d.OwnerOnly ? 'TRUE' : 'FALSE' },
       ['ExamID', 'Title', 'Subject', 'Level', 'Start', 'Instructions', 'CreatedBy', 'Created', 'Kind', 'Term']);
   }
   if (!locked) {
@@ -797,9 +808,11 @@ function ex_tDetail_(me, p) {
       Started: sit ? String(sit.Started || '') : '', Strikes: sit ? ex_num_(sit.Strikes) : 0, Auto: !!sit && key_(sit.AutoSubmit) === 'TRUE', Flags: sit ? ex_json_(sit.FlagLog, []) : [], Comment: sit ? String(sit.Comment || '') : '' };
   });
   rows.sort(function (a, b) { return a.Name < b.Name ? -1 : 1; });
-  return { ok: true, exam: { ExamID: String(e.ExamID).trim(), Title: String(e.Title), Subject: String(e.Subject || ''), Level: String(e.Level || ''), Start: iso_(e.Start, true), Minutes: ex_num_(e.Minutes),
+  const out = { ok: true, exam: { ExamID: String(e.ExamID).trim(), Title: String(e.Title), Subject: String(e.Subject || ''), Level: String(e.Level || ''), Start: iso_(e.Start, true), Minutes: ex_num_(e.Minutes),
     State: ex_state_(e), PassMark: ex_pass_(e), CanEdit: ex_tCanEdit_(me, e), Ended: ex_now_() > ex_end_(e) + EX_GRACE_SECONDS * 1000 }, totals: t, students: rows,
     written: qs.filter(ex_isWritten_).map(function (q) { return { id: ex_qid_(q), question: String(q.Question).trim(), marks: ex_marks_(q) }; }) };
+  if (ex_ownerOnly_(e)) out.exam.OwnerOnly = true;   // shown only when on, so the answer is unchanged for every other exam
+  return out;
 }
 
 function ex_tSitting_(me, p) {         // one student's written answers, for marking
