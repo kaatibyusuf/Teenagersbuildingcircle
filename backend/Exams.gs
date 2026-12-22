@@ -578,7 +578,7 @@ function ex_studentResult_(st, p) {
   const review = (c.absent || !showKey) ? [] : qs.map(function (q) {
     const id = ex_qid_(q), written = ex_isWritten_(q), yours = answers[id] == null ? '' : String(answers[id]);
     const r = { id: id, type: written ? 'written' : 'mcq', question: String(q.Question).trim(), marks: ex_marks_(q), yours: yours, explanation: String(q.Explanation || '') };
-    if (written) { r.score = Math.min(ex_marks_(q), Math.max(0, ex_num_(wScores[id]))); r.modelAnswer = String(q.ModelAnswer || ''); }
+    if (written) { r.score = Math.min(ex_marks_(q), Math.max(0, ex_num_(wScores[id]))); }   // the model answer (the marking guide) is for the marker only and is never sent to the student
     else { r.options = ex_options_(q); r.correct = key_(q.Correct); r.ok = key_(yours).slice(0, 1) === key_(q.Correct); r.got = r.ok ? ex_marks_(q) : (yours === '' ? 0 : -ex_penalty_(q) * ex_marks_(q)); r.penalty = ex_penalty_(q); }
     return r;
   });
