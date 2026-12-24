@@ -218,8 +218,12 @@ test('the Dean never sees scores, and the Owner exam routes reject a Dean login'
 });
 
 /* ===== exam window: open for 24 hours, full time from the moment the student presses Start ===== */
+// The exam code stops every exam at EX_HARD_STOP (22 December 2026). These tests are about windows, warnings and resits, not about that stop, so they run on a
+// fixed clock (15 December 2026, 12:00 in Lagos) and give the same result on any day.
+const WINDOW_TEST_NOW = Date.UTC(2026, 11, 15, 11, 0, 0);
 function windowWorld(startHoursAgo, windowCol) {
   const env = world();
+  env.run('ex_now_ = function () { return ' + WINDOW_TEST_NOW + '; }');
   env.sheets.Students.data[1][env.sheets.Students.data[0].indexOf('NextDue')] = '2099-01-01';   // fees paid up, so the portal is not locked
   env.run("Utilities.parseDate = function (t) { var m = String(t).match(/(\\d{4})-(\\d\\d)-(\\d\\d)[T ](\\d\\d):(\\d\\d)(?::(\\d\\d))?/); return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 1, +m[5], +(m[6] || 0))); }");
   env.run("Object.keys(EX_TABS).forEach(ex_table_)");
