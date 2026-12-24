@@ -86,6 +86,8 @@
 .page-pmock .pm-tab small{opacity:.65;margin-inline-start:6px}
 .page-pmock .pm-q{background:#fff;border-radius:26px;padding:clamp(20px,3vw,32px);box-shadow:0 0 0 1px rgba(19,33,43,.07),0 24px 50px -36px rgba(6,47,77,.5)}
 .page-pmock .pm-qn{font:600 12.5px var(--h-f);letter-spacing:.1em;text-transform:uppercase;color:#2E7FA8;margin-bottom:10px}
+.page-pmock .pm-fig{margin:0 0 16px;background:#fff;border:1px solid #D6E0E8;border-radius:16px;padding:10px;text-align:center}
+.page-pmock .pm-fig img{display:block;margin:0 auto;max-width:100%;height:auto;max-height:340px}
 .page-pmock .pm-pas{background:#F6F9FB;border-radius:16px;padding:16px 18px;margin:0 0 16px;font-size:15px;line-height:1.7;color:#27394a;white-space:pre-line;border-inline-start:4px solid #2E7FA8}
 .page-pmock .pm-qt{font:500 clamp(18px,2.2vw,21px)/1.5 var(--h-f);letter-spacing:-.01em;color:#13212B;margin:0 0 18px;white-space:pre-line}
 .page-pmock .pm-opts{display:grid;gap:10px}
@@ -405,6 +407,8 @@
   const show = (id) => { VIEWS.forEach((x) => { $(x).hidden = x !== id; }); $('pmApp').classList.toggle('on', id === 'app'); document.documentElement.classList.toggle('pm-run', id === 'app'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const two = (n) => String(n).padStart(2, '0');
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // A question's passage can start with [img:name|alt text]: the picture img/diagrams/name.svg is drawn above the question, and the rest is the passage.
+  const pas = (p) => { p = String(p || ''); const m = /^\s*\[img:([a-z0-9-]+)(?:\|([^\]]*))?\]\s*/.exec(p); let h = ''; if (m) { h += '<figure class="pm-fig"><img src="img/diagrams/' + m[1] + '.svg" alt="' + esc(m[2] || 'Diagram for the question') + '" loading="lazy"></figure>'; p = p.slice(m[0].length); } if (p.trim()) h += '<div class="pm-pas">' + esc(p) + '</div>'; return h; };
   let skew = 0, opens = 0, latest = 0, minutes = 120, token = '';
   let S = { name: '', paper: [], answers: {}, flags: {}, cur: 0, subj: '', subjects: [], deadline: 0, switches: 0, dirty: false, running: false, submitting: false, combos: [] };
   const now = () => Date.now() + skew;
@@ -540,7 +544,7 @@
   function renderQ() {
     const q = S.paper[S.cur], ids = idx(), pos = ids.indexOf(S.cur), L = 'ABCD';
     $('pmQ').innerHTML = '<div class="pm-qn">' + esc(q.s) + ' · Question ' + (pos + 1) + ' of ' + ids.length + '</div>' +
-      (q.p ? '<div class="pm-pas">' + esc(q.p) + '</div>' : '') +
+      pas(q.p) +
       '<p class="pm-qt">' + esc(q.q) + '</p><div class="pm-opts">' +
       q.o.map((o, i) => '<button type="button" class="pm-opt' + (S.answers[q.id] === i ? ' sel' : '') + '" data-i="' + i + '"><i>' + L[i] + '</i><span>' + esc(o) + '</span></button>').join('') + '</div>' +
       '<div class="pm-nav"><button type="button" id="pv"' + (pos === 0 ? ' disabled' : '') + '>Previous</button>' +
@@ -626,7 +630,7 @@
       const j = await api({ op: 'review', weekend: weekend });
       if (!j.ok) { alert(j.error || 'Could not open the review.'); return; }
       $('pmRvSub').textContent = j.label + ' · you scored ' + j.total + ' / 400. Green is the right answer; red is the answer you chose when it was wrong.';
-      $('pmRvList').innerHTML = j.items.map((x, n) => '<div class="pm-rvq"><div class="pm-qn">' + esc(x.s) + ' · ' + (n + 1) + '</div>' + (x.p ? '<div class="pm-pas">' + esc(x.p) + '</div>' : '') + '<p class="pm-qt">' + esc(x.q) + '</p>' +
+      $('pmRvList').innerHTML = j.items.map((x, n) => '<div class="pm-rvq"><div class="pm-qn">' + esc(x.s) + ' · ' + (n + 1) + '</div>' + pas(x.p) + '<p class="pm-qt">' + esc(x.q) + '</p>' +
         x.o.map((o, i) => '<div class="o' + (i === x.k ? ' ok' : x.a === i ? ' bad' : '') + '"><b>' + 'ABCD'[i] + '</b><span>' + esc(o) + (i === x.k ? ' ✓' : '') + '</span></div>').join('') +
         (x.a === null ? '<div class="why">You did not answer this one.</div>' : '') + (x.e ? '<div class="why">' + esc(x.e) + '</div>' : '') + '</div>').join('');
       show('pmReview');
