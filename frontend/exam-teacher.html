@@ -116,6 +116,7 @@ async function run(op, extra, okMsg, btn) {
   return null;
 }
 function when(iso) {
+  if (!String(iso || '').trim()) return 'No date yet';
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso)); if (!m) return esc(iso);
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])), h = +m[4];
   return `${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()]} ${+m[3]} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2] - 1]}, ${h % 12 || 12}:${m[5]} ${h >= 12 ? 'pm' : 'am'}`;
@@ -128,21 +129,24 @@ const KL = { CA1: 'CA 1', CA2: 'CA 2', Exam: 'Exam' };
 const switcher = () => `<div class="sw noprint" role="group" aria-label="Section" style="margin:0 0 14px"><button type="button" data-view="list" aria-pressed="${S.view !== 'book'}">Exams</button><button type="button" data-view="book" aria-pressed="${S.view === 'book'}">Gradebook</button></div>`;
 function vList() {
   const ex = D.exams;
-  return `${switcher()}<div class="hd"><div><h1>Exams</h1><p class="sub">Hello, ${esc(D.teacher.name)}.${D.term ? ' ' + esc(D.term.Label) + '.' : ''} Everyone in a level sits at the same time. Grades: ${D.bands.map((b) => b[0] + ' ' + b[1]).join(', ')}.</p></div>
+  return `${switcher()}<div class="hd"><div><h1>Exams</h1><p class="sub">Hello, ${esc(D.teacher.name)}.${D.term ? ' ' + esc(D.term.Label) + '.' : ''} Save questions as drafts any time with no dates; you choose when it opens when you press Go live. Grades: ${D.bands.map((b) => b[0] + ' ' + b[1]).join(', ')}.</p></div>
     <button class="btn btn-ink" data-new>+ New exam</button></div>
     ${ex.length ? `<div class="cards">${ex.map((e) => `<article class="xc"><div><span class="pill ${STP[e.State]}">${e.State === 'Live' ? (e.Ended ? 'Ended' : e.Started ? 'Running' : 'Scheduled') : e.State}</span> <span class="pill p-wash">${esc(e.Level)}</span>${e.OwnerOnly ? ' <span class="pill p-red">Owner marks only</span>' : ''}</div>
       <h3>${esc(e.Title)}</h3><div class="meta">${e.Kind ? `<b>${KL[e.Kind]}</b> &middot; ` : ''}${esc(e.Subject)} &middot; ${when(e.Start)} &middot; ${e.Minutes} min &middot; ${e.Marks} marks</div>
       <div class="nums"><span><b>${e.Sat}</b> of ${e.Students} sat</span>${e.ToMark ? `<span><b>${e.ToMark}</b> to mark</span>` : ''}${e.OralMarks ? `<span><b>${e.OralLeft}</b> oral to score</span>` : ''}</div>
-      <div class="tools"><button class="btn btn-ink btn-sm" data-open="${esc(e.ExamID)}">Open</button>${e.CanEdit ? `<button class="btn btn-line btn-sm" data-edit="${esc(e.ExamID)}">Edit</button>` : ''}</div></article>`).join('')}</div>`
+      <div class="tools"><button class="btn btn-ink btn-sm" data-open="${esc(e.ExamID)}">Open</button>${e.CanEdit && e.State === 'Draft' ? `<button class="btn btn-ink btn-sm" data-golive="${esc(e.ExamID)}">Go live</button>` : ''}${e.CanEdit ? `<button class="btn btn-line btn-sm" data-edit="${esc(e.ExamID)}">Edit</button>` : ''}</div></article>`).join('')}</div>`
       : '<div class="empty" style="margin-top:16px">No exams yet. Press <b>New exam</b> to set the first one.</div>'}`;
 }
 
 /* ---------- editor ---------- */
+/* How long an exam stays open once it opens. The students' due time is the opening time plus this. */
+const WIN = [[24, '24 hours (take it any time of the day)'], [48, '48 hours'], [72, '3 days'], [168, '7 days'], [336, '14 days'], [720, '30 days'], [0, 'Set time only (everyone starts together)']];
+const winOpts = (cur) => { const c = cur === '' || cur == null ? 24 : Number(cur), list = WIN.some((w) => w[0] === c) ? WIN : WIN.concat([[c, c + ' hours']]); return list.map((w) => `<option value="${w[0]}"${w[0] === c ? ' selected' : ''}>${w[1]}</option>`).join(''); };
 const blankQ = (type) => ({ type, question: '', A: '', B: '', C: '', D: '', correct: '', marks: type === 'written' ? 5 : 1, explanation: '', modelAnswer: '' });
 function vEdit() {
   const e = S.ex, L = S.locked, dis = L ? ' disabled' : '';
   const total = S.qs.reduce((n, q) => n + (Number(q.marks) || 0), 0) + (Number(e.OralMarks) || 0);
-  return `<div class="hd"><div><h1>${e.ExamID ? 'Edit exam' : 'New exam'}</h1><p class="sub">Times are West Africa time. Students see nothing until you make the exam live.</p></div><button class="btn btn-line" data-back>Back</button></div>
+  return `<div class="hd"><div><h1>${e.ExamID ? 'Edit exam' : 'New exam'}</h1><p class="sub">Times are West Africa time. Save your questions as a draft whenever you like, with no dates. Students see nothing until you go live, and you choose when it opens then.</p></div><button class="btn btn-line" data-back>Back</button></div>
     ${L ? '<div class="banner">Students have already started this exam, so its time, length, questions and oral marks are fixed. You can still change the title, subject, instructions and pass mark.</div>' : ''}
     <div class="panel"><h2>Details</h2><div class="f2">
       <div class="full"><label class="fl">Title</label><input class="in" data-e="Title" value="${esc(e.Title)}" placeholder="e.g. Fiqh semester test"></div>
@@ -150,8 +154,8 @@ function vEdit() {
       <div><label class="fl">Counts as</label><select class="in" data-e="Kind"><option value="">Not in the semester report</option>${['CA1', 'CA2', 'Exam'].map((k) => `<option value="${k}"${e.Kind === k ? ' selected' : ''}>${KL[k]} (out of ${D.weights[k]})</option>`).join('')}</select>${e.Kind === 'Exam' ? `<div class="sub" style="margin-top:4px">Exams begin on ${esc(D.examsFromText)}.</div>` : ''}</div>
       <div><label class="fl">Semester</label><input class="in" data-e="Term" list="tm" value="${esc(e.Term)}" placeholder="e.g. 2026/2027 Second Semester"><datalist id="tm">${D.terms.map((t) => `<option value="${esc(t)}">`).join('')}</datalist></div>
       <div><label class="fl">Level (or levels, separated by commas)</label><input class="in" data-e="Level" list="lv" value="${esc(e.Level)}"${dis}><datalist id="lv">${D.levels.map((l) => `<option value="${esc(l)}">`).join('')}</datalist></div>
-      <div><label class="fl">Opens at</label><input class="in" type="datetime-local" data-e="Start" value="${esc(e.Start)}"${dis}></div>
-      <div><label class="fl">Open for</label><select class="in" data-e="Window"><option value="24"${Number(e.Window) === 24 || e.Window == null || e.Window === '' ? ' selected' : ''}>24 hours (take it any time of the day)</option><option value="48"${Number(e.Window) === 48 ? ' selected' : ''}>48 hours</option><option value="0"${e.Window !== '' && e.Window != null && Number(e.Window) === 0 ? ' selected' : ''}>Set time only (everyone starts together)</option></select></div>
+      <div><label class="fl">Opens at <span class="sub">(optional now, set when you go live)</span></label><input class="in" type="datetime-local" data-e="Start" value="${esc(e.Start)}"${dis}></div>
+      <div><label class="fl">Open for (the due date: students can begin until then)</label><select class="in" data-e="Window">${winOpts(e.Window)}</select></div>
       <div><label class="fl">Length (minutes)</label><input class="in" type="number" min="5" max="300" data-e="Minutes" value="${esc(e.Minutes)}"${dis}></div>
       <div><label class="fl">Pass mark (%)</label><input class="in" type="number" min="1" max="100" data-e="PassMark" value="${esc(e.PassMark)}"></div>
       <div><label class="fl">Questions each student gets (blank = all)</label><input class="in" type="number" min="0" max="500" data-e="Draw" placeholder="e.g. 40" value="${e.Draw ? esc(e.Draw) : ''}"${dis}><div class="sub" style="font-size:12px;margin-top:4px">Add more multiple-choice questions than this to make a bank. Each student gets a different random set. Written questions are always given to everyone.</div></div>
@@ -165,7 +169,7 @@ function vEdit() {
     <div class="panel"><h2>Questions <span class="sub">&middot; ${S.qs.length} question${S.qs.length === 1 ? '' : 's'}, ${total} marks in total${Number(e.OralMarks) ? ' (including oral)' : ''}</span></h2>
       ${S.qs.map((q, i) => vQ(q, i, dis)).join('') || '<div class="empty">No written paper yet. That is fine for an oral-only exam; otherwise add questions below.</div>'}
       ${L ? '' : '<div class="tools" style="margin-top:16px"><button class="btn btn-line btn-sm" data-addq="mcq">+ Multiple choice</button><button class="btn btn-line btn-sm" data-addq="written">+ Written answer</button></div>'}</div>
-    <div class="tools" style="margin-top:18px"><button class="btn btn-ink" data-save>Save as draft</button>${e.State === 'Draft' ? '<button class="btn btn-ink" data-save-live>Save and make live</button>' : ''}${e.ExamID && e.State === 'Draft' ? '<button class="btn btn-line" data-del>Delete exam</button>' : ''}</div>`;
+    <div class="tools" style="margin-top:18px"><button class="btn btn-ink" data-save>Save as draft</button>${e.State === 'Draft' ? '<button class="btn btn-ink" data-save-live>Save and go live</button>' : ''}${e.ExamID && e.State === 'Draft' ? '<button class="btn btn-line" data-del>Delete exam</button>' : ''}</div>`;
 }
 function vQ(q, i, dis) {
   const mcq = q.type !== 'written';
@@ -183,10 +187,38 @@ function payload() {
   return { exam: { ExamID: e.ExamID || '', Title: e.Title, Subject: e.Subject, Level: e.Level, Start: e.Start, Minutes: Number(e.Minutes), PassMark: Number(e.PassMark), OralMarks: Number(e.OralMarks) || 0, Instructions: e.Instructions, Shuffle: !!e.Shuffle, Kind: e.Kind || '', Term: e.Term || '', Instant: !!e.Instant, Camera: !!e.Camera, OwnerOnly: !!e.OwnerOnly, Draw: Number(e.Draw) || 0, Window: e.Window === '' || e.Window == null ? 24 : Number(e.Window) },
     questions: S.locked ? undefined : S.qs.map((q) => Object.assign({}, q, { marks: Number(q.marks) })) };
 }
+function newExam(kind) {
+  S.ex = { ExamID: '', Title: '', Subject: '', Level: D.levels[0] || '', Start: '', Minutes: 45, PassMark: 50, OralMarks: 0, Instructions: '', Shuffle: true, Camera: true, State: 'Draft', Kind: kind || '', Term: (D.term && D.term.Key) || D.terms[0] || '', Window: 24 };
+  S.qs = [blankQ('mcq')]; S.locked = false; S.view = 'edit'; render();
+}
+/* Go live: the teacher chooses when the exam opens and how long it stays open (the due time), then it becomes visible to the students. Resolves to the choice, or null. */
+function addHours(local, h) { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(local)); if (!m) return ''; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) + h * 3600000); return d.toISOString().slice(0, 16); }
+function askGoLive(info) {
+  return new Promise((resolve) => {
+    const old = document.getElementById('glm'); if (old) old.remove();
+    const has = !!String(info.Start || '').trim(), nowLocal = String((D && D.now) || '').slice(0, 16);
+    const m = document.createElement('div'); m.id = 'glm'; m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(20,20,20,.75);display:flex;align-items:center;justify-content:center;padding:16px';
+    m.innerHTML = `<div style="background:#fff;border-radius:14px;max-width:520px;width:100%;max-height:86vh;overflow:auto;padding:22px"><h2 style="margin:0 0 4px">Go live: ${esc(info.Title || 'this exam')}</h2><p class="sub">Students in the level see it as soon as you confirm. Times are West Africa time.</p>
+      <div class="f2" style="margin-top:12px"><div class="full"><label><input type="radio" name="glw" value="now"${has ? '' : ' checked'}> Open now</label></div><div class="full"><label><input type="radio" name="glw" value="at"${has ? ' checked' : ''}> Open at a set time</label></div>
+      <div class="full"><label class="fl" for="glstart">Opens at</label><input class="in" type="datetime-local" id="glstart" value="${esc(info.Start || '')}"></div>
+      <div class="full"><label class="fl" for="glwin">Open for (students can begin until then)</label><select class="in" id="glwin">${winOpts(info.Window)}</select></div></div>
+      <p class="sub" id="glprev" style="margin-top:10px"></p><div class="tools" style="margin-top:12px"><button class="btn btn-ink" type="button" id="glok">Go live</button><button class="btn btn-line" type="button" id="glno">Cancel</button></div></div>`;
+    document.body.appendChild(m);
+    const q = (id) => m.querySelector('#' + id), mode = () => m.querySelector('input[name=glw]:checked').value;
+    const prev = () => { const w = Number(q('glwin').value), from = mode() === 'now' ? nowLocal : q('glstart').value; q('glprev').textContent = !from ? '' : w > 0 ? 'Students can begin until ' + when(addHours(from, w)).replace('No date yet', '') + '.' : 'Everyone starts together at the opening time.'; };
+    m.addEventListener('input', () => { if (document.activeElement === q('glstart')) m.querySelector('input[value=at]').checked = true; prev(); }); m.addEventListener('change', prev); prev();
+    q('glno').onclick = () => { m.remove(); resolve(null); };
+    q('glok').onclick = () => { const now = mode() === 'now', st = q('glstart').value; if (!now && !st) { toast('Choose when the exam opens.', true); return; } m.remove(); resolve({ openNow: now, start: now ? '' : st, window: Number(q('glwin').value) }); };
+  });
+}
+async function goLive(examId, info, btn) {
+  const g = await askGoLive(info); if (!g) return false;
+  return !!(await run('state', { examId, state: 'Live', openNow: g.openNow, start: g.start, window: g.window }, 'The exam is live. Students in that level can see it now.', btn));
+}
 async function saveExam(live, btn) {
   const d = await run('save', payload(), live ? '' : 'Saved.', btn);
   if (!d) return;
-  if (live) { const s = await run('state', { examId: d.examId, state: 'Live' }, 'The exam is live. Students in that level can see it now.'); if (!s) { await openEdit(d.examId); return render(); } }
+  if (live) { const ok = await goLive(d.examId, { Title: S.ex.Title, Start: S.ex.Start, Window: S.ex.Window }); if (!ok) { await openEdit(d.examId); return render(); } }
   await refresh(); if (live) { await openDetail(d.examId); } else { await openEdit(d.examId); }
   render();
 }
@@ -200,7 +232,7 @@ function showSnaps(d, name) {
   m.innerHTML = `<div style="background:#fff;border-radius:14px;max-width:760px;width:100%;max-height:86vh;overflow:auto;padding:20px"><h2 style="margin:0 0 4px">${esc(name)}</h2><p class="sub">Camera photos taken during the exam.${d.profile && /^data:image\/jpeg;base64,/.test(d.profile) ? ' Profile photo on the left for comparison.' : ''}</p>${d.profile && /^data:image\/jpeg;base64,/.test(d.profile) ? `<div style="display:flex;gap:12px;align-items:center"><img src="${d.profile}" alt="Profile photo" style="width:96px;height:96px;object-fit:cover;border-radius:12px;border:2px solid #094570"><span class="sub">Profile photo</span></div>` : ''}<div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">${list || '<p class="sub">No photos were taken.</p>'}</div><button class="btn btn-ink btn-sm" type="button" id="snapx">Close</button></div>`;
   document.body.appendChild(m); m.querySelector('#snapx').onclick = () => m.remove();
 }
-const canResit = (e, s, t) => e.CanEdit && e.State === 'Live' && t.all - (t.oral || 0) > 0 && ['Absent', 'Marked', 'To mark', 'Resit allowed'].includes(s.Status);
+const canResit = (e, s, t) => e.CanEdit && t.all - (t.oral || 0) > 0 && (e.State === 'Live' ? ['Absent', 'Marked', 'To mark', 'Resit allowed'] : e.State === 'Published' ? ['Absent', 'Resit allowed'] : []).includes(s.Status);   // after publishing, only a student who missed the exam can be given a resit
 function vDetail() {
   const d = S.detail, e = d.exam, t = d.totals, st = d.students;
   const comp = st.filter((s) => s.Complete && s.Status !== 'Absent'), avg = comp.length ? Math.round(comp.reduce((n, s) => n + s.Percent, 0) / comp.length) : null;
@@ -315,7 +347,8 @@ app.addEventListener('click', async (e) => {
   else if (t('[data-addsub]')) { const v = $('gnew').value.trim(); if (v) { if (subjectsNow().indexOf(v) < 0) GB.extra.push(v); GB.sub = v; render(); } }
   else if (t('[data-csv]')) csvBook();
   else if (t('[data-print]')) window.print();
-  else if (t('[data-new]')) { S.ex = { ExamID: '', Title: '', Subject: '', Level: D.levels[0] || '', Start: '', Minutes: 45, PassMark: 50, OralMarks: 0, Instructions: '', Shuffle: true, Camera: true, State: 'Draft', Kind: '', Term: (D.term && D.term.Key) || D.terms[0] || '', Window: 24 }; S.qs = [blankQ('mcq')]; S.locked = false; S.view = 'edit'; render(); }
+  else if (t('[data-new]')) newExam('');
+  else if (t('[data-golive]')) { const id = t('[data-golive]').dataset.golive, x = D.exams.find((z) => z.ExamID === id) || {}; if (await goLive(id, x, t('[data-golive]'))) { await refresh(); render(); } }
   else if (t('[data-back]')) { await refresh(); S.view = 'list'; render(); }
   else if (t('[data-open]')) { if (await openDetail(t('[data-open]').dataset.open)) render(); }
   else if (t('[data-edit]')) { if (await openEdit(t('[data-edit]').dataset.edit)) render(); }
@@ -329,6 +362,7 @@ app.addEventListener('click', async (e) => {
   else if (t('[data-state]')) {
     const to = t('[data-state]').dataset.state, id = S.detail.exam.ExamID;
     if (to === 'Published' && !confirm('Publish results? Students will see their marks, grades and answers.')) return;
+    if (to === 'Live') { if (await goLive(id, S.detail.exam, t('[data-state]'))) { await refresh(); await openDetail(id); render(); } return; }
     const d = await run('state', { examId: id, state: to }, to === 'Published' ? 'Results published.' : to === 'Live' ? 'The exam is live.' : 'Back to draft.', t('[data-state]'));
     if (d) { await refresh(); await openDetail(id); render(); }
   }
@@ -360,7 +394,7 @@ async function signIn(id, code, silent) {
   sessionStorage.setItem('ht', JSON.stringify({ id, code }));
   try {
     const d = await api('list');
-    if (d.ok && d.exams) { D = d; $('login').hidden = true; app.hidden = false; $('out').hidden = false; S.view = location.hash === '#gradebook' ? 'book' : 'list'; if (S.view === 'book') { GB.term = (D.term && D.term.Key) || D.terms[0] || ''; if (D.levels.length === 1) GB.level = D.levels[0]; } render(); }
+    if (d.ok && d.exams) { D = d; $('login').hidden = true; app.hidden = false; $('out').hidden = false; S.view = location.hash === '#gradebook' ? 'book' : 'list'; if (S.view === 'book') { GB.term = (D.term && D.term.Key) || D.terms[0] || ''; if (D.levels.length === 1) GB.level = D.levels[0]; } render(); const nk = /^#new=(CA1|CA2|Exam)$/.exec(location.hash); if (nk) { newExam(nk[1]); try { history.replaceState(null, '', location.pathname + location.search); } catch (x) {} } }
     else { sessionStorage.removeItem('ht'); if (!silent) err.textContent = d.ok ? 'The exam portal is not switched on yet. Run Himaayah > Set up the exam portal, then publish a new version of the web app.' : (d.error || 'Could not sign in.'); }
   } catch (e) { sessionStorage.removeItem('ht'); if (!silent) err.textContent = 'Could not reach the school server. Please try again.'; }
   btn.disabled = false; btn.textContent = 'Sign in';

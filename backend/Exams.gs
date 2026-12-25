@@ -60,7 +60,7 @@ const EX_DEVICE_IDLE_SECONDS = 120;  // a second device is refused while the fir
 const EX_GRACE_SECONDS = 45;         // answers are still accepted this long after the deadline (slow networks)
 const EX_DEFAULT_PASS = 50;          // percent, used when an exam has no PassMark
 const EX_BLOCK_OVERDUE = true;       // true = a student whose fees are overdue cannot start an exam
-const EX_HARD_STOP = '2026-12-22T23:59';   // every exam closes by this moment, whatever its Window or Minutes say; sittings still open are submitted automatically
+const EX_HARD_STOP = '2099-12-31T23:59';   // the last moment of any exam, whatever its Window or Minutes say. Kept far ahead so a resit or a late sitting is never cut off; put a real date here to close a term
 const EX_EXAMS_FROM = '2026-12-01';  // the final exams (Kind "Exam") cannot be set for, or started on, any earlier day
 /* Open sittings: until EX_OPEN_UNTIL, students of these levels can sit any Live exam of their level whenever they like, with the full time from the
  * moment they press Start. No resit request and no approval is needed, whether they missed the exam or have yet to sit it. Everything else (camera,
@@ -85,6 +85,7 @@ function examOpenLiveNow() {
   const t = ex_table_('Exams'), notes = []; let made = 0;
   t.rows.forEach(function (e) {
     if (ex_state_(e) !== 'Draft') return;
+    if (isNaN(ex_start_(e))) { notes.push(e.ExamID + ' (' + e.Title + '): skipped, it has no date yet'); return; }
     const open = String(e.Level || '').split(/[,;|]/).some(function (l) { return EX_OPEN_LEVELS.indexOf(ex_levelKey_(l)) >= 0; });
     if (!open) return;
     const qs = ex_questions_(e.ExamID), tot = ex_totals_(e, qs);
@@ -190,7 +191,7 @@ function ex_window_(exam) {
   const raw = String(exam.Window == null ? '' : exam.Window).trim();
   if (raw === '') return EX_DEFAULT_WINDOW_HOURS;
   const n = Number(raw);
-  return isNaN(n) ? EX_DEFAULT_WINDOW_HOURS : Math.max(0, Math.min(168, n));
+  return isNaN(n) ? EX_DEFAULT_WINDOW_HOURS : Math.max(0, Math.min(720, n));
 }
 function ex_mins_(exam) { return Math.max(1, ex_num_(exam.Minutes)); }
 function ex_stop_() { return ex_epoch_(EX_HARD_STOP + ':59'); }
@@ -305,6 +306,12 @@ function examsRequest(p) {
   }
 }
 
+/* A student who missed the exam and was given a resit after the results were published can still sit it. Every other student keeps the published result. */
+function ex_publishedGrant_(e, sit) {
+  if (ex_state_(e) !== 'Published' || !sit || String(sit.Submitted || '').trim() || !String(sit.GrantUntil || '').trim()) return false;
+  const now = ex_now_();
+  return sit.Started ? now <= ex_epoch_(String(sit.Deadline)) + EX_GRACE_SECONDS * 1000 : now <= ex_epoch_(String(sit.GrantUntil));
+}
 function ex_visibleExams_(st) {
   const lvl = key_(st.Level), sid = key_(st.StudentID);
   return ex_table_('Exams').rows.filter(function (e) {
@@ -322,7 +329,7 @@ function ex_studentList_(st) {
     let status;
     const instantOut = ex_instant_(e) && !!sit && !!sit.Started && (!!String(sit.Submitted || '').trim() || now > ex_epoch_(String(sit.Deadline)) + EX_GRACE_SECONDS * 1000);
     if (instantOut) sit = ex_ensureFinal_(e, qs, sit);
-    if (ex_state_(e) === 'Published' || instantOut) status = 'published';
+    if ((ex_state_(e) === 'Published' && !ex_publishedGrant_(e, sit)) || instantOut) status = 'published';
     else if (sit && String(sit.Submitted || '').trim() && key_(sit.AutoSubmit) === 'TRUE' && hasQs && ex_openAnytime_(st, e)) status = 'open';   // open sitting: sit again after an automatic submission
     else if (sit && String(sit.Submitted || '').trim()) status = 'submitted';
     else if (sit && sit.Started) status = now <= ex_epoch_(String(sit.Deadline)) + EX_GRACE_SECONDS * 1000 ? 'inprogress' : 'submitted';
@@ -421,7 +428,7 @@ function ex_studentExam_(st, examId) {
 function ex_nice_(day) { const m = String(day).split('-'); return Number(m[2]) + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(m[1]) - 1] + ' ' + m[0]; }
 function ex_studentStart_(st, p) {
   const e = ex_studentExam_(st, p.examId);
-  if (ex_state_(e) !== 'Live') ex_fail_('This exam is closed.');
+  if (ex_state_(e) !== 'Live' && !ex_publishedGrant_(e, ex_sitting_(ex_table_('ExamSittings'), e.ExamID, st.StudentID))) ex_fail_('This exam is closed.');
   if (ex_now_() > ex_stop_()) ex_fail_('Exams closed on ' + ex_nice_(EX_HARD_STOP.slice(0, 10)) + '.');
   if (ex_beforeExams_(e) || (ex_kind_(e) === 'Exam' && today_() < EX_EXAMS_FROM)) ex_fail_('The exams begin on ' + ex_nice_(EX_EXAMS_FROM) + '.');
   if (EX_BLOCK_OVERDUE && payStatus_(st) === 'Overdue') ex_fail_('Please pay your fees before you sit exams.');
@@ -685,10 +692,10 @@ function ex_tList_(me) {
     });
     out.push({ ExamID: String(e.ExamID).trim(), Title: String(e.Title), Subject: String(e.Subject || ''), Level: String(e.Level || ''), Start: iso_(e.Start, true), Minutes: ex_num_(e.Minutes),
       Kind: ex_kind_(e), Term: String(e.Term || ''), State: ex_state_(e), Questions: qs.length, Marks: t.all, OralMarks: t.oral, Students: studs.length, Sat: sat, ToMark: toMark, OralLeft: oralLeft,
-      Camera: ex_camera_(e), Draw: ex_draw_(e), CanEdit: ex_tCanEdit_(me, e), Ended: !isNaN(start) && now > ex_end_(e) + EX_GRACE_SECONDS * 1000, Started: !isNaN(start) && now >= start, CreatedBy: String(e.CreatedBy || '') });
+      Camera: ex_camera_(e), Draw: ex_draw_(e), Window: ex_window_(e), CanEdit: ex_tCanEdit_(me, e), Ended: !isNaN(start) && now > ex_end_(e) + EX_GRACE_SECONDS * 1000, Started: !isNaN(start) && now >= start, CreatedBy: String(e.CreatedBy || '') });
     if (ex_ownerOnly_(e)) out[out.length - 1].OwnerOnly = true;      // shown only when on, so the list is unchanged for every other exam
   });
-  out.sort(function (x, y) { return x.Start < y.Start ? 1 : -1; });
+  out.sort(function (x, y) { if (!x.Start !== !y.Start) return x.Start ? 1 : -1; return x.Start < y.Start ? 1 : -1; });   // exams with no date yet come first
   return { ok: true, teacher: { name: me.Name, admin: tchAdmin_(me) }, exams: out, levels: Object.keys(levels).sort(), now: ex_fmt_(now, false), terms: ex_gTerms_(), term: schoolTerm_(), weights: EX_WEIGHTS, examsFrom: EX_EXAMS_FROM, examsFromText: ex_nice_(EX_EXAMS_FROM), bands: [['A', '90-100'], ['B', '79-89'], ['C', '60-78'], ['D', '50-59'], ['E', '49'], ['F', '0-48']] };
 }
 
@@ -718,10 +725,10 @@ function ex_tSave_(me, p) {
   const kindRaw = String(d.Kind || '').trim().toUpperCase(), kind = kindRaw === 'CA1' ? 'CA1' : kindRaw === 'CA2' ? 'CA2' : kindRaw === 'EXAM' ? 'Exam' : '';
   if (kindRaw && !kind) ex_fail_('Choose CA 1, CA 2 or Exam.');
   const term = ex_str_(d.Term, 40) || (kind ? schoolTerm_().Key : '');
-  if (kind === 'Exam' && (!e || locked === false) && start.slice(0, 10) < EX_EXAMS_FROM) ex_fail_('The exams begin on ' + ex_nice_(EX_EXAMS_FROM) + '. Choose that day or later.');
+  if (kind === 'Exam' && start && (!e || locked === false) && start.slice(0, 10) < EX_EXAMS_FROM) ex_fail_('The exams begin on ' + ex_nice_(EX_EXAMS_FROM) + '. Choose that day or later.');
   if (!title) ex_fail_('Give the exam a title.');
   if (!level) ex_fail_('Choose the level (or levels) that sit this exam.');
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(start) || isNaN(ex_epoch_(start))) ex_fail_('Choose the start date and time.');
+  if ((start || (!!e && ex_state_(e) !== 'Draft')) && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(start) || isNaN(ex_epoch_(start)))) ex_fail_('Choose the start date and time.');   // a draft needs no date: the teacher sets it when the exam goes live
   if (minutes < 5 || minutes > 300) ex_fail_('The exam length must be between 5 and 300 minutes.');
   if (pass < 1 || pass > 100) ex_fail_('The pass mark must be between 1 and 100.');
 
@@ -752,7 +759,7 @@ function ex_tSave_(me, p) {
     if (key_(d.Start) !== key_(iso_(e.Start, true)) || minutes !== ex_num_(e.Minutes) || oralMarks !== Math.round(ex_num_(e.OralMarks))) ex_fail_('Students have already started this exam, so its time, length and oral marks are fixed now.');
   }
 
-  const win = d.Window == null || d.Window === '' ? EX_DEFAULT_WINDOW_HOURS : Math.max(0, Math.min(168, Math.round(Number(d.Window)) || 0));
+  const win = d.Window == null || d.Window === '' ? EX_DEFAULT_WINDOW_HOURS : Math.max(0, Math.min(720, Math.round(Number(d.Window)) || 0));
   let examId;
   if (e) {
     examId = String(e.ExamID).trim();
@@ -792,7 +799,16 @@ function ex_tState_(me, p) {
   if (to === 'Live') {
     if (cur === 'Published') ex_fail_('Results are already published.');
     if (!qs.length && tot.oral === 0) ex_fail_('Add questions or oral marks first.');
-    if (cur === 'Draft' && now >= ex_start_(e) && !(/*MAKELIVE_OPEN*/ EX_OPEN_LEVELS.length && now < ex_epoch_(EX_OPEN_UNTIL) && String(e.Level || '').split(/[,;|]/).some(function (l) { return EX_OPEN_LEVELS.indexOf(ex_levelKey_(l)) >= 0; }))) ex_fail_('The start time has already passed. Change the start time to a future time first.');
+    if (cur === 'Draft' && (p.openNow || p.start)) {      // the teacher sets the date when the exam goes live
+      const st = p.openNow ? ex_fmt_(now, false) : String(p.start || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(st) || isNaN(ex_epoch_(st))) ex_fail_('Choose the date and time the exam opens.');
+      if (!p.openNow && ex_epoch_(st) <= now) ex_fail_('That time has already passed. Choose a later time, or open it now.');
+      if (ex_kind_(e) === 'Exam' && st.slice(0, 10) < EX_EXAMS_FROM) ex_fail_('The exams begin on ' + ex_nice_(EX_EXAMS_FROM) + '. Choose that day or later.');
+      const wn = p.window == null || p.window === '' ? ex_window_(e) : Math.max(0, Math.min(720, Math.round(Number(p.window)) || 0));
+      put_(t, e._row, 'Start', st, true); put_(t, e._row, 'Window', wn); e.Start = st;
+    }
+    if (cur === 'Draft' && isNaN(ex_start_(e))) ex_fail_('This exam has no opening date yet. The teacher sets the date and presses Go live.');
+    if (cur === 'Draft' && !p.openNow && now >= ex_start_(e) && !(/*MAKELIVE_OPEN*/ EX_OPEN_LEVELS.length && now < ex_epoch_(EX_OPEN_UNTIL) && String(e.Level || '').split(/[,;|]/).some(function (l) { return EX_OPEN_LEVELS.indexOf(ex_levelKey_(l)) >= 0; }))) ex_fail_('The start time has already passed. Change the start time to a future time first.');
     put_(t, e._row, 'State', 'Live', true);
   } else if (to === 'Draft') {
     if (ex_table_('ExamSittings').rows.some(function (r) { return key_(r.ExamID) === key_(e.ExamID); })) ex_fail_('Students have already started this exam, so it cannot go back to draft.');
@@ -834,7 +850,7 @@ function ex_tDetail_(me, p) {
   rows.forEach(function (r) { const sit = ex_sitting_(sitsAll, e.ExamID, r.StudentID); if (sit && String(sit.OwnerRemark || '').trim()) r.OwnerRemark = String(sit.OwnerRemark).trim(); });
   rows.sort(function (a, b) { return a.Name < b.Name ? -1 : 1; });
   const out = { ok: true, exam: { ExamID: String(e.ExamID).trim(), Title: String(e.Title), Subject: String(e.Subject || ''), Level: String(e.Level || ''), Start: iso_(e.Start, true), Minutes: ex_num_(e.Minutes),
-    State: ex_state_(e), PassMark: ex_pass_(e), CanEdit: ex_tCanEdit_(me, e), Ended: ex_now_() > ex_end_(e) + EX_GRACE_SECONDS * 1000 }, totals: t, students: rows,
+    Window: ex_window_(e), State: ex_state_(e), PassMark: ex_pass_(e), CanEdit: ex_tCanEdit_(me, e), Ended: ex_now_() > ex_end_(e) + EX_GRACE_SECONDS * 1000 }, totals: t, students: rows,
     written: qs.filter(ex_isWritten_).map(function (q) { return { id: ex_qid_(q), question: String(q.Question).trim(), marks: ex_marks_(q) }; }) };
   if (ex_ownerOnly_(e)) out.exam.OwnerOnly = true;   // shown only when on, so the answer is unchanged for every other exam
   return out;
@@ -1078,7 +1094,7 @@ function ex_tUnits_(me, p) {
 function ex_tGrant_(me, p) {
   const e = ex_tExamFor_(me, p.examId);
   if (!ex_tCanEdit_(me, e)) ex_fail_('Only the teacher who made this exam can allow a resit.');
-  if (ex_state_(e) !== 'Live') ex_fail_(ex_state_(e) === 'Published' ? 'Results are already published, so a resit can no longer be allowed.' : 'Make the exam live first.');
+  if (ex_state_(e) === 'Draft') ex_fail_('Make the exam live first.');   // a published exam can still give a resit to a student who missed it
   const qs = ex_questions_(e.ExamID);
   if (!qs.length) ex_fail_('This exam has no written paper, so there is nothing to resit.');
   const s = ex_tStudents_(me, e).filter(function (r) { return key_(r.StudentID) === key_(p.studentId); })[0];
@@ -1087,6 +1103,7 @@ function ex_tGrant_(me, p) {
   if (minutes < 5 || minutes > 300) ex_fail_('The time allowed must be between 5 and 300 minutes.');
   if (hours < 1 || hours > 168) ex_fail_('The student can be given between 1 and 168 hours to begin.');
   const sittings = ex_table_('ExamSittings'), sit = ex_sitting_(sittings, e.ExamID, s.StudentID), now = ex_now_(), by = String(me.TeacherID).trim();
+  if (ex_state_(e) === 'Published' && sit && sit.Started) ex_fail_('This student has already sat the exam and the results are published, so a resit cannot be allowed.');
   const until = ex_fmt_(now + hours * 3600000, true);
   if (sit && sit.Started) {
     if (!String(sit.Submitted || '').trim() && now <= ex_epoch_(String(sit.Deadline)) + EX_GRACE_SECONDS * 1000) ex_fail_('This student is still writing the exam.');

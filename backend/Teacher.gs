@@ -28,7 +28,7 @@ function setupTeachers() {
   const ss = ss_();
   Object.keys(TCH_TABS).forEach(function (name) { tchEnsure_(ss, name, TCH_TABS[name]); });
   const as = ss.getSheetByName('Assignments');
-  if (as) tchEnsure_(ss, 'Assignments', ['CreatedBy']);   // records which teacher posted each assignment
+  if (as) tchEnsure_(ss, 'Assignments', ['CreatedBy', 'Draft']);   // CreatedBy: which teacher posted it. Draft: TRUE while the teacher has saved it but not gone live
   dropdown_(ss, 'Teachers', 'Role', ['Teacher', 'Admin'], true);
   dropdown_(ss, 'Teachers', 'Active', ['TRUE', 'FALSE'], true);
   dropdown_(ss, 'Attendance', 'Status', TCH_ATTENDANCE, true);
@@ -153,11 +153,12 @@ function tchPayload_(me) {
     });
     assignments.push({
       AssignmentID: String(a.AssignmentID), Title: a.Title, Subject: a.Subject, Instructions: a.Instructions, Level: a.Level || 'All', Audience: a.Audience || 'All',
-      Assigned: iso_(a.Assigned), Due: due, Link: a.Link, MaxScore: a.MaxScore, Active: key_(a.Active) !== 'FALSE', CreatedBy: a.CreatedBy || '', Rows: rows,
+      Assigned: iso_(a.Assigned), Due: due, Link: a.Link, MaxScore: a.MaxScore, Active: key_(a.Active) !== 'FALSE', Draft: key_(a.Draft) === 'TRUE', CreatedBy: a.CreatedBy || '', Rows: rows,
       Counts: { assigned: rows.length, submitted: rows.filter(function (r) { return r.Submission; }).length, marked: rows.filter(function (r) { return r.Status === 'Marked'; }).length }
     });
   });
   assignments.sort(function (a, b) {
+    if (a.Draft !== b.Draft) return a.Draft ? -1 : 1;   // drafts first
     if (a.Active !== b.Active) return a.Active ? -1 : 1;
     return (a.Due || '9999') < (b.Due || '9999') ? -1 : 1;
   });
@@ -267,13 +268,25 @@ function tchClass_(me, p) {
   sel.rows.forEach(function (s) { put_(sel.t, s._row, 'NextClass', nc, true); put_(sel.t, s._row, 'ClassLink', link, true); });
 }
 
+/* Save an assignment. draft = TRUE keeps it hidden from students (Active FALSE) with no dates needed; Go live (tchAssignmentPublish_) sets the due date and shows it.
+   With assignmentId and a draft, the draft is edited in place (its audience stays as it was). */
 function tchAssignment_(me, p) {
   const title = tchClean_(p.title, 120), subject = tchClean_(p.subject, 40), ins = tchClean_(p.instructions, 1500), due = tchClean_(p.due, 10), link = tchClean_(p.link, 500);
-  const maxRaw = tchClean_(p.maxScore, 6), max = maxRaw === '' ? '' : tchNum_(maxRaw);
+  const maxRaw = tchClean_(p.maxScore, 6), max = maxRaw === '' ? '' : tchNum_(maxRaw), draft = !!p.draft, aid = tchClean_(p.assignmentId, 40);
   if (!title) tchFail_('Enter a title.');
   if (due && !tchDay_(due)) tchFail_('Enter a valid due date.');
+  if (due && due < today_()) tchFail_('The due date cannot be in the past.');
   if (link && !/^https?:\/\//i.test(link)) tchFail_('The link must start with http:// or https://');
   if (max !== '' && !(max > 0 && max <= 1000)) tchFail_('Maximum score must be between 1 and 1000.');
+  if (aid) {   // edit a draft
+    const et = table_('Assignments'), ea = et.rows.filter(function (r) { return String(r.AssignmentID) === aid; })[0];
+    if (!ea) tchFail_('Assignment not found.');
+    if (!tchAdmin_(me) && key_(ea.CreatedBy) !== key_(me.TeacherID)) tchFail_('You can only change assignments you posted.');
+    if (key_(ea.Draft) !== 'TRUE') tchFail_('Only a draft can be edited. Archive this one and post a new one.');
+    put_(et, ea._row, 'Title', title, true); put_(et, ea._row, 'Subject', subject, true); put_(et, ea._row, 'Instructions', ins, true);
+    put_(et, ea._row, 'Due', due, true); put_(et, ea._row, 'Link', link, true); put_(et, ea._row, 'MaxScore', max);
+    return;
+  }
   let level = 'All', audience = 'All';
   const scope = String(p.scope || 'mine');
   if (scope === 'mine') {
@@ -286,10 +299,32 @@ function tchAssignment_(me, p) {
     if (!tchAdmin_(me)) tchFail_('Only an admin can post to a whole level.');
     if (scope === 'level') { level = tchClean_(p.level, 60); if (!level) tchFail_('Choose a level.'); }
   } else tchFail_('Unknown audience.');
+  tchEnsure_(ss_(), 'Assignments', ['CreatedBy', 'Draft']);   // the Draft column is added the first time it is needed
   append_(table_('Assignments'), {
     AssignmentID: 'A-' + tchRand_(6), Title: title, Instructions: ins, Subject: subject, Level: level, Audience: audience,
-    Assigned: today_(), Due: due, Link: link, MaxScore: max, Active: 'TRUE', CreatedBy: me.TeacherID
+    Assigned: draft ? '' : today_(), Due: due, Link: link, MaxScore: max, Active: draft ? 'FALSE' : 'TRUE', Draft: draft ? 'TRUE' : '', CreatedBy: me.TeacherID
   }, ['Title', 'Instructions', 'Subject', 'Link', 'Assigned', 'Due', 'Audience']);
+}
+
+/* Go live: the teacher sets the due date (optional) and the assignment becomes visible to students. */
+function tchAssignmentPublish_(me, p) {
+  const t = table_('Assignments'), aid = tchClean_(p.assignmentId, 40), due = tchClean_(p.due, 10);
+  const a = t.rows.filter(function (r) { return String(r.AssignmentID) === aid; })[0];
+  if (!a) tchFail_('Assignment not found.');
+  if (!tchAdmin_(me) && key_(a.CreatedBy) !== key_(me.TeacherID)) tchFail_('You can only change assignments you posted.');
+  if (key_(a.Draft) !== 'TRUE') tchFail_('This assignment is already live.');
+  if (due && !tchDay_(due)) tchFail_('Enter a valid due date.');
+  if (due && due < today_()) tchFail_('The due date cannot be in the past.');
+  put_(t, a._row, 'Due', due, true); put_(t, a._row, 'Assigned', today_(), true); put_(t, a._row, 'Active', 'TRUE'); put_(t, a._row, 'Draft', '', true);
+}
+
+function tchAssignmentDelete_(me, p) {
+  const t = table_('Assignments'), aid = tchClean_(p.assignmentId, 40);
+  const a = t.rows.filter(function (r) { return String(r.AssignmentID) === aid; })[0];
+  if (!a) tchFail_('Assignment not found.');
+  if (!tchAdmin_(me) && key_(a.CreatedBy) !== key_(me.TeacherID)) tchFail_('You can only change assignments you posted.');
+  if (key_(a.Draft) !== 'TRUE') tchFail_('Only a draft can be deleted. Archive a live assignment instead.');
+  t.sh.deleteRow(a._row);
 }
 
 function tchAssignmentActive_(me, p) {
@@ -297,6 +332,7 @@ function tchAssignmentActive_(me, p) {
   const a = t.rows.filter(function (r) { return String(r.AssignmentID) === aid; })[0];
   if (!a) tchFail_('Assignment not found.');
   if (!tchAdmin_(me) && key_(a.CreatedBy) !== key_(me.TeacherID)) tchFail_('You can only change assignments you posted.');
+  if (key_(a.Draft) === 'TRUE') tchFail_('This is still a draft. Use Go live to show it to students.');
   put_(t, a._row, 'Active', p.active ? 'TRUE' : 'FALSE');
 }
 
@@ -344,6 +380,8 @@ function teacherFromRequest(p) {
           case 'teacher_class': tchClass_(me, p); break;
           case 'teacher_assignment': tchAssignment_(me, p); break;
           case 'teacher_assignment_active': tchAssignmentActive_(me, p); break;
+          case 'teacher_assignment_publish': tchAssignmentPublish_(me, p); break;
+          case 'teacher_assignment_delete': tchAssignmentDelete_(me, p); break;
           case 'teacher_mark': tchMark_(me, p); break;
           case 'teacher_password': tchPassword_(me, p); break;
           case 'teacher_rec_mark': rec_mark_(me, p); break;           // Recordings.gs

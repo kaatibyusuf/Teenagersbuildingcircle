@@ -21,7 +21,7 @@ window.PORTAL_SHELL = {
     { label: 'Dashboard', icon: 'home', tab: 'today' },
     { label: 'Recitations', icon: 'mic', tab: 'recitations' },
     { label: 'Students', icon: 'users', tab: 'students' },
-    { label: 'Assignments', icon: 'pen', tab: 'assignments' },
+    { label: 'Set work', icon: 'pen', tab: 'assignments' },
     { label: 'Results', icon: 'chart', tab: 'results' },
     { label: 'Exams', icon: 'clip', href: 'exam-teacher' },
     { label: 'Class groups', icon: 'layers', groups: true },
@@ -103,9 +103,9 @@ const fdate = (iso, t) => { const d = new Date(iso); return isNaN(d) ? esc(iso) 
 const ATT = ['Present', 'Late', 'Absent', 'Excused'];
 const HST = ['Memorised', 'Revising', 'In progress', 'Not started'];
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const TABS = [['today', 'Today'], ['recitations', 'Recitations'], ['students', 'Students'], ['assignments', 'Assignments'], ['results', 'Results'], ['account', 'Account']];
+const TABS = [['today', 'Today'], ['recitations', 'Recitations'], ['students', 'Students'], ['assignments', 'Set work'], ['results', 'Results'], ['account', 'Account']];
 let D = null;
-const S = { tab: 'today', date: '', marks: {}, sel: {}, openStu: {}, openAsg: {}, q: '', audio: {}, recShow: 'waiting' };
+const S = { tab: 'today', date: '', marks: {}, sel: {}, openStu: {}, openAsg: {}, q: '', audio: {}, recShow: 'waiting', work: 'assignment', editAsg: '' };
 
 /* ---------- talking to the school server ---------- */
 const creds = () => { try { return JSON.parse(sessionStorage.getItem('ht') || 'null') || {}; } catch (e) { return {}; } };
@@ -226,23 +226,41 @@ function vAssignment(a) {
   const mark = (r) => `<div class="mrow"><div class="mh"><b>${esc(r.Name)}</b><span class="pill ${stCls[r.Status] || 'p-sky'}">${esc(r.Status)}</span></div>
     ${r.Submission ? `<div class="mine"><div class="k">Submitted ${fdate(r.Submission.Submitted, true)}${r.Submission.Late ? ' (late)' : ''}</div>${r.Submission.Note ? `<p>${esc(r.Submission.Note)}</p>` : ''}${safeUrl(r.Submission.Link) ? `<p><a class="lnk" href="${esc(r.Submission.Link)}" target="_blank" rel="noopener">Open their link</a></p>` : ''}${r.Submission.Rec ? `<div class="asg-rec"><span class="k">Voice answer \u00B7 ${mmss(r.Submission.Rec.Seconds || 0)}</span><div class="rq-play">${S.audio[r.Submission.Rec.RecID] ? `<audio controls preload="auto" src="${S.audio[r.Submission.Rec.RecID]}"></audio>` : `<button type="button" class="btn btn-ink btn-sm" data-act="recPlay" data-id="${esc(r.Submission.Rec.RecID)}">Listen</button>`}</div></div>` : ''}</div>
       <form class="inline" data-form="mark" data-a="${esc(a.AssignmentID)}" data-s="${esc(r.StudentID)}"><input class="in" name="score" type="number" step="any" min="0"${a.MaxScore ? ` max="${esc(a.MaxScore)}"` : ''} value="${esc(r.Submission.Score)}" placeholder="Score${a.MaxScore ? ' out of ' + esc(a.MaxScore) : ''}" style="max-width:150px"><input class="in" name="feedback" maxlength="1000" value="${esc(r.Submission.Feedback || '')}" placeholder="Feedback for the student"><button class="btn btn-ink btn-sm" type="submit">Save mark</button>${r.Status === 'Marked' ? `<button class="btn btn-line btn-sm" type="button" data-act="unmark" data-a="${esc(a.AssignmentID)}" data-s="${esc(r.StudentID)}">Take mark off</button>` : ''}</form>` : '<p class="sub">Not submitted yet.</p>'}</div>`;
-  return `<details class="box asg" data-id="${esc(a.AssignmentID)}"${S.openAsg[a.AssignmentID] ? ' open' : ''}><summary><div><b>${esc(a.Title)}</b><small>${esc(a.Subject || 'Assignment')}${a.Due ? ' · Due ' + fdate(a.Due) : ''} · ${a.Counts.submitted} of ${a.Counts.assigned} submitted · ${a.Counts.marked} marked</small></div><div class="sum-r">${a.Active ? '' : '<span class="pill p-wash">Archived</span>'}</div></summary>
-  <div class="body">${a.Instructions ? `<p>${esc(a.Instructions)}</p>` : ''}${safeUrl(a.Link) ? `<p><a class="lnk" href="${esc(a.Link)}" target="_blank" rel="noopener">Open the resource</a></p>` : ''}
-    <div class="inline"><button class="btn btn-line btn-sm" type="button" data-act="archive" data-a="${esc(a.AssignmentID)}" data-v="${a.Active ? '0' : '1'}">${a.Active ? 'Archive (hide from students)' : 'Restore'}</button></div>
-    ${a.Rows.map(mark).join('') || '<p class="empty">No students yet.</p>'}</div></details>`;
+  const sum = a.Draft
+    ? `<div><b>${esc(a.Title)}</b><small>${esc(a.Subject || 'Assignment')} · not live yet, students cannot see it${a.Due ? ' · Due ' + fdate(a.Due) : ''}</small></div><div class="sum-r"><span class="pill p-wash">Draft</span></div>`
+    : `<div><b>${esc(a.Title)}</b><small>${esc(a.Subject || 'Assignment')}${a.Due ? ' · Due ' + fdate(a.Due) : ''} · ${a.Counts.submitted} of ${a.Counts.assigned} submitted · ${a.Counts.marked} marked</small></div><div class="sum-r">${a.Active ? '' : '<span class="pill p-wash">Archived</span>'}</div>`;
+  const info = `${a.Instructions ? `<p>${esc(a.Instructions)}</p>` : ''}${safeUrl(a.Link) ? `<p><a class="lnk" href="${esc(a.Link)}" target="_blank" rel="noopener">Open the resource</a></p>` : ''}`;
+  const tail = a.Draft
+    ? `<div class="bar2"><div><label class="fl" for="dl-${esc(a.AssignmentID)}">Due date (optional)</label><input class="in" type="date" id="dl-${esc(a.AssignmentID)}" value="${esc(a.Due || '')}" min="${esc(D.today)}"></div><button class="btn btn-ink btn-sm" type="button" data-act="asgLive" data-a="${esc(a.AssignmentID)}">Go live</button></div>
+      <div class="inline"><button class="btn btn-line btn-sm" type="button" data-act="asgEdit" data-a="${esc(a.AssignmentID)}">Edit</button><button class="btn btn-line btn-sm" type="button" data-act="asgDel" data-a="${esc(a.AssignmentID)}">Delete draft</button></div>`
+    : `<div class="inline"><button class="btn btn-line btn-sm" type="button" data-act="archive" data-a="${esc(a.AssignmentID)}" data-v="${a.Active ? '0' : '1'}">${a.Active ? 'Archive (hide from students)' : 'Restore'}</button></div>
+    ${a.Rows.map(mark).join('') || '<p class="empty">No students yet.</p>'}`;
+  return `<details class="box asg" data-id="${esc(a.AssignmentID)}"${S.openAsg[a.AssignmentID] ? ' open' : ''}><summary>${sum}</summary><div class="body">${info}${tail}</div></details>`;
 }
+const WORK = [['assignment', 'Assignment'], ['CA1', 'Test (CA 1)'], ['CA2', 'Test (CA 2)'], ['Exam', 'Exam']];
 function vAssignments() {
-  const admin = D.teacher.Role === 'Admin';
-  return `<div class="grid"><article class="c w12"><h2>Post an assignment</h2>
+  const admin = D.teacher.Role === 'Admin', edit = S.editAsg ? D.assignments.find((a) => a.AssignmentID === S.editAsg && a.Draft) : null;
+  if (!edit) S.editAsg = '';
+  const kind = edit ? 'assignment' : S.work, drafts = D.assignments.filter((a) => a.Draft), live = D.assignments.filter((a) => !a.Draft);
+  const picker = `<article class="c w12"><h2>What do you want to set?</h2><p class="sub">Write your questions whenever you like, with no dates. Students see nothing until you press Go live, and you choose the due date then.</p>
+    <div style="max-width:340px"><label class="fl" for="workType">Type</label><select class="in" id="workType"${edit ? ' disabled' : ''}>${WORK.map(([v, l]) => `<option value="${v}"${kind === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div></article>`;
+  const listCard = `${drafts.length ? `<article class="c w12"><h2>Drafts <span class="sub">${drafts.length} not live yet</span></h2><p class="sub">Students cannot see these. Set a due date and press Go live when it is time.</p>${drafts.map(vAssignment).join('')}</article>` : ''}
+    <article class="c w12"><h2>Live and past assignments</h2><p class="sub">Open one to see who has submitted and to mark it.</p>${live.map(vAssignment).join('') || '<p class="empty">You have not posted any assignments yet.</p>'}</article>`;
+  if (kind !== 'assignment') {
+    const nm = kind === 'Exam' ? 'an exam' : 'a test (' + (kind === 'CA1' ? 'CA 1' : 'CA 2') + ')';
+    return `<div class="grid">${picker}<article class="c w12"><h2>Set ${nm}</h2><p class="sub">Tests and exams are written in the exam editor: multiple-choice and written questions, a timer and a camera check. Save your questions as a draft with no date. When it is time, press Go live there and choose when it opens and for how long.</p>
+      <p><a class="btn btn-ink" href="exam-teacher#new=${kind}">Open the exam editor</a> <a class="btn btn-line" href="exam-teacher">My drafts and exams</a></p></article>${listCard}</div>`;
+  }
+  const v = edit || {};
+  return `<div class="grid">${picker}<article class="c w12"><h2>${edit ? 'Edit draft' : 'Write an assignment'}</h2>
   <form class="frm" data-form="assignment">
-    <div class="row2"><div><label class="fl">Title</label><input class="in" name="title" maxlength="120" required></div><div><label class="fl">Subject</label><input class="in" name="subject" maxlength="40" placeholder="e.g. Tajweed"></div></div>
-    <div><label class="fl">Instructions</label><textarea class="in" name="instructions" rows="3" maxlength="1500"></textarea></div>
-    <div class="row3"><div><label class="fl">Due date</label><input class="in" type="date" name="due"></div><div><label class="fl">Maximum score</label><input class="in" type="number" name="maxScore" min="1" max="1000" placeholder="e.g. 20"></div><div><label class="fl">Link (optional)</label><input class="in" type="url" name="link" placeholder="https://..."></div></div>
-    <div><label class="fl">Give it to</label><select class="in" name="scope" id="scope"><option value="mine">All my students</option><option value="students">Choose students</option>${admin ? '<option value="level">A whole level</option><option value="all">Every student</option>' : ''}</select></div>
+    <div class="row2"><div><label class="fl">Title</label><input class="in" name="title" maxlength="120" value="${esc(v.Title || '')}" required></div><div><label class="fl">Subject</label><input class="in" name="subject" maxlength="40" value="${esc(v.Subject || '')}" placeholder="e.g. Tajweed"></div></div>
+    <div><label class="fl">Questions or instructions</label><textarea class="in" name="instructions" rows="5" maxlength="1500">${esc(v.Instructions || '')}</textarea></div>
+    <div class="row3"><div><label class="fl">Due date (optional, you can set it when you go live)</label><input class="in" type="date" name="due" value="${esc(v.Due || '')}" min="${esc(D.today)}"></div><div><label class="fl">Maximum score</label><input class="in" type="number" name="maxScore" min="1" max="1000" value="${esc(v.MaxScore || '')}" placeholder="e.g. 20"></div><div><label class="fl">Link (optional)</label><input class="in" type="url" name="link" value="${esc(v.Link || '')}" placeholder="https://..."></div></div>
+    ${edit ? '<p class="sub">Who it goes to stays as you first chose.</p>' : `<div><label class="fl">Give it to</label><select class="in" name="scope" id="scope"><option value="mine">All my students</option><option value="students">Choose students</option>${admin ? '<option value="level">A whole level</option><option value="all">Every student</option>' : ''}</select></div>
     <div id="scopeStu" hidden>${pick('asgstu', D.students)}</div>
-    ${admin ? `<div id="scopeLvl" hidden><label class="fl">Level</label><select class="in" name="level">${opts(D.levels)}</select></div>` : ''}
-    <button class="btn btn-ink" type="submit">Post assignment</button></form></article>
-  <article class="c w12"><h2>Assignments</h2><p class="sub">Open one to see who has submitted and to mark it.</p>${D.assignments.map(vAssignment).join('') || '<p class="empty">You have not posted any assignments yet.</p>'}</article></div>`;
+    ${admin ? `<div id="scopeLvl" hidden><label class="fl">Level</label><select class="in" name="level">${opts(D.levels)}</select></div>` : ''}`}
+    <div class="inline"><button class="btn btn-ink" type="submit" data-draft="1">${edit ? 'Save draft' : 'Save as draft'}</button>${edit ? '<button class="btn btn-line" type="button" data-act="asgCancel">Cancel</button>' : '<button class="btn btn-line" type="submit">Post now</button>'}</div></form></article>${listCard}</div>`;
 }
 
 function vResults() {
@@ -329,6 +347,10 @@ app.addEventListener('click', async (e) => {
   else if (a === 'goStu') { S.tab = 'students'; S.openStu[b.dataset.id] = true; render(); const el = [...document.querySelectorAll('.stu')].find((x) => x.dataset.id === b.dataset.id); if (el) el.scrollIntoView({ block: 'center' }); }
   else if (a === 'goMark') { S.tab = 'assignments'; S.openAsg[b.dataset.a] = true; render(); const el = [...document.querySelectorAll('.asg')].find((x) => x.dataset.id === b.dataset.a); if (el) el.scrollIntoView(); }
   else if (a === 'hrm') { if (confirm('Remove ' + b.dataset.surah + '?')) act('teacher_hifdh', { studentId: b.dataset.id, surah: b.dataset.surah, remove: true }, 'Surah removed.'); }
+  else if (a === 'asgLive') { const due = ($('dl-' + b.dataset.a) || {}).value || ''; if (!confirm('Go live now? Students will see this assignment straight away.' + (due ? '' : ' It has no due date.'))) return; act('teacher_assignment_publish', { assignmentId: b.dataset.a, due }, 'It is live. Students can see it now.', b); }
+  else if (a === 'asgEdit') { S.editAsg = b.dataset.a; S.work = 'assignment'; render(); window.scrollTo(0, 0); }
+  else if (a === 'asgCancel') { S.editAsg = ''; render(); }
+  else if (a === 'asgDel') { if (confirm('Delete this draft?')) act('teacher_assignment_delete', { assignmentId: b.dataset.a }, 'Draft deleted.', b); }
   else if (a === 'archive') act('teacher_assignment_active', { assignmentId: b.dataset.a, active: b.dataset.v === '1' }, b.dataset.v === '1' ? 'Assignment restored.' : 'Assignment archived.', b);
   else if (a === 'goRec') { S.tab = 'recitations'; S.recShow = 'waiting'; render(); window.scrollTo(0, 0); const el = [...document.querySelectorAll('.rq')].find((x) => x.dataset.id === b.dataset.id); if (el) el.scrollIntoView({ block: 'start' }); }
   else if (a === 'recShow') { S.recShow = b.dataset.v; render(); }
@@ -340,6 +362,7 @@ app.addEventListener('change', (e) => {
   const t = e.target;
   if (t.id === 'attDate') { S.date = t.value; S.marks = {}; render(); }
   else if (t.dataset.act === 'hst') act('teacher_hifdh', { studentId: t.dataset.id, surah: t.dataset.surah, status: t.value }, 'Saved.');
+  else if (t.id === 'workType') { S.work = t.value; render(); }
   else if (t.id === 'scope') { $('scopeStu').hidden = t.value !== 'students'; if ($('scopeLvl')) $('scopeLvl').hidden = t.value !== 'level'; }
   else if (t.classList.contains('cls')) { S.sel[t.value] = t.checked; }
 });
@@ -371,9 +394,10 @@ app.addEventListener('submit', (e) => {
     act('teacher_results', { subject: v('subject'), type: v('type'), date: v('date'), outOf: v('outOf'), scores }, 'Results saved.', btn);
   }
   else if (k === 'assignment') {
-    const scope = v('scope');
-    if (scope === 'students' && !checked('asgstu').length) return toast('Choose at least one student.', true);
-    act('teacher_assignment', { title: v('title'), subject: v('subject'), instructions: v('instructions'), due: v('due'), maxScore: v('maxScore'), link: v('link'), scope, studentIds: checked('asgstu'), level: v('level') }, 'Assignment posted.', btn);
+    const editing = S.editAsg, draft = editing ? true : !!(e.submitter && e.submitter.dataset.draft === '1'), scope = editing ? 'keep' : v('scope');
+    if (!editing && scope === 'students' && !checked('asgstu').length) return toast('Choose at least one student.', true);
+    act('teacher_assignment', { assignmentId: editing, draft, title: v('title'), subject: v('subject'), instructions: v('instructions'), due: v('due'), maxScore: v('maxScore'), link: v('link'), scope, studentIds: checked('asgstu'), level: v('level') }, editing ? 'Draft saved.' : draft ? 'Saved as a draft. Students cannot see it yet.' : 'Assignment posted.', e.submitter || btn)
+      .then((ok) => { if (ok && editing) { S.editAsg = ''; render(); } });
   }
   else if (k === 'recmark') {
     const res = f.querySelector('input[type=radio]:checked');
@@ -464,8 +488,13 @@ async function demoApi(c, action, p) {
     p.studentIds.forEach((id) => Object.assign(stu(id), { NextClass: p.nextClass, ClassLink: p.link }));
   } else if (action === 'teacher_assignment') {
     if (!p.title) return bad('Enter a title.');
+    if (p.assignmentId) { const ea = DEMO.assignments.find((x) => x.AssignmentID === p.assignmentId); if (ea) Object.assign(ea, { Title: p.title, Subject: p.subject, Instructions: p.instructions, Due: p.due, Link: p.link, MaxScore: p.maxScore }); return JSON.parse(JSON.stringify(DEMO)); }
     const ids = p.scope === 'students' ? p.studentIds : DEMO.students.map((s) => s.StudentID);
-    DEMO.assignments.unshift({ AssignmentID: 'A-' + Math.random().toString(36).slice(2, 8).toUpperCase(), Title: p.title, Subject: p.subject, Instructions: p.instructions, Level: 'All', Audience: ids.join(', '), Assigned: DEMO.today, Due: p.due, Link: p.link, MaxScore: p.maxScore, Active: true, CreatedBy: 'DEMO', Counts: { assigned: ids.length, submitted: 0, marked: 0 }, Rows: ids.map((id) => ({ StudentID: id, Name: stu(id).Name, Status: 'To do', Submission: null })) });
+    DEMO.assignments.unshift({ AssignmentID: 'A-' + Math.random().toString(36).slice(2, 8).toUpperCase(), Title: p.title, Subject: p.subject, Instructions: p.instructions, Level: 'All', Audience: ids.join(', '), Assigned: p.draft ? '' : DEMO.today, Due: p.due, Link: p.link, MaxScore: p.maxScore, Active: !p.draft, Draft: !!p.draft, CreatedBy: 'DEMO', Counts: { assigned: ids.length, submitted: 0, marked: 0 }, Rows: ids.map((id) => ({ StudentID: id, Name: stu(id).Name, Status: 'To do', Submission: null })) });
+  } else if (action === 'teacher_assignment_publish') {
+    const a = DEMO.assignments.find((x) => x.AssignmentID === p.assignmentId); if (a) { a.Draft = false; a.Active = true; a.Due = p.due; a.Assigned = DEMO.today; }
+  } else if (action === 'teacher_assignment_delete') {
+    DEMO.assignments = DEMO.assignments.filter((x) => x.AssignmentID !== p.assignmentId);
   } else if (action === 'teacher_assignment_active') {
     DEMO.assignments.find((a) => a.AssignmentID === p.assignmentId).Active = !!p.active;
   } else if (action === 'teacher_mark') {
