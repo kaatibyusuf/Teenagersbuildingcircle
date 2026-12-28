@@ -92,6 +92,13 @@ async function applyFee(db, eventId, now) {
     if (ev[0].applied_at) return { ok: true, duplicate: true, result: 'Already recorded' };
     const p = typeof ev[0].record === 'string' ? JSON.parse(ev[0].record) : ev[0].record;
     const rec = { studentId: key(p.studentId), periods: Math.max(1, Math.round(Number(p.periods) || 1)), amount: Number(p.amount) || 0, currency: str(p.currency).toUpperCase(), status: str(p.status).toUpperCase(), ref: str(p.ref), checkoutId: str(p.checkoutId), eventId };
+    if (str(p.chargeId)) {      // the same Bachs charge can arrive twice under different event ids (an import from the Bachs export, then a resend): count it once
+      const dup = await d.query("select event_id from card_events where event_id <> $1 and record->>'chargeId' = $2 and applied_at is not null limit 1", [eventId, str(p.chargeId)]);
+      if (dup.length) {
+        await d.query("update card_events set applied_at = now(), apply_result = $2, forwarded_at = coalesce(forwarded_at, now()), forward_result = case when forwarded_at is null then $2 else forward_result end where event_id = $1", [eventId, 'Same charge already recorded as ' + dup[0].event_id]);
+        return { ok: true, duplicate: true, result: 'Same charge already recorded' };
+      }
+    }
     const finish = async (ok, result) => {
       if (ok) await d.query('update card_events set applied_at = to_timestamp($2::double precision / 1000), apply_result = $3 where event_id = $1', [eventId, now, result]);
       else await d.query('update card_events set apply_result = $2 where event_id = $1', [eventId, result]);

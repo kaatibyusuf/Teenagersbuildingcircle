@@ -148,10 +148,8 @@ export async function handleWebhook(request, deps) {
   // 2. Try the sheet. A failure here is not Bachs' problem: the payment is safe in card_events.
   if (!appsSecret) return new Response('OK (stored; APPS_SCRIPT_SECRET not set, not forwarded)', { status: 200 });
   try {
-    if (!fresh) {
-      const done = await db.query('select forwarded_at from card_events where event_id = $1', [eventId]);
-      if (done[0] && done[0].forwarded_at) return new Response('OK (duplicate)', { status: 200 });
-    }
+    const done = await db.query('select forwarded_at from card_events where event_id = $1', [eventId]);      // also true when the same charge was already recorded under another event id
+    if (done[0] && done[0].forwarded_at) return new Response('OK (duplicate)', { status: 200 });
     const res = await forwardToSheet(record, { appsUrl: deps.appsUrl !== undefined ? deps.appsUrl : process.env.APPS_SCRIPT_URL, appsSecret, fetch: deps.fetch, timeoutMs: deps.timeoutMs });
     await markForwarded(db, eventId, res);
     if (!res.ok) console.error('Stored, but not recorded in the sheet yet:', res.result);

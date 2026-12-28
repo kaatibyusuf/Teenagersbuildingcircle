@@ -145,3 +145,38 @@ dbTest('lookups are rate limited', async () => {
   assert.match((await fees.lookup(db, 'HM-0001', NOW)).error, /Too many lookups/);
   assert.ok((await fees.lookup(db, 'HM-0001', NOW + 3601000)).ok, 'the limit resets after an hour');
 });
+
+/* ---------- import from the Bachs export, and the later resend of the same charge ---------- */
+const backfill = require('../scripts/backfill-payments');
+const CSV = [
+  'Customer name,Customer email,Amount,Currency,Status,Reason,Payment method,Date,Reference,Payment ID',
+  'A,p@example.com,15000.00,NGN,Succeeded,,Card 1234,2026-12-27T14:51:54.635783Z,FEE-HM-0001-my5yvflg,ch_aaa',
+  'A,p@example.com,15000.00,NGN,Failed,"The payment wasn\'t approved, try again",Card,2026-12-27T14:40:00.000000Z,FEE-HM-0001-my5yv000,ch_bad',
+  'B,b@example.com,15000.00,NGN,Succeeded,,Bank transfer,2026-12-10T10:00:00.000000Z,FEE-HM-0002-old,ch_old',
+  'C,c@example.com,20.00,USD,Succeeded,,Card,2026-12-28T08:00:00.000000Z,FEE-HM-0001-usd,ch_usd',
+  'D,d@example.com,2000.00,NGN,Succeeded,,Bank transfer,2026-12-24T15:48:35.672248Z,GDE-MY1QKRUS-gyd3k,ch_gde',
+  'E,e@example.com,20000.00,NGN,Succeeded,,Ngn Opay,2026-12-21T13:23:24.720840Z,FEE-AC-0001-xx,ch_ac',
+].join('\r\n');
+test('the export: only successful NGN fee payments after the last sync, oldest first', () => {
+  const p = backfill.plan(backfill.parseCsv(CSV));
+  assert.deepStrictEqual(p.map((x) => x.chargeId), ['ch_ac', 'ch_aaa']);
+  assert.deepStrictEqual([p[0].inSheet, p[1].inSheet], [true, false]);
+});
+dbTest('importing the export puts payments on records, marks earlier ones as already in the sheet, and a later resend of the same charge is not counted twice', async () => {
+  const { pg, db } = await setup();
+  const dry = await backfill.run(db, backfill.parseCsv(CSV), false);
+  assert.strictEqual(dry.length, 2); assert.strictEqual((await mirror(pg, 'Payments', 'HM-0001')).length, 0, 'dry run writes nothing');
+  const out = await backfill.run(db, backfill.parseCsv(CSV), true);
+  assert.ok(out.every((x) => x.found && /^Recorded/.test(x.result)), JSON.stringify(out));
+  const [st] = await mirror(pg, 'Students', 'HM-0001');
+  assert.strictEqual(st.NextDue, '2027-01-20', 'old due date 20 Dec, one month on');
+  const pays = await mirror(pg, 'Payments', 'HM-0001'); assert.strictEqual(pays.length, 1); assert.strictEqual(pays[0].Date, '2026-12-27', 'dated the day it was paid');
+  const ev = (await pg.query("select event_id, forwarded_at is not null as fwd from card_events order by event_id")).rows;
+  assert.deepStrictEqual(ev.map((e) => [e.event_id, e.fwd]), [['bachs-export:ch_aaa', false], ['bachs-export:ch_ac', true]]);
+  // Bachs now resends the failed delivery, under its own event id but the same charge
+  const raw = event({}, { data: { status: 'SUCCEEDED', amount: '15000', currency: 'NGN', checkout_id: 'chk_x', charge_id: 'ch_aaa', reference: 'FEE-HM-0001-my5yvflg', metadata: { ref: 'FEE-HM-0001', kind: 'fee', studentId: 'HM-0001', periods: '1' } } });
+  let sent = 0; const r = await send(core, db, raw, { appsSecret: 's', appsUrl: 'https://x', fetch: async () => { sent++; return { status: 200, json: async () => ({ ok: true }) }; } });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual((await mirror(pg, 'Payments', 'HM-0001')).length, 1, 'not applied twice');
+  assert.strictEqual((await mirror(pg, 'Students', 'HM-0001'))[0].NextDue, st.NextDue);
+});
