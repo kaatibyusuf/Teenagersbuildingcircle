@@ -1,11 +1,11 @@
 // Starts a Bachs card payment for a current student's fee (the Pay fees page, pay).
-// The page sends only the Student ID and how many periods to pay. The amount comes from
-// the Google Sheet through Apps Script (action "feeQuote", protected by APPS_SCRIPT_SECRET),
-// so it can't be changed in the browser. When Bachs confirms the payment, api/bachs-webhook
-// passes it to Apps Script, which moves the student's next due date forward automatically.
+// The page sends only the Student ID and how many periods to pay. The amount comes from the school's records on the
+// server, so it can't be changed in the browser: first from Supabase (works while Google is down), and only if the
+// student is not found there, from the Google Sheet through Apps Script (action "feeQuote", protected by APPS_SCRIPT_SECRET).
+// When Bachs confirms the payment, api/bachs-webhook stores it, puts it on the student's account in Supabase and passes it to Apps Script.
 //
-// Uses the same Vercel environment variables as enrolment card payments:
-//   BACHS_SECRET_KEY, APPS_SCRIPT_SECRET, and optionally APPS_SCRIPT_URL and SITE_URL
+// Vercel environment variables: BACHS_SECRET_KEY, DATABASE_URL, and optionally APPS_SCRIPT_SECRET, APPS_SCRIPT_URL and SITE_URL
+import { createRequire } from 'node:module';
 
 const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby0AsifBuB_Ad7g1SjDXCipaDU27-BrzYWf67muw5jeY_C0_0uz8AhQYYXdiNRQhvqX/exec';
 
@@ -14,7 +14,7 @@ const json = (body, status = 200) =>
 
 export async function POST(request) {
   const key = process.env.BACHS_SECRET_KEY, secret = process.env.APPS_SCRIPT_SECRET;
-  if (!key || !secret) return json({ ok: false, error: 'Card payments are not set up yet.' }, 503);
+  if (!key) return json({ ok: false, error: 'Card payments are not set up yet.' }, 503);
 
   let b;
   try { b = await request.json(); } catch { return json({ ok: false, error: 'Bad request.' }, 400); }
@@ -22,19 +22,32 @@ export async function POST(request) {
   if (!/^[A-Z]{1,4}-?\d{1,6}$/.test(id)) return json({ ok: false, error: 'Enter a valid Student ID.' }, 400);
   const periods = Math.max(1, Math.min(12, Math.round(Number(b.periods) || 1)));
 
-  // 1. the trusted amount from the sheet
-  let q;
+  // 1. the trusted amount: Supabase first, then (only for a student it does not know yet) the sheet
+  let q = null;
   try {
-    const r = await fetch(process.env.APPS_SCRIPT_URL || DEFAULT_APPS_SCRIPT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'feeQuote', secret, id, periods }),
-    });
-    q = await r.json().catch(() => null);
+    const req = createRequire(import.meta.url);
+    q = await req('./_lib/fees.js').quote(req('./_lib/db.js').getDb(), id, periods, Date.now());
   } catch (e) {
-    console.error('Apps Script unreachable', e);
+    console.error('Supabase fee quote failed', e);
+  }
+  if ((!q || q.notFound) && secret) {
+    try {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+      const r = await fetch(process.env.APPS_SCRIPT_URL || DEFAULT_APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'feeQuote', secret, id, periods }),
+        signal: ctl.signal,
+      });
+      clearTimeout(t);
+      const j = await r.json().catch(() => null);
+      if (j) q = j;
+    } catch (e) {
+      console.error('Apps Script unreachable', e);
+    }
   }
   if (!q) return json({ ok: false, error: 'The school records could not be reached. Please try again.' }, 502);
+  if (q.notFound) return json({ ok: false, error: 'We could not find that Student ID. Check it on your login email, or message the school.' }, 404);
   if (!q.ok) return json({ ok: false, error: q.error || 'This fee cannot be paid online.' }, 400);
   const amount = Number(q.amount);
   if (!(amount > 0)) return json({ ok: false, error: 'There is no fee to pay.' }, 400);

@@ -74,6 +74,18 @@ function getDefaultDb() {
   const require = createRequire(import.meta.url);
   return require('./db.js').getDb();
 }
+const isFee = (rec) => rec.kind === 'fee' || /^FEE-/i.test(String(rec.ref || ''));
+function feeLib() { return createRequire(import.meta.url)('./fees.js'); }
+
+/* Records a stored fee payment on the student's account in Supabase (the Payments tab and the next due date the portals read). Never throws. */
+export async function applyFeeEvent(db, eventId, nowMs, deps) {
+  try {
+    const apply = (deps && deps.applyFee) || feeLib().applyFee;
+    const r = await apply(db, eventId, nowMs == null ? Date.now() : nowMs);
+    if (!r.ok) console.error('Fee payment stored but not applied:', eventId, r.result);
+    return r;
+  } catch (e) { console.error('Applying the fee payment failed', e); return { ok: false, result: 'Error: ' + String((e && e.message) || e).slice(0, 120) }; }
+}
 
 /* Tries to record one stored payment in the sheet. Resolves { ok, result }. Never throws. */
 export async function forwardToSheet(record, deps) {
@@ -130,6 +142,9 @@ export async function handleWebhook(request, deps) {
     return new Response('Could not store payment', { status: 500 }); // Bachs retries
   }
 
+  // 1b. A school fee goes straight onto the student's account here, so the portals show it even while Google is down.
+  if (isFee(record)) await applyFeeEvent(db, eventId, deps.now, deps);
+
   // 2. Try the sheet. A failure here is not Bachs' problem: the payment is safe in card_events.
   if (!appsSecret) return new Response('OK (stored; APPS_SCRIPT_SECRET not set, not forwarded)', { status: 200 });
   try {
@@ -148,10 +163,11 @@ export async function handleWebhook(request, deps) {
 export async function replayPending(deps) {
   deps = deps || {};
   const db = deps.db || getDefaultDb();
+  const applied = await applyPending(Object.assign({}, deps, { db }));
   const appsSecret = deps.appsSecret !== undefined ? deps.appsSecret : (process.env.APPS_SCRIPT_SECRET || '');
   if (!appsSecret) return { ok: false, error: 'APPS_SCRIPT_SECRET is not set.' };
   const rows = await db.query('select event_id, record from card_events where forwarded_at is null order by received_at limit 50', []);
-  const out = { ok: true, tried: rows.length, recorded: 0, failed: 0, results: [] };
+  const out = { ok: true, accounts: applied, tried: rows.length, recorded: 0, failed: 0, results: [] };
   for (const r of rows) {
     const res = await forwardToSheet(typeof r.record === 'string' ? JSON.parse(r.record) : r.record,
       { appsUrl: deps.appsUrl !== undefined ? deps.appsUrl : process.env.APPS_SCRIPT_URL, appsSecret, fetch: deps.fetch, timeoutMs: deps.timeoutMs });
@@ -161,6 +177,38 @@ export async function replayPending(deps) {
     if (!res.ok && /unreachable/.test(res.result)) break;   // Google still down: stop early
   }
   return out;
+}
+
+/* Applies every stored fee payment that is not on a student's account yet (up to 100). Safe to run again. */
+export async function applyPending(deps) {
+  deps = deps || {};
+  const db = deps.db || getDefaultDb();
+  const rows = await db.query(`select event_id from card_events where applied_at is null and (kind = 'fee' or ref ilike 'FEE-%') order by received_at limit 100`, []);
+  const out = { tried: rows.length, applied: 0, needsAttention: 0, results: [] };
+  for (const r of rows) {
+    const a = await applyFeeEvent(db, r.event_id, deps.nowMs, deps);
+    if (a.ok) out.applied++; else out.needsAttention++;
+    out.results.push({ eventId: r.event_id, ok: a.ok, result: a.result });
+  }
+  return out;
+}
+
+/* What is waiting: payments stored but not on an account, or not in the sheet yet. */
+export async function report(deps) {
+  deps = deps || {};
+  const db = deps.db || getDefaultDb();
+  const rows = await db.query(
+    `select event_id, ref, kind, status, amount, currency, email, received_at, applied_at, apply_result, forwarded_at, forward_result, record
+     from card_events order by received_at desc limit 200`, []);
+  const rec = (r) => (typeof r.record === 'string' ? JSON.parse(r.record) : r.record) || {};
+  const fee = (r) => r.kind === 'fee' || /^FEE-/i.test(r.ref || '');
+  const item = (r) => ({ eventId: r.event_id, received: r.received_at, ref: r.ref, kind: r.kind || (fee(r) ? 'fee' : 'other'), student: rec(r).studentId || rec(r).student || '', amount: r.amount, currency: r.currency, status: r.status,
+    payerEmail: r.email, onAccount: !!r.applied_at, accountNote: r.apply_result || '', inSheet: !!r.forwarded_at, sheetNote: r.forward_result || '' });
+  const all = rows.map(item);
+  return { ok: true, total: all.length,
+    feesNotOnAccount: all.filter((x) => x.kind === 'fee' && !x.onAccount),
+    otherPaymentsToFollowUp: all.filter((x) => x.kind !== 'fee' && !x.inSheet),
+    notInSheetYet: all.filter((x) => !x.inSheet).length, recent: all.slice(0, 30) };
 }
 
 export { same };

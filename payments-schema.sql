@@ -17,3 +17,15 @@ create table if not exists card_events (
 );
 create index if not exists card_events_pending on card_events (received_at) where forwarded_at is null;
 alter table card_events enable row level security;
+
+-- Added with the fee fix: a payment can now also be put on the student's account here.
+alter table card_events add column if not exists applied_at  timestamptz;                 -- set when the fee is on the student's account in Supabase
+alter table card_events add column if not exists apply_result text not null default '';   -- what happened, in words
+create index if not exists card_events_unapplied on card_events (received_at) where applied_at is null;
+-- A simple counter that stops the Pay fees page being used to try many Student IDs.
+create table if not exists fee_limits (
+  key      text primary key,
+  n        int not null,
+  until_ms bigint not null
+);
+alter table fee_limits enable row level security;

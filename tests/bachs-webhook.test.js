@@ -17,6 +17,7 @@ function fakeDb(failInsert) {
     if (/^\s*update card_events set forwarded_at/i.test(sql)) { const r = rows.get(p[0]); r.forwarded_at = new Date(); r.forward_result = p[1]; return []; }
     if (/^\s*update card_events set forward_result/i.test(sql)) { rows.get(p[0]).forward_result = p[1]; return []; }
     if (/select forwarded_at/i.test(sql)) { const r = rows.get(p[0]); return r ? [{ forwarded_at: r.forwarded_at }] : []; }
+    if (/applied_at is null/i.test(sql)) return [];
     if (/forwarded_at is null/i.test(sql)) return [...rows.values()].filter((r) => !r.forwarded_at);
     throw new Error('unexpected sql ' + sql);
   } };
@@ -28,16 +29,16 @@ let core;
 test.before(async () => { core = await import('../frontend/api/_lib/bachs-core.mjs'); });
 
 test('bad signature is refused', async () => {
-  const r = await core.handleWebhook(req(body(), nowSec, true), { secret: SECRET, db: fakeDb(), now: NOW, appsSecret: 'a' });
+  const r = await core.handleWebhook(req(body(), nowSec, true), { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db: fakeDb(), now: NOW, appsSecret: 'a' });
   assert.equal(r.status, 400);
 });
 test('other event types are ignored with 200', async () => {
-  const r = await core.handleWebhook(req(body({ type: 'collection.failed' }), nowSec), { secret: SECRET, db: fakeDb(), now: NOW, appsSecret: 'a' });
+  const r = await core.handleWebhook(req(body({ type: 'collection.failed' }), nowSec), { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db: fakeDb(), now: NOW, appsSecret: 'a' });
   assert.equal(r.status, 200);
 });
 test('Apps Script down: payment is stored, Bachs still gets 200, not marked forwarded', async () => {
   const db = fakeDb();
-  const r = await core.handleWebhook(req(body(), nowSec), { secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: down });
+  const r = await core.handleWebhook(req(body(), nowSec), { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: down });
   assert.equal(r.status, 200);
   assert.equal(db.rows.size, 1);
   assert.equal(db.rows.get('evt_1').forwarded_at, null);
@@ -45,12 +46,12 @@ test('Apps Script down: payment is stored, Bachs still gets 200, not marked forw
 });
 test('Apps Script throws: still stored and 200', async () => {
   const db = fakeDb();
-  const r = await core.handleWebhook(req(body(), nowSec), { secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: async () => { throw new Error('boom'); } });
+  const r = await core.handleWebhook(req(body(), nowSec), { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: async () => { throw new Error('boom'); } });
   assert.equal(r.status, 200); assert.equal(db.rows.size, 1);
 });
 test('Apps Script up: stored and marked forwarded; the secret is not stored in the record', async () => {
   const db = fakeDb();
-  const r = await core.handleWebhook(req(body(), nowSec), { secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: up });
+  const r = await core.handleWebhook(req(body(), nowSec), { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: up });
   assert.equal(r.status, 200);
   assert.ok(db.rows.get('evt_1').forwarded_at);
   assert.equal(db.rows.get('evt_1').record.secret, '');
@@ -58,44 +59,44 @@ test('Apps Script up: stored and marked forwarded; the secret is not stored in t
 });
 test('the secret IS sent to Apps Script', async () => {
   let sent; const db = fakeDb();
-  await core.handleWebhook(req(body(), nowSec), { secret: SECRET, db, now: NOW, appsSecret: 'shared', fetch: async (u, o) => { sent = JSON.parse(o.body); return up(); } });
+  await core.handleWebhook(req(body(), nowSec), { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db, now: NOW, appsSecret: 'shared', fetch: async (u, o) => { sent = JSON.parse(o.body); return up(); } });
   assert.equal(sent.secret, 'shared'); assert.equal(sent.action, 'cardPayment');
 });
 test('the same event twice is stored once, and a forwarded one is not sent again', async () => {
   const db = fakeDb(); let calls = 0; const f = async () => { calls++; return up(); };
-  await core.handleWebhook(req(body(), nowSec), { secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: f });
-  await core.handleWebhook(req(body(), nowSec), { secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: f });
+  await core.handleWebhook(req(body(), nowSec), { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: f });
+  await core.handleWebhook(req(body(), nowSec), { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: f });
   assert.equal(db.rows.size, 1); assert.equal(calls, 1);
 });
 test('a duplicate that was never forwarded is retried', async () => {
   const db = fakeDb(); let calls = 0;
-  await core.handleWebhook(req(body(), nowSec), { secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: down });
-  await core.handleWebhook(req(body(), nowSec), { secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: async () => { calls++; return up(); } });
+  await core.handleWebhook(req(body(), nowSec), { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: down });
+  await core.handleWebhook(req(body(), nowSec), { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: async () => { calls++; return up(); } });
   assert.equal(calls, 1); assert.ok(db.rows.get('evt_1').forwarded_at);
 });
 test('database failure returns 500 so Bachs retries', async () => {
-  const r = await core.handleWebhook(req(body(), nowSec), { secret: SECRET, db: fakeDb(true), now: NOW, appsSecret: 'a', fetch: up });
+  const r = await core.handleWebhook(req(body(), nowSec), { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db: fakeDb(true), now: NOW, appsSecret: 'a', fetch: up });
   assert.equal(r.status, 500);
 });
 test('no APPS_SCRIPT_SECRET: stored, 200', async () => {
   const db = fakeDb();
-  const r = await core.handleWebhook(req(body(), nowSec), { secret: SECRET, db, now: NOW, appsSecret: '' });
+  const r = await core.handleWebhook(req(body(), nowSec), { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db, now: NOW, appsSecret: '' });
   assert.equal(r.status, 200); assert.equal(db.rows.size, 1);
 });
 test('old signature header pair still works', async () => {
   const raw = body(), t = String(nowSec), sig = crypto.createHmac('sha256', SECRET).update(t + '.' + raw).digest('hex');
   const rq = new Request('https://x', { method: 'POST', body: raw, headers: { 'x-bachs-timestamp': t, 'x-bachs-signature': sig } });
-  const r = await core.handleWebhook(rq, { secret: SECRET, db: fakeDb(), now: NOW, appsSecret: '' });
+  const r = await core.handleWebhook(rq, { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db: fakeDb(), now: NOW, appsSecret: '' });
   assert.equal(r.status, 200);
 });
 test('a stale timestamp is refused', async () => {
-  const r = await core.handleWebhook(req(body(), nowSec - 4000), { secret: SECRET, db: fakeDb(), now: NOW, appsSecret: '' });
+  const r = await core.handleWebhook(req(body(), nowSec - 4000), { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db: fakeDb(), now: NOW, appsSecret: '' });
   assert.equal(r.status, 400);
 });
 test('replay sends stored payments once Google is back, and stops early while it is still down', async () => {
   const db = fakeDb();
-  await core.handleWebhook(req(body({ id: 'evt_a' }), nowSec), { secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: async () => { throw new Error('x'); } });
-  await core.handleWebhook(req(body({ id: 'evt_b' }), nowSec), { secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: async () => { throw new Error('x'); } });
+  await core.handleWebhook(req(body({ id: 'evt_a' }), nowSec), { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: async () => { throw new Error('x'); } });
+  await core.handleWebhook(req(body({ id: 'evt_b' }), nowSec), { applyFee: async () => ({ ok: true, result: 'x' }), secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: async () => { throw new Error('x'); } });
   let r = await core.replayPending({ db, appsSecret: 'a', fetch: async () => { throw new Error('x'); } });
   assert.equal(r.tried, 2); assert.equal(r.recorded, 0); assert.equal(r.results.length, 1);   // stopped after the first unreachable
   r = await core.replayPending({ db, appsSecret: 'a', fetch: up });
