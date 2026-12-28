@@ -401,7 +401,7 @@
 <div class="pm-ov" id="pmOv" role="dialog" aria-modal="true"><div class="pm-dlg" id="pmDlg"></div></div>
 <script>
 (function () {
-  const API_URL = 'https://script.google.com/macros/s/AKfycby0AsifBuB_Ad7g1SjDXCipaDU27-BrzYWf67muw5jeY_C0_0uz8AhQYYXdiNRQhvqX/exec';
+  const API_URL = '/api/pmock';   // the mock now runs on Vercel + Supabase, not Apps Script
   const $ = (id) => document.getElementById(id);
   const VIEWS = ['pmGate', 'pmWait', 'pmClosed', 'pmPick', 'pmDone', 'pmReview'];
   const show = (id) => { VIEWS.forEach((x) => { $(x).hidden = x !== id; }); $('pmApp').classList.toggle('on', id === 'app'); document.documentElement.classList.toggle('pm-run', id === 'app'); window.scrollTo({ top: 0, behavior: 'smooth' }); };

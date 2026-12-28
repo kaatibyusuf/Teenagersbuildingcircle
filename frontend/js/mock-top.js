@@ -3,7 +3,7 @@
    When the section scrolls into view the bars fill one by one from fifth place up to first. Flat colours. Reduced-motion users get the final result at once. */
 (function () {
   var box = document.getElementById('pmTop'); if (!box) return;
-  var API = 'https://script.google.com/macros/s/AKfycby0AsifBuB_Ad7g1SjDXCipaDU27-BrzYWf67muw5jeY_C0_0uz8AhQYYXdiNRQhvqX/exec';
+  var API = '/api/pmock';
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var F = "'Geist','Inter',system-ui,sans-serif", D = "'Bricolage Grotesque','Geist','Inter',system-ui,sans-serif";
   var STEP = 0.9, BAR = 1.5;            // seconds between rows, and how long one bar takes to fill
