@@ -620,6 +620,14 @@ function rtRecord() {   // jump to the recorder with the lesson filled in
   recReveal();
 }
 
+/* What only Apps Script sends (the personal note, voice answers) stays from the screen already shown, when the new database answers a hand-in. */
+function keepFromPrev(d) {
+  const p = window.__lastData || {};
+  if (!d.note && p.note) d.note = p.note;
+  const rec = {}; (p.assignments || []).forEach((a) => { if (a.Submission && a.Submission.Rec) rec[a.AssignmentID] = a.Submission.Rec; });
+  (d.assignments || []).forEach((a) => { if (a.Submission && !a.Submission.Rec && rec[a.AssignmentID]) a.Submission.Rec = rec[a.AssignmentID]; });
+  return d;
+}
 function render(d) {
   if (d && d.locked) { feeLocked(d); return; }
   window.__lastData = d;
@@ -827,7 +835,13 @@ $('app').addEventListener('submit', async (e) => {
   try {
     let up = {};
     if (pick) { msg.textContent = 'Reading your file…'; try { up = await HS_UPLOAD.read(pick); } catch (er) { btn.disabled = false; btn.textContent = label; return bad(er.message); } msg.textContent = ''; }
-    const d = await api(saved.id, saved.code, 'submit', Object.assign({ assignmentId: id, note, link }, up));
+    // A note or link is saved on the new database first (so it is kept even if Google is down) and sent to the sheet after. Files, and anything it cannot answer, go to Apps Script as before.
+    let d = null, first = null;
+    if (!pick && window.StudentBackend && StudentBackend.on() && StudentBackend.submit) { first = await StudentBackend.submit(saved.id, saved.code, { assignmentId: id, note, link }); if (first && first.ok) d = keepFromPrev(first); }
+    if (!d) {
+      try { d = await api(saved.id, saved.code, 'submit', Object.assign({ assignmentId: id, note, link }, up)); }
+      catch (err) { if (first && first.error && !first.useOld) { btn.disabled = false; btn.textContent = label; return bad(first.error); } throw err; }
+    }
     if (d.ok) {
       render(d);
       const nf = [...document.querySelectorAll('form.subm')].find((x) => x.dataset.id === id);
