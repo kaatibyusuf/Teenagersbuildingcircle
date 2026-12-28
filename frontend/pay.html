@@ -141,7 +141,6 @@
 
 <script>
 (function () {
-  const API_URL = 'https://script.google.com/macros/s/AKfycby0AsifBuB_Ad7g1SjDXCipaDU27-BrzYWf67muw5jeY_C0_0uz8AhQYYXdiNRQhvqX/exec';
   const WA_BY = { 'Madrasah': '2347025842849', 'Academy': '2348066043320', 'Skills School': '2347047226487', 'Teenagers Building Circle': '2347047226487' };   // each programme's own number
   const WA_DEFAULT = '2347047226487';
   const $ = (id) => document.getElementById(id);
@@ -164,8 +163,8 @@
   async function post(body, ms) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms || 25000);
     try {
-      const r = await fetch(body.action ? API_URL : '/api/fees-checkout', { method: 'POST', signal: ctl.signal,
-        headers: { 'Content-Type': body.action ? 'text/plain;charset=utf-8' : 'application/json' }, body: JSON.stringify(body) });
+      const r = await fetch(body.action ? '/api/fee-lookup' : '/api/fees-checkout', { method: 'POST', signal: ctl.signal,
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       return await r.json();
     } finally { clearTimeout(t); }
   }
@@ -208,7 +207,7 @@
     const n = Number($('pfPeriods').value) || 1, total = cur.amount * n;
     $('pfPayBtn').textContent = tr('Pay ' + money(cur, total) + ' by card'); delete $('pfPayBtn').dataset.label;
     if (cur.months > 0 && cur.currency !== 'USD') {
-      const base = cur.nextDue && cur.nextDue >= cur.today ? cur.nextDue : cur.today;
+      const base = cur.payFrom || (cur.nextDue && cur.nextDue >= cur.today ? cur.nextDue : cur.today);
       $('pfAfter').textContent = tr('After this payment, the next due date becomes ' + nice(addMonths(base, cur.months * n)) + '.');
     } else $('pfAfter').textContent = '';
     $('pfWa').href = 'https://wa.me/' + (WA_BY[cur.programme] || WA_DEFAULT) + '?text=' + encodeURIComponent('Assalaamu alaykum. I have paid the fee for ' + cur.studentId + ' by bank transfer. Here is my receipt.');
