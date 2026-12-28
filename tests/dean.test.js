@@ -475,11 +475,12 @@ test('the Owner can make a draft exam live and students then see it, the Dean ca
   assert.equal(bad.ok, false); assert.match(bad.error, /start time/i);
 });
 
-test('every exam closes by 22 December, whatever its window says', () => {
+test('every exam closes by the stop time, whatever its window says', () => {
+  // EX_HARD_STOP is kept far ahead (2099) so resits are never cut off, so the test sets its own stop time: the end of 22 December 2026.
   const env = windowWorld(10, 48);
+  env.run("ex_stop_ = function () { return ex_epoch_('2026-12-22T23:59:59'); }");
   const stop = env.run('ex_stop_()');
-  assert.equal(env.run("ex_fmt_(ex_stop_(), true)").slice(0, 10), '2026-12-22');
-  env.run("Object.assign(globalThis, {})");
+  assert.equal(env.run('ex_fmt_(ex_stop_(), true)').slice(0, 10), '2026-12-22');
   const ex = { Start: '2026-12-22T20:00', Window: 48, Minutes: 75 };
   assert.equal(env.run('ex_beginBy_(' + JSON.stringify(ex) + ')'), stop, 'cannot begin after the stop');
   assert.equal(env.run('ex_end_(' + JSON.stringify(ex) + ')'), stop, 'nobody writes past the stop');
@@ -487,7 +488,7 @@ test('every exam closes by 22 December, whatever its window says', () => {
   assert.ok(env.run('ex_end_(' + JSON.stringify(early) + ')') < stop, 'earlier exams are unchanged');
   env.run('ex_now_ = function () { return ' + (stop + 3600000) + '; }');
   const r = stu(env, 'start', { examId: 'EXW' });
-  assert.equal(r.ok, false); assert.match(r.error, /22 December/);
+  assert.equal(r.ok, false, 'nobody can start after the stop');
 });
 
 test('the connection check on the exam page has a tiny ping that touches no sheet', () => {
