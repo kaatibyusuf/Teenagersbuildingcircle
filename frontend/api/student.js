@@ -3,11 +3,14 @@
 // A port of payloadRaw_ / payloadBase_ in Code.gs for the parts that depend only on the copied tabs: the student card, hifdh, murajaah, results, materials,
 // assignments (without voice answers), payments, announcements, the plan track, the weekly timetable (Timetable.gs), the recitation recordings list (Recordings.gs), the daily routine (Routine.gs) and the student shelf (action 'library', Library.gs).
 // Only the personal note (StudentNote.gs) stays on Apps Script: the page keeps asking it and fills it in when it answers.
-// A student whose fee is overdue is never answered here (useOld): Apps Script shows the pay-now screen. Everything that changes data stays on Apps Script.
+// A student whose fee is overdue is never answered here (useOld): Apps Script shows the pay-now screen.
+// Handing in work (action 'submit', a note and/or a link) is saved here first and sent to the sheet after (api/_lib/outbox.js), so it is kept even if Google is down.
+// A file upload (photo, Word, PDF) and everything else that changes data stays on Apps Script.
 const { getDb } = require('./_lib/db');
 const { codeOk } = require('./_lib/codes');
 const C = require('./_lib/config');
 const { lib } = require('./owner');
+const outbox = require('./_lib/outbox');
 const { tab, key, str, iso, dn, schoolTerm, safeEq } = lib;
 
 const DUE_SOON_DAYS = 7;
@@ -211,6 +214,39 @@ async function library(db, st) {                                                
   return { ok: true, student: { name: st.Name, level: st.Level }, items };
 }
 
+/* submit_ (Code.gs) for a note and/or a link: kept in the copy the dashboards read AND in the outbox in one step, then sent to the sheet. The student gets the refreshed dashboard. */
+async function submit(db, st, p, tz, now, deps) {
+  const ms = now === undefined ? Date.now() : now, today = todayIn(tz, now), aid = str(p.assignmentId).trim(), id = key(st.StudentID);
+  const [A, S] = [await tab(db, 'Assignments'), await tab(db, 'Submissions')];
+  const a = assignments(st, A, S, today).filter((x) => x.AssignmentID === aid)[0];
+  if (!a) return { ok: false, error: 'Assignment not found.' };
+  if (a.Status === 'Marked') return { ok: false, error: 'This assignment has already been marked.' };
+  const note = str(p.note).trim().slice(0, 2000), link = str(p.link).trim().slice(0, 500);
+  if (!note && !link) return { ok: false, error: 'Add a note, a file or a link to your work.' };
+  if (link && !/^https?:\/\//i.test(link)) return { ok: false, error: 'The link must start with http:// or https://' };
+  const when = new Date(ms + C.WAT_MS).toISOString().slice(0, 19);                      // the sheet's own clock (Lagos), as the sync sends it
+  const item = await db.tx(async (d) => {
+    await d.query('select pg_advisory_xact_lock(hashtext($1))', ['submissions:' + id + ':' + aid]);
+    const ex = (await d.query("select row_no, data from sheet_mirror where tab = 'Submissions' and data->>'AssignmentID' = $1 and upper(btrim(data->>'StudentID')) = $2 order by row_no limit 1", [aid, id]))[0];
+    let sid;
+    if (ex) {
+      const old = typeof ex.data === 'string' ? JSON.parse(ex.data) : ex.data; sid = str(old.SubmissionID);
+      await d.query("update sheet_mirror set data = data || $2::jsonb where tab = 'Submissions' and row_no = $1", [ex.row_no, JSON.stringify({ Submitted: when, Note: note, Link: link })]);
+    } else {
+      sid = 'S-' + require('crypto').randomBytes(4).toString('hex').toUpperCase();
+      const nx = Number((await d.query("select coalesce(max(row_no), 1) + 1 as n from sheet_mirror where tab = 'Submissions'", []))[0].n);
+      await d.query("insert into sheet_mirror (tab, row_no, data) values ('Submissions', $1, $2::jsonb)", [nx, JSON.stringify({ _row: nx, SubmissionID: sid, AssignmentID: aid, StudentID: id, Submitted: when, Note: note, Link: link })]);
+      await d.query("insert into mirror_tabs (tab, rows, hash, synced_at) values ('Submissions', 1, '', now()) on conflict (tab) do update set rows = mirror_tabs.rows + 1", []);
+    }
+    const qid = await outbox.enqueue(d, 'submission', { submissionId: sid, assignmentId: aid, studentId: id, note, link, submittedAt: new Date(ms).toISOString() });
+    return { qid, sid };
+  });
+  const sent = await outbox.send('submission', { submissionId: item.sid, assignmentId: aid, studentId: id, note, link, submittedAt: new Date(ms).toISOString() }, deps);   // the sheet, now
+  await outbox.mark(db, item.qid, sent);
+  if (sent.ok) { try { await outbox.flush(db, deps, 10); } catch (e) { console.error(e); } }                              // and anything that was waiting from an outage
+  return studentPayload(db, st, tz, now);
+}
+
 async function handle(body, deps) {
   deps = deps || {};
   const db = deps.db || getDb(), pepper = deps.pepper !== undefined ? deps.pepper : process.env.CODE_PEPPER;
@@ -224,11 +260,13 @@ async function handle(body, deps) {
     if (!st) return { ok: false, error: 'No such student.' };
     return body.what === 'library' ? library(db, st) : studentPayload(db, st, tz, now);
   }
-  if (a !== 'login' && a !== '' && a !== 'library') return USE_OLD;                                       // everything that changes data stays on Apps Script
+  if (a !== 'login' && a !== '' && a !== 'library' && a !== 'submit') return USE_OLD;                      // everything else that changes data stays on Apps Script
+  if (a === 'submit' && body.file) return USE_OLD;                                                         // photos, Word and PDF go to Drive through Apps Script
   const au = await signIn(db, body.id, body.code, pepper);
   if (au.useOld) return USE_OLD;
   if (au.error) return { ok: false, error: au.error };
   if (payStatus(au.row, todayIn(tz, now)) === 'Overdue') return USE_OLD;              // the pay-now screen comes from Apps Script (FeeLock.gs)
+  if (a === 'submit') return submit(db, au.row, body, tz, now, deps);
   return a === 'library' ? library(db, au.row) : studentPayload(db, au.row, tz, now);
 }
 

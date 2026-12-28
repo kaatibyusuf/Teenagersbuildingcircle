@@ -353,6 +353,7 @@ function doPost(e) {
     if (/^dean_/.test(String(p.action || ''))) return json_(deanFromRequest(p));            // Dean of Students Affairs panel (Dean.gs)
     if (p.action === 'waChat') return json_(waChatFromRequest(p));                      // WhatsApp assistant (WhatsApp.gs)
     if (p.action === 'cardPayment') return json_(cardPaymentFromRequest(p));             // Bachs card payments from the website (CardPayments.gs)
+    if (p.action === 'portalWrite') return json_(portalWriteFromRequest(p));            // work saved on the new backend first, sent here after (PortalWrites.gs)
     if (/^adm_/.test(String(p.action || ''))) return json_(admissionsFromRequest(p));       // admissions tracker (Admissions.gs)
     if (/^photo_/.test(String(p.action || ''))) return json_(photoRequest(p));           // student profile photos (Photos.gs)
     if (/^ha_/.test(String(p.action || ''))) return json_(haarisFromRequest(p));            // Haaris account help and Telegram linking (Haaris.gs)
