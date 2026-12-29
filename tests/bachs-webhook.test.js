@@ -104,3 +104,13 @@ test('replay sends stored payments once Google is back, and stops early while it
   r = await core.replayPending({ db, appsSecret: 'a', fetch: up });
   assert.equal(r.tried, 0);
 });
+test('a Nuur payment on the same Bachs account is ignored: not stored, not sent to the sheet', async () => {
+  const db = fakeDb(); let calls = 0;
+  const raw = body({ data: { status: 'SUCCEEDED', amount: '3000', currency: 'NGN', checkout_id: 'chk_n', charge_id: 'ch_n', metadata: { app: 'nuur-reading', signup_id: '7', month: 'Month 3' }, customer: { email: 'r@example.com' } } });
+  const r = await core.handleWebhook(req(raw, nowSec), { applyFee: async () => { calls++; return { ok: true, result: 'x' }; }, secret: SECRET, db, now: NOW, appsSecret: 'a', fetch: async () => { calls++; return up(); } });
+  assert.equal(r.status, 200); assert.equal(db.rows.size, 0); assert.equal(calls, 0);
+});
+test('the bootcamp gender reaches the record', () => {
+  assert.equal(core.buildRecord({ data: { metadata: { gender: 'f' } } }, '').gender, 'f');
+  assert.equal(core.buildRecord({ data: {} }, '').gender, '');
+});

@@ -48,6 +48,7 @@ export function buildRecord(evt, appsSecret) {
     kind: meta.kind || '',
     studentId: meta.studentId || '',
     periods: meta.periods || '',
+    gender: meta.gender || '',          // Hadith Bootcamp: m or f, for the Arabic certificate
     payPlan: meta.payPlan || '',
     type: meta.type || '',
     requestId: meta.requestId || '',
@@ -122,6 +123,9 @@ export async function handleWebhook(request, deps) {
   let evt;
   try { evt = JSON.parse(raw); } catch { return new Response('Bad body', { status: 400 }); }
   if (evt.type !== 'collection.succeeded') return new Response('Ignored', { status: 200 });
+  // Nuur takes payments through the same Bachs account. Its sales are not school payments, so they are never stored here.
+  const app = evt.data && evt.data.metadata && evt.data.metadata.app;
+  if (/^nuur/i.test(String(app || ''))) return new Response('Ignored (Nuur)', { status: 200 });
 
   const appsSecret = deps.appsSecret !== undefined ? deps.appsSecret : (process.env.APPS_SCRIPT_SECRET || '');
   const record = buildRecord(evt, '');
