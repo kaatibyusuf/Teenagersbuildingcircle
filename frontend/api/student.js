@@ -247,6 +247,37 @@ async function submit(db, st, p, tz, now, deps) {
   return studentPayload(db, st, tz, now);
 }
 
+/* rtStudentRequest (Routine.gs): a tick is kept in the copy the dashboards read AND in the outbox in one step, then sent to the sheet.
+ * The teacher's view reads the same copy, so it is up to date at once. Each write carries its own time, so an older one sent late never undoes a newer one. */
+async function routineSave(db, st, p, tz, now, deps) {
+  const ms = now === undefined ? Date.now() : now, today = todayIn(tz, now), id = key(st.StudentID);
+  if (!recEligible(st) || track(st).hifdh === false) return { ok: false, error: 'The daily routine is for Madrasah students.' };
+  if (str(p.date) !== today) return { ok: false, error: 'A new day has started. Please refresh the page.', stale: true };
+  const steps = Math.round(Number(p.steps) || 0);
+  if (!(steps >= 1 && steps <= 20)) return { ok: false, error: 'Bad routine.' };
+  const done = (Array.isArray(p.done) ? p.done : []).map((x) => String(x)).filter((x) => /^[a-z0-9-]{1,24}$/.test(x));
+  const uniq = done.filter((x, i) => done.indexOf(x) === i).slice(0, steps), counts = {};
+  Object.keys(p.counts && typeof p.counts === 'object' ? p.counts : {}).slice(0, 20).forEach((k) => { const n = Math.round(Number(p.counts[k]) || 0); if (/^[a-z0-9-]{1,24}$/.test(k) && n > 0) counts[k] = Math.min(n, 500); });
+  const at = new Date(ms).toISOString(), stamp = new Date(ms + C.WAT_MS).toISOString().slice(0, 19);
+  const vals = { Done: uniq.join(','), Counts: JSON.stringify(counts), Steps: steps, Complete: uniq.length >= steps ? 'TRUE' : '', Updated: stamp };
+  const qid = await db.tx(async (d) => {
+    await d.query('select pg_advisory_xact_lock(hashtext($1))', ['routine:' + id + ':' + today]);
+    const ex = (await d.query("select row_no from sheet_mirror where tab = 'Routine' and upper(btrim(data->>'StudentID')) = $1 and left(data->>'Date', 10) = $2 order by row_no limit 1", [id, today]))[0];
+    if (ex) await d.query("update sheet_mirror set data = data || $2::jsonb where tab = 'Routine' and row_no = $1", [ex.row_no, JSON.stringify(vals)]);
+    else {
+      const nx = Number((await d.query("select coalesce(max(row_no), 1) + 1 as n from sheet_mirror where tab = 'Routine'", []))[0].n);
+      await d.query("insert into sheet_mirror (tab, row_no, data) values ('Routine', $1, $2::jsonb)", [nx, JSON.stringify(Object.assign({ _row: nx, StudentID: str(st.StudentID).trim(), Date: today + 'T00:00:00' }, vals))]);
+      await d.query("insert into mirror_tabs (tab, rows, hash, synced_at) values ('Routine', 1, '', now()) on conflict (tab) do update set rows = mirror_tabs.rows + 1", []);
+    }
+    return outbox.enqueue(d, 'routine', { studentId: str(st.StudentID).trim(), date: today, done: uniq, counts, steps, at });
+  });
+  const sent = await outbox.send('routine', { studentId: str(st.StudentID).trim(), date: today, done: uniq, counts, steps, at }, deps);
+  await outbox.mark(db, qid, sent);
+  if (sent.ok) { try { await outbox.flush(db, deps, 10); } catch (e) { console.error(e); } }
+  const rows = (await db.query("select data from sheet_mirror where tab = 'Routine' order by row_no", [])).map((r) => (typeof r.data === 'string' ? JSON.parse(r.data) : r.data));
+  return { ok: true, routine: routine(st, rows, today) };
+}
+
 async function handle(body, deps) {
   deps = deps || {};
   const db = deps.db || getDb(), pepper = deps.pepper !== undefined ? deps.pepper : process.env.CODE_PEPPER;
@@ -260,13 +291,14 @@ async function handle(body, deps) {
     if (!st) return { ok: false, error: 'No such student.' };
     return body.what === 'library' ? library(db, st) : studentPayload(db, st, tz, now);
   }
-  if (a !== 'login' && a !== '' && a !== 'library' && a !== 'submit') return USE_OLD;                      // everything else that changes data stays on Apps Script
+  if (a !== 'login' && a !== '' && a !== 'library' && a !== 'submit' && a !== 'rt_save') return USE_OLD;                      // everything else that changes data stays on Apps Script
   if (a === 'submit' && body.file) return USE_OLD;                                                         // photos, Word and PDF go to Drive through Apps Script
   const au = await signIn(db, body.id, body.code, pepper);
   if (au.useOld) return USE_OLD;
   if (au.error) return { ok: false, error: au.error };
   if (payStatus(au.row, todayIn(tz, now)) === 'Overdue') return USE_OLD;              // the pay-now screen comes from Apps Script (FeeLock.gs)
   if (a === 'submit') return submit(db, au.row, body, tz, now, deps);
+  if (a === 'rt_save') return routineSave(db, au.row, body, tz, now, deps);
   return a === 'library' ? library(db, au.row) : studentPayload(db, au.row, tz, now);
 }
 

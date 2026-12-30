@@ -20,6 +20,7 @@ window.PORTAL_SHELL = {
   nav: [
     { label: 'Dashboard', icon: 'home', tab: 'today' },
     { label: 'Recitations', icon: 'mic', tab: 'recitations' },
+    { label: 'Daily routine', icon: 'chart', tab: 'routine' },
     { label: 'Students', icon: 'users', tab: 'students' },
     { label: 'Set work', icon: 'pen', tab: 'assignments' },
     { label: 'Results', icon: 'chart', tab: 'results' },
@@ -64,6 +65,19 @@ window.PORTAL_SHELL = {
 <script defer src="/_vercel/insights/script.js"></script>
 <link rel="stylesheet" href="css/signin.css">
 <link rel="stylesheet" href="css/student-signin.css">
+<style>
+.rp-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:12px 0;border-top:1px solid rgba(128,128,128,.28)}
+.rp-row b{display:block}.rp-strip{display:flex;gap:3px;margin:6px 0 2px}.rp-strip i{width:14px;height:14px;border-radius:3px;background:#DDE3E8;display:block}
+.rp-strip i.part{background:#8FB6D1}.rp-strip i.full{background:#094570}.rp-strip i.now{outline:2px solid #B07A1F;outline-offset:1px}
+.rp-flag{color:#A32020;font-weight:600}.rp-ok{color:#1F6B3A;font-weight:600}
+#vbox{position:fixed;inset:0;z-index:90;background:rgba(6,47,77,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+#vbox[hidden]{display:none}
+#vbox .vp{background:#fff;color:#12202B;border-radius:12px;max-width:460px;width:100%;max-height:90vh;overflow:auto;padding:20px}
+#vbox h2{margin:0 0 4px;font-size:20px}#vbox .vt{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums;margin:10px 0}
+#vbox .vrow{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}#vbox audio{width:100%;margin:8px 0}
+#vbox .vdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#C0392B;margin-inline-end:8px}
+#vbox ul{list-style:none;margin:6px 0 0;padding:0}#vbox li{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid #DDE3E8;font-size:14px}
+</style>
 </head>
 <body>
 <header class="top"><div>
@@ -103,9 +117,9 @@ const fdate = (iso, t) => { const d = new Date(iso); return isNaN(d) ? esc(iso) 
 const ATT = ['Present', 'Late', 'Absent', 'Excused'];
 const HST = ['Memorised', 'Revising', 'In progress', 'Not started'];
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const TABS = [['today', 'Today'], ['recitations', 'Recitations'], ['students', 'Students'], ['assignments', 'Set work'], ['results', 'Results'], ['account', 'Account']];
+const TABS = [['today', 'Today'], ['recitations', 'Recitations'], ['routine', 'Daily routine'], ['students', 'Students'], ['assignments', 'Set work'], ['results', 'Results'], ['account', 'Account']];
 let D = null;
-const S = { tab: 'today', date: '', marks: {}, sel: {}, openStu: {}, openAsg: {}, q: '', audio: {}, recShow: 'waiting', work: 'assignment', editAsg: '' };
+const S = { tab: 'today', date: '', marks: {}, sel: {}, openStu: {}, openAsg: {}, q: '', audio: {}, recShow: 'waiting', work: 'assignment', editAsg: '', rp: null, rpAt: 0 };
 
 /* ---------- talking to the school server ---------- */
 const creds = () => { try { return JSON.parse(sessionStorage.getItem('ht') || 'null') || {}; } catch (e) { return {}; } };
@@ -142,6 +156,153 @@ const pick = (cls, students, checked) => `<div class="pick">${students.map((s) =
 const toMark = () => D.assignments.reduce((n, a) => n + a.Rows.filter((r) => r.Status === 'Submitted').length, 0);
 const recWaiting = () => (D.recordings || []).filter((r) => r.Status === 'Waiting');
 const mmss = (n) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0');
+
+/* ---------- voice messages ---------- */
+/* A spoken correction for a student (api/voice.js). Kept on the new database; the student listens on their dashboard. */
+const VOICE_URL = /(^|\.)himaayahschools\.com$/.test(location.hostname) ? '/api/voice' : 'https://www.himaayahschools.com/api/voice';
+const V = { to: '', rec: '', phase: 'idle', mr: null, stream: null, chunks: [], blob: null, mime: '', secs: 0, t0: 0, timer: null, url: '', busy: false, notes: [], play: {}, err: '' };
+const VOICE_MAX = 180;
+async function voiceApi(action, extra) {
+  const c = creds();
+  if (!API_URL) return voiceDemo(action, extra || {});
+  const r = await fetch(VOICE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ action, id: c.id, code: c.code }, extra || {})) });
+  const d = await r.json();
+  if (d && d.useOld) return { ok: false, error: 'Voice messages need a protected access code. Please change your code on the Account tab, then sign in again.' };
+  return d;
+}
+function voiceDemo(action, p) {
+  if (action === 'routine_progress') {
+    const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+    const mk = (s, pat) => { const strip = pat.map((v, i) => ({ date: day(13 - i), done: v, steps: 5, full: v === 5 })); let missed = 0; for (let i = 12; i >= 0 && strip[i].done < 5; i--) missed++; return { StudentID: s.StudentID, Name: s.Name, Level: s.Level, kind: 'hifdh', today: strip[13], streak: 0, missed, fullDays14: strip.filter((x) => x.full).length, startedDays14: strip.filter((x) => x.done).length, strip, flag: missed >= 3 ? 'No routine finished for ' + missed + ' days' : '' }; };
+    const pats = [[5,5,5,5,0,5,5,5,5,5,5,5,5,3], [5,5,0,0,0,0,0,0,0,0,0,0,0,0], [0,0,2,0,5,0,0,5,0,0,0,0,0,0]];
+    return Promise.resolve({ ok: true, students: D.students.map((s, i) => mk(s, pats[i % 3])).sort((a, b) => b.missed - a.missed) });
+  }
+  if (action === 'voice_send') { const n = { id: Date.now(), at: new Date().toISOString(), seconds: p.seconds, recId: p.recId || '', heard: false, studentId: p.studentId }; return Promise.resolve({ ok: true, note: n }); }
+  return Promise.resolve({ ok: true, notes: [] });
+}
+const vmmss = (n) => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0');
+function voiceMime() {
+  if (!window.MediaRecorder || !navigator.mediaDevices) return '';
+  return ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }) || '';
+}
+function voiceBox() {
+  let b = document.getElementById('vbox');
+  if (!b) {
+    b = document.createElement('div'); b.id = 'vbox'; b.hidden = true; b.setAttribute('role', 'dialog'); b.setAttribute('aria-modal', 'true'); b.setAttribute('aria-labelledby', 'vtitle');
+    document.body.appendChild(b);
+    b.addEventListener('click', (e) => {
+      if (e.target === b) return voiceClose();
+      const x = e.target.closest('[data-v]'); if (!x) return;
+      const a = x.dataset.v;
+      if (a === 'close') voiceClose(); else if (a === 'start') voiceStart(); else if (a === 'stop') voiceStop(); else if (a === 'redo') voiceReset(); else if (a === 'send') voiceSend(); else if (a === 'play') voicePlayNote(Number(x.dataset.id), x);
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !b.hidden) voiceClose(); });
+  }
+  return b;
+}
+function voiceRender() {
+  const b = voiceBox(), name = stuName(V.to), supported = !!voiceMime();
+  const rec = V.rec ? (D.recordings || []).find((r) => r.RecID === V.rec) : null;
+  let body;
+  if (!supported) body = '<p>This browser cannot record. Please use the latest Chrome, Edge, Firefox or Safari.</p>';
+  else if (V.phase === 'recording') body = '<div class="vt"><span class="vdot" aria-hidden="true"></span><span id="vtime">' + vmmss(V.secs) + '</span></div><p class="sub">Recording. Speak clearly and keep it short. It stops by itself at 3 minutes.</p><div class="vrow"><button type="button" class="btn btn-ink" data-v="stop">Stop</button></div>';
+  else if (V.phase === 'ready') body = '<p class="sub">Listen to it before you send. Length ' + vmmss(V.secs) + '.</p><audio controls src="' + V.url + '"></audio><div class="vrow"><button type="button" class="btn btn-ink" data-v="send"' + (V.busy ? ' disabled' : '') + '>' + (V.busy ? 'Sending\u2026' : 'Send to ' + esc(name)) + '</button><button type="button" class="btn btn-line" data-v="redo"' + (V.busy ? ' disabled' : '') + '>Record again</button></div>';
+  else body = '<p class="sub">Press Record, say the correction, then listen before you send. Up to 3 minutes.</p><div class="vrow"><button type="button" class="btn btn-ink" data-v="start">Record</button></div>';
+  const notes = V.notes.length ? '<h3 style="margin:16px 0 0;font-size:15px">Sent to ' + esc(name) + '</h3><ul>' + V.notes.map((n) => '<li><span>' + fdate(n.at, true) + ' \u00B7 ' + vmmss(n.seconds || 0) + (n.heard ? ' \u00B7 <b class="rp-ok">Heard</b>' : ' \u00B7 Not heard yet') + '</span>' + (V.play[n.id] ? '<audio controls src="' + V.play[n.id] + '" style="max-width:190px"></audio>' : '<button type="button" class="btn btn-line btn-sm" data-v="play" data-id="' + n.id + '">Listen</button>') + '</li>').join('') + '</ul>' : '';
+  b.innerHTML = '<div class="vp"><h2 id="vtitle">Voice message to ' + esc(name) + '</h2>' + (rec ? '<p class="sub">About their recitation: ' + esc(rec.Portion) + '</p>' : '') + (V.err ? '<p class="rp-flag" role="alert">' + esc(V.err) + '</p>' : '') + body + notes + '<div class="vrow"><button type="button" class="btn btn-line btn-sm" data-v="close">Close</button></div></div>';
+}
+async function voiceOpen(studentId, recId) {
+  V.to = studentId; V.rec = recId || ''; V.err = ''; V.notes = []; voiceReset(true);
+  voiceBox().hidden = false; voiceRender();
+  const b = voiceBox().querySelector('[data-v="start"]'); if (b) b.focus();
+  try { const d = await voiceApi('voice_sent', { studentId }); if (d && d.ok && V.to === studentId) { V.notes = (d.notes || []).filter((n) => n.studentId === studentId).slice(0, 8); voiceRender(); } else if (d && d.error && V.to === studentId) { V.err = d.error; voiceRender(); } } catch (e) { /* the list is a convenience */ }
+}
+function voiceRelease() {
+  clearInterval(V.timer); V.timer = null;
+  if (V.mr && V.mr.state !== 'inactive') { try { V.mr.onstop = null; V.mr.stop(); } catch (e) { /* already stopped */ } }
+  if (V.stream) V.stream.getTracks().forEach((t) => t.stop());
+  V.mr = null; V.stream = null;
+}
+function voiceReset(keepErr) {
+  voiceRelease(); if (V.url) URL.revokeObjectURL(V.url);
+  V.url = ''; V.blob = null; V.chunks = []; V.secs = 0; V.phase = 'idle'; V.busy = false; if (!keepErr) V.err = '';
+  if (!voiceBox().hidden) voiceRender();
+}
+function voiceClose() {
+  voiceReset(); Object.values(V.play).forEach((u) => URL.revokeObjectURL(u)); V.play = {}; voiceBox().hidden = true; V.to = '';
+}
+async function voiceStart() {
+  V.err = '';
+  const mime = voiceMime(); if (!mime) { voiceRender(); return; }
+  try {
+    V.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (e) { V.err = 'The microphone is blocked. Allow it in the address bar, then try again.'; voiceRender(); return; }
+  try { V.mr = new MediaRecorder(V.stream, { mimeType: mime, audioBitsPerSecond: 32000 }); } catch (e) { V.err = 'Could not start recording on this device.'; voiceRelease(); voiceRender(); return; }
+  V.chunks = []; V.mime = mime.split(';')[0];
+  V.mr.ondataavailable = (e) => { if (e.data && e.data.size) V.chunks.push(e.data); };
+  V.mr.onstop = () => {
+    const secs = Math.min(VOICE_MAX, Math.max(1, Math.round((Date.now() - V.t0) / 1000)));
+    V.stream && V.stream.getTracks().forEach((t) => t.stop()); clearInterval(V.timer); V.timer = null;
+    V.blob = new Blob(V.chunks, { type: V.mime }); V.secs = secs;
+    if (!V.blob.size) { V.err = 'Nothing was recorded. Please try again.'; V.phase = 'idle'; } else { V.url = URL.createObjectURL(V.blob); V.phase = 'ready'; }
+    voiceRender();
+  };
+  V.t0 = Date.now(); V.secs = 0; V.phase = 'recording'; V.mr.start(1000); voiceRender();
+  V.timer = setInterval(() => {
+    V.secs = Math.round((Date.now() - V.t0) / 1000);
+    const el = document.getElementById('vtime'); if (el) el.textContent = vmmss(V.secs);
+    if (V.secs >= VOICE_MAX) voiceStop();
+  }, 250);
+}
+function voiceStop() { if (V.mr && V.mr.state === 'recording') V.mr.stop(); }
+function voiceB64(blob) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+}
+async function voiceSend() {
+  if (V.busy || !V.blob) return; V.busy = true; V.err = ''; voiceRender();
+  try {
+    const d = await voiceApi('voice_send', { studentId: V.to, recId: V.rec, mime: V.mime, seconds: V.secs, audio: await voiceB64(V.blob) });
+    if (d && d.ok) { const to = V.to; V.notes.unshift(d.note); voiceReset(); toast('Voice message sent to ' + stuName(to) + '.'); voiceRender(); return; }
+    V.err = (d && d.error) || 'Could not send. Please try again.';
+  } catch (e) { V.err = 'Could not reach the school server. Please try again.'; }
+  V.busy = false; voiceRender();
+}
+async function voicePlayNote(id, btn) {
+  btn.disabled = true; btn.textContent = 'Loading\u2026';
+  try {
+    const d = await voiceApi('voice_audio', { as: 'teacher', noteId: id });
+    if (!d || !d.ok) { btn.disabled = false; btn.textContent = 'Listen'; V.err = (d && d.error) || 'Could not open it.'; return voiceRender(); }
+    const bin = atob(d.audio), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    V.play[id] = URL.createObjectURL(new Blob([u8], { type: d.mime })); voiceRender();
+    const a = voiceBox().querySelector('audio[src="' + V.play[id] + '"]'); if (a) a.play().catch(() => {});
+  } catch (e) { btn.disabled = false; btn.textContent = 'Listen'; }
+}
+
+/* ---------- daily routine (who keeps it, who needs a push) ---------- */
+async function routineLoad(force) {
+  if (!force && S.rp && !S.rp.error && Date.now() - S.rpAt < 20000) return;
+  try {
+    const d = await voiceApi('routine_progress');
+    S.rp = d && d.ok ? d : { error: (d && d.error) || 'Could not load the routine.' }; S.rpAt = Date.now();
+  } catch (e) { S.rp = { error: 'Could not reach the school server. Please try again.' }; S.rpAt = Date.now(); }
+  if (S.tab === 'routine' && !typing()) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+}
+function vRoutine() {
+  const R = S.rp, head = '<h2>Daily routine</h2><p class="sub">What each of your students ticked on their daily routine, for the last 14 days. A student who is not keeping it is listed first, so you can send a voice message or a word. Students know you can see this.</p>';
+  if (!R) return '<article class="c w12">' + head + '<p class="empty">Loading\u2026</p></article>';
+  if (R.error) return '<article class="c w12">' + head + '<p class="rp-flag" role="alert">' + esc(R.error) + '</p><button type="button" class="btn btn-line btn-sm" data-act="rpRefresh">Try again</button></article>';
+  const list = R.students || [], flagged = list.filter((x) => x.flag).length;
+  const sq = (d, i) => '<i class="' + (d.full ? 'full' : d.done ? 'part' : '') + (i === 13 ? ' now' : '') + '" title="' + esc(fdate(d.date)) + ': ' + (d.steps ? d.done + ' of ' + d.steps + ' steps' : 'nothing ticked') + '"></i>';
+  const row = (x) => '<div class="rp-row"><div><b>' + esc(x.Name) + '</b><span class="sub">' + esc(x.Level || '') + ' \u00B7 ' + (x.kind === 'muraajah' ? 'Revision routine' : 'Hifdh routine') + '</span>'
+    + '<div class="rp-strip" aria-label="Last 14 days, oldest first">' + x.strip.map(sq).join('') + '</div>'
+    + '<span class="sub">Today: ' + (x.today && x.today.steps ? x.today.done + ' of ' + x.today.steps + ' steps' : 'not started') + ' \u00B7 Streak ' + x.streak + ' day' + (x.streak === 1 ? '' : 's') + ' \u00B7 Finished ' + x.fullDays14 + ' of the last 14 days</span>'
+    + (x.flag ? '<br><span class="rp-flag">' + esc(x.flag) + '</span>' : '') + '</div>'
+    + '<button type="button" class="btn ' + (x.flag ? 'btn-ink' : 'btn-line') + ' btn-sm" data-act="voiceOpen" data-s="' + esc(x.StudentID) + '" data-rec="">Voice message</button></div>';
+  return '<article class="c w12">' + head
+    + '<div class="inline" style="margin:8px 0"><span class="sub">' + list.length + ' student' + (list.length === 1 ? '' : 's') + ' \u00B7 ' + (flagged ? '<b class="rp-flag">' + flagged + ' need a push</b>' : '<b class="rp-ok">Everyone is keeping it up</b>') + '</span><button type="button" class="btn btn-line btn-sm" data-act="rpRefresh">Refresh</button></div>'
+    + (list.length ? list.map(row).join('') : '<p class="empty">No Madrasah students are assigned to you yet.</p>') + '</article>';
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && D && S.tab === 'routine') routineLoad(true); });
 
 /* ---------- views ---------- */
 /* Students who need a word from their teacher: worked out in the browser from the data already on the page. */
@@ -213,6 +374,7 @@ function vStudent(s) {
       ${others.length ? `<details><summary class="lnk" style="cursor:pointer;display:inline-block">Also apply to other students</summary>${pick('also', others)}</details>` : ''}
       <button class="btn btn-ink btn-sm" type="submit">Save plan</button></form></section>
     <section class="sec"><h3>Recent</h3><div class="chipl">${res.map((r) => `<span>${esc(r.Subject)} ${esc(r.Score)}/${esc(r.OutOf)}</span>`).join('')}${att.map((a) => `<span>${fdate(a.Date)}: ${esc(a.Status)}</span>`).join('') || ''}${!res.length && !att.length ? '<span>Nothing yet</span>' : ''}</div></section>
+    <section class="sec"><h3>Voice message</h3><p class="sub">Record a correction in your own voice. The student hears it on their dashboard.</p><button type="button" class="btn btn-line btn-sm" data-act="voiceOpen" data-s="${esc(s.StudentID)}" data-rec="">Record a voice message</button></section>
     ${s.Wa ? `<p><a class="lnk" href="https://wa.me/${esc(s.Wa)}" target="_blank" rel="noopener">Message on WhatsApp</a></p>` : ''}
   </div></details>`;
 }
@@ -282,6 +444,7 @@ function vRecItem(x) {
       <span class="pill ${marked ? (x.Result === 'Pass' ? 'p-ink' : 'p-red') : 'p-dash'}">${marked ? esc(x.Result) + (x.Total ? ' \u00B7 ' + esc(x.Total.Score) + '/' + esc(x.Total.OutOf) : '') : 'Waiting'}</span></div>
     ${x.Note ? `<p class="rq-note"><b>Student\u2019s note:</b> ${esc(x.Note)}</p>` : ''}
     <div class="rq-play">${S.audio[x.RecID] ? `<audio controls preload="auto" src="${S.audio[x.RecID]}"></audio>` : `<button type="button" class="btn btn-ink btn-sm" data-act="recPlay" data-id="${esc(x.RecID)}">Listen</button>`}</div>
+    <p style="margin:8px 0"><button type="button" class="btn btn-line btn-sm" data-act="voiceOpen" data-s="${esc(x.StudentID)}" data-rec="${esc(x.RecID)}">Reply by voice</button></p>
     <form class="frm" data-form="recmark" data-id="${esc(x.RecID)}">
       <div class="rq-scores">${num('memorisation', 10, 'Memorisation')}${num('tajwid', 10, 'Tajw\u012Bd')}${num('fluency', 5, 'Fluency')}</div>
       <div class="rq-res" role="radiogroup" aria-label="Result">${['Pass', 'Repeat'].map((v) => `<label><input type="radio" name="result-${esc(x.RecID)}" value="${v}"${x.Result === v ? ' checked' : ''}><span>${v}</span></label>`).join('')}</div>
@@ -315,7 +478,7 @@ function vAccount() {
   <button class="btn btn-ink" type="submit">Change my code</button></form></article>`;
 }
 
-const VIEWS = { today: vToday, recitations: vRecitations, students: vStudents, assignments: vAssignments, results: vResults, account: vAccount };
+const VIEWS = { today: vToday, recitations: vRecitations, routine: vRoutine, students: vStudents, assignments: vAssignments, results: vResults, account: vAccount };
 function render() {
   const t = D.teacher, n = toMark();
   $('app').innerHTML = `<section class="greet"><div><small>Assalaamu alaykum</small><h1>${esc(t.Name)}</h1>
@@ -324,6 +487,7 @@ function render() {
   <div id="view">${VIEWS[S.tab]()}</div>
   <p class="foot">${API_URL ? '' : 'Demo mode: sample data, nothing is saved. '}You only see the students assigned to you.</p>`;
   applyFilter();
+  if (S.tab === 'routine') routineLoad();
 }
 function applyFilter() {
   const q = S.q.trim().toLowerCase();
@@ -355,6 +519,8 @@ app.addEventListener('click', async (e) => {
   else if (a === 'goRec') { S.tab = 'recitations'; S.recShow = 'waiting'; render(); window.scrollTo(0, 0); const el = [...document.querySelectorAll('.rq')].find((x) => x.dataset.id === b.dataset.id); if (el) el.scrollIntoView({ block: 'start' }); }
   else if (a === 'recShow') { S.recShow = b.dataset.v; render(); }
   else if (a === 'recPlay') recPlay(b.dataset.id, b);
+  else if (a === 'voiceOpen') voiceOpen(b.dataset.s, b.dataset.rec || '');
+  else if (a === 'rpRefresh') routineLoad(true);
   else if (a === 'recUnmark') { if (confirm('Take the mark off this recitation? The student will see it as waiting again.')) act('teacher_rec_mark', { recId: b.dataset.id, result: '' }, 'Mark taken off.', b); }
   else if (a === 'unmark') act('teacher_mark', { assignmentId: b.dataset.a, studentId: b.dataset.s, score: '', feedback: '' }, 'Mark taken off.', b);
 });
