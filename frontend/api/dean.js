@@ -5,7 +5,7 @@
 // The Dean sees no bank details and no staff pay, exactly as in Dean.gs.
 const { getDb } = require('./_lib/db');
 const { lib } = require('./owner');
-const { payload, tab, authTab, key, str, iso, dn, nice, payStatus, waLink, payLink, todayOf, fmtWat, safeEq, DAY } = lib;
+const { payload, tab, loadTabs, authTab, key, str, iso, dn, nice, payStatus, waLink, payLink, todayOf, fmtWat, safeEq, DAY } = lib;
 
 const RECENT_DAYS = 30, MAX_PAYMENTS = 150, MAX_STUDENTS = 800;
 const daysAgo = (n) => fmtWat(Date.now() - n * DAY);                                  // dean_daysAgo_
@@ -84,7 +84,7 @@ function owing(T) {                                                             
 
 async function deanPayload(db, me) {                                                   // dean_payload_
   const o = await payload(db, { OwnerID: me.DeanID, Name: me.Name }), k = o.kpi || {};
-  const T = {}; for (const n of ['Students', 'AcademyStudents', 'SkillsStudents', 'Payments', 'AcademyPayments', 'SkillsPayments', 'Enrolments']) T[n] = await tab(db, n);
+  const T = await loadTabs(db, ['Students', 'AcademyStudents', 'SkillsStudents', 'Payments', 'AcademyPayments', 'SkillsPayments', 'Enrolments']);
   return {
     ok: true, today: o.today, term: o.term, me: { DeanID: str(me.DeanID), Name: str(me.Name) },
     kpi: { enrolMonth: k.enrolMonth, enrolLast: k.enrolLast, active: k.active, overdue: k.overdue, dueSoon: k.dueSoon, paidUp: k.paidUp, waitlist: k.waitlist, subscribers: k.subscribers },

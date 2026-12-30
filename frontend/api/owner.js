@@ -91,10 +91,16 @@ async function authTab(db, tabName, idField, prefix, id, code, pepper) {
 const ownerAuth = (db, id, code, pepper) => authTab(db, 'Owners', 'OwnerID', 'O:', id, code, pepper);
 
 /* ---- the numbers (ow_payload_) ---- */
+/* several copied tabs in ONE query (one trip to the database instead of one per tab) */
+async function loadTabs(db, names) {
+  const out = {}; names.forEach((n) => { out[n] = []; });
+  (await db.query('select tab, data from sheet_mirror where tab = any($1::text[]) order by tab, row_no', [names])).forEach((r) => { out[r.tab].push(typeof r.data === 'string' ? JSON.parse(r.data) : r.data); });
+  return out;
+}
 async function payload(db, me) {
   const today = todayOf(), month = today.slice(0, 7), last = addMonths(month + '-01', -1).slice(0, 7);
   const months = []; for (let i = OW_MONTHS - 1; i >= 0; i--) months.push(addMonths(month + '-01', -i).slice(0, 7));
-  const T = {}; for (const n of ['Students', 'AcademyStudents', 'SkillsStudents', 'Payments', 'AcademyPayments', 'SkillsPayments', 'Enrolments', 'Referrers', 'Referral earnings', 'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries']) T[n] = await tab(db, n);
+  const T = await loadTabs(db, ['Students', 'AcademyStudents', 'SkillsStudents', 'Payments', 'AcademyPayments', 'SkillsPayments', 'Enrolments', 'Referrers', 'Referral earnings', 'Waitlist', 'Subscribers', 'Newsletter', 'Card payments', 'WhatsApp enquiries']);
 
   const progOf = (s) => (/tbc|teen/i.test(str(s.Plan) + ' ' + str(s.Level)) ? 'Teenagers Building Circle' : 'Madrasah');
   const tabs = [['Students', progOf], ['AcademyStudents', () => 'Academy'], ['SkillsStudents', () => 'Skills School']];
@@ -240,4 +246,4 @@ module.exports = async (req, res) => {
 };
 module.exports.handle = handle;
 // shared with dean.js (the Dean panel reads the same copied tabs)
-module.exports.lib = { payload, tab, authTab, key, str, iso, dn, nice, payStatus, waLink, payLink, todayOf, fmtWat, schoolTerm, safeEq, DAY };
+module.exports.lib = { payload, tab, loadTabs, authTab, key, str, iso, dn, nice, payStatus, waLink, payLink, todayOf, fmtWat, schoolTerm, safeEq, DAY };
