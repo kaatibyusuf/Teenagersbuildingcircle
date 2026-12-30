@@ -311,6 +311,43 @@ function noteCard(d) {
   </article>`;
 }
 if (window.HS_I18N && HS_I18N.add) HS_I18N.add({ 'A note for you': 'رسالة لك', 'This week': 'هذا الأسبوع' });
+/* Voice messages from the teacher (api/voice.js): a spoken correction on a recitation. Kept on the new database; the student can only listen. */
+const VOICE = { notes: null, busy: false };
+const voiceApi = (action, id, code, extra) => fetch(/(^|\.)himaayahschools\.com$/.test(location.hostname) ? '/api/voice' : 'https://www.himaayahschools.com/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ action, id, code }, extra || {})) }).then((r) => r.json()).catch(() => null);
+function voiceCard(d) {
+  const ns = VOICE.notes; if (!ns || !ns.length) return '';
+  const fresh = ns.filter((n) => !n.heard).length, rec = {}; ((d && d.recordings && d.recordings.items) || []).forEach((x) => { rec[x.RecID] = x.Portion; });
+  return `<article class="c w12" id="voice" style="--i:3"><h2>Voice messages from your teacher <span class="pill st-todo" id="voiceNew" style="font-size:12px;vertical-align:middle"${fresh ? '' : ' hidden'}>${fresh} new</span></h2>
+    <p class="sub">Your teacher recorded these to help you correct your recitation. Listen carefully, then recite again.</p>
+    <div class="rec-list">${ns.map((n) => `<div class="rec-item" data-vid="${n.id}"><div class="rec-top"><div><b>${esc(n.from || 'Your teacher')}</b><small>${fdate(n.at, true)}${n.seconds ? ' · ' + mmss(n.seconds) : ''}${n.recId && rec[n.recId] ? ' · about ' + esc(rec[n.recId]) : ''}</small></div>${n.heard ? '' : '<span class="pill st-sub voice-new">New</span>'}</div>
+      <div class="rec-acts"><span class="rec-play"><button type="button" class="btn btn-line btn-sm" data-voice="play" data-id="${n.id}">Listen</button></span></div></div>`).join('')}</div></article>`;
+}
+function voiceMount() {
+  const h = voiceCard(window.__lastData || {}), cur = $('voice');
+  if (cur) { if (h) cur.outerHTML = h; else cur.remove(); return; }
+  const a = h && ($('recite') || $('assign')); if (a) a.insertAdjacentHTML('beforebegin', h);
+}
+async function voiceLoad(id, code) {
+  if (VOICE.busy) return; VOICE.busy = true;
+  try { const r = await voiceApi('voice_inbox', id, code); if (r && r.ok) { VOICE.notes = r.notes || []; voiceMount(); } } catch (e) { /* the card just stays hidden */ }
+  VOICE.busy = false;
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('[data-voice="play"]'); if (!b) return;
+  let saved = null; try { saved = JSON.parse(sessionStorage.getItem('hs') || 'null'); } catch (x) {}
+  if (!saved) return;
+  b.disabled = true; b.textContent = 'Loading…';
+  try {
+    const r = await voiceApi('voice_audio', saved.id, saved.code, { noteId: Number(b.dataset.id) });
+    if (!r || !r.ok) { b.disabled = false; b.textContent = 'Listen'; return alert((r && r.error) || 'Could not open the voice message.'); }
+    const bin = atob(r.audio), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u8], { type: r.mime })), slot = b.closest('.rec-play'); slot.innerHTML = `<audio controls autoplay src="${url}"></audio>`;
+    const n = (VOICE.notes || []).find((x) => x.id === Number(b.dataset.id)); if (n) n.heard = true;
+    const row = slot.closest('.rec-item'), tag = row && row.querySelector('.voice-new'); if (tag) tag.remove();
+    const left = (VOICE.notes || []).filter((x) => !x.heard).length, pill = $('voiceNew'); if (pill) { pill.textContent = left + ' new'; pill.hidden = !left; }
+  } catch (err) { b.disabled = false; b.textContent = 'Listen'; }
+});
+
 function recCard(d) {
   const R = d.recordings; if (!R || !R.enabled || (d.track && d.track.hifdh === false)) return '';
   const f = REC.form, sur = window.SURAHS || [], cur = sur.find((x) => x[0] === f.surah), max = cur ? cur[2] : 286;
@@ -565,7 +602,7 @@ function rtCard(d) {
   rtLoad(d.routine);
   if (!RT.meta) return '';
   return `<article class="c w12" id="routine" style="--i:3"><h2>Today’s routine <span class="rt-date">${esc(rtDay(RT.date))}</span></h2>
-    <p class="sub">${RT.kind === 'muraajah' ? 'Your daily revision, step by step.' : 'Your daily hifdh, step by step.'} Tick each step as you finish it. Your ticks are saved, so you can carry on from any phone or computer.</p>
+    <p class="sub">${RT.kind === 'muraajah' ? 'Your daily revision, step by step.' : 'Your daily hifdh, step by step.'} Tick each step as you finish it. Your ticks are saved, so you can carry on from any phone or computer. Your teacher can see how you keep your routine.</p>
     <div id="rtBody">${rtBodyHtml(d)}</div></article>`;
 }
 function rtMount() { const b = $('rtBody'); if (b && window.__lastData) b.innerHTML = rtBodyHtml(window.__lastData); }
@@ -675,6 +712,7 @@ function render(d) {
     ${window.hsWotd ? hsWotd() : ''}
     <article class="c w12" id="assign" style="--i:3"><h2>Assignments${todo ? ` <span class="pill st-todo" style="font-size:12px;vertical-align:middle">${todo} to do</span>` : ''}</h2>
       <div class="asgs">${asg.map(assignmentHtml).join('') || '<p class="empty">No assignments yet. Your teacher will post them here.</p>'}</div></article>
+    ${voiceCard(d)}
     ${recCard(d)}
 
     ${(d.track && d.track.hifdh === false) ? '' : `<article class="c w8" style="--i:4"><h2>Hifdh tracker</h2>
@@ -716,7 +754,7 @@ function render(d) {
 function show(data, id, code) {
   if (data && data.locked) { feeLocked(data); return; }
   sessionStorage.setItem('hs', JSON.stringify({ id, code }));
-  $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(data); window.scrollTo(0, 0);
+  $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; render(data); voiceLoad(id, code); window.scrollTo(0, 0);
 }
 function slowNote(msg) {   // shown when the first screen came from the new database but Apps Script then failed
   let n = $('slowNote');
