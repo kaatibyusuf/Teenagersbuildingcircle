@@ -273,9 +273,10 @@ function vOwing() {
     <article class="c w6"><h2>Overdue by programme</h2>${hbars(byProg)}</article>
   </div>`;
 }
+const STU_SHOW = 300;   // the most students listed at once; the server sends up to 800
 function vStudents() {
   const q = S.q.trim().toLowerCase(), all = D.students || [];
-  const list = all.filter((s) => (!S.prog || s.Programme === S.prog) && (!q || (s.Name + ' ' + s.StudentID + ' ' + s.Plan + ' ' + s.Teacher + ' ' + s.Email).toLowerCase().includes(q))).slice(0, 80);
+  const list = all.filter((s) => (!S.prog || s.Programme === S.prog) && (!q || (s.Name + ' ' + s.StudentID + ' ' + s.Plan + ' ' + s.Teacher + ' ' + s.Email).toLowerCase().includes(q))).slice(0, STU_SHOW);
   const progs = Array.from(new Set(all.map((s) => s.Programme)));
   return `<div class="grid"><article class="c w12"><h2>Find a student</h2>
     <div class="row3"><div><label class="fl" for="sq">Name, ID, teacher or email</label><input class="in" id="sq" data-input="q" value="${esc(S.q)}" autocomplete="off"></div>
@@ -415,7 +416,7 @@ app.addEventListener('change', (e) => {
 app.addEventListener('input', (e) => {
   const q = e.target.closest('[data-input=q]'); if (!q) return;
   S.q = q.value; const all = D.students || [], t = S.q.trim().toLowerCase();
-  const list = all.filter((s) => (!S.prog || s.Programme === S.prog) && (!t || (s.Name + ' ' + s.StudentID + ' ' + s.Plan + ' ' + s.Teacher + ' ' + s.Email).toLowerCase().includes(t))).slice(0, 80);
+  const list = all.filter((s) => (!S.prog || s.Programme === S.prog) && (!t || (s.Name + ' ' + s.StudentID + ' ' + s.Plan + ' ' + s.Teacher + ' ' + s.Email).toLowerCase().includes(t))).slice(0, STU_SHOW);
   $('slist').innerHTML = studentRows(list, all.length);
 });
 app.addEventListener('submit', (e) => {
